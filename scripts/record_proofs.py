@@ -364,8 +364,8 @@ def prove_run(gh: Gh, run_id: int) -> dict:
             raise Refused(f"run {run_id}'s artifact proof-0 isn't one small result.json")
         try:
             result = json.loads(files[0].read_text(encoding="utf-8"))
-        except ValueError as error:
-            raise Refused(f"run {run_id}'s result.json isn't JSON") from error
+        except (ValueError, RecursionError) as error:  # RecursionError: nesting deep enough to overflow the parser
+            raise Refused(f"run {run_id}'s result.json isn't JSON we can read") from error
     result = validate_result(result, row)
     summary = result.get("tests_summary")
     if summary is None and result["tests_ran"]:
@@ -620,6 +620,10 @@ def main(argv: list[str], gh: Gh | None = None) -> int:
                 if not keep_going:
                     raise
                 print(f"::warning::record_proofs: run {run_id} left out: {why}")
+            except Exception as error:  # noqa: BLE001 -- one upstream's run must not stop every night's record
+                if not keep_going:
+                    raise
+                print(f"::warning::record_proofs: run {run_id} left out: {type(error).__name__}")
         merged = merge(data, records)
         changed = apply_pr_states(merged, json.loads(states_path.read_text(encoding="utf-8"))) if states_path else []
         problems = check(merged)

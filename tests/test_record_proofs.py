@@ -217,6 +217,16 @@ class RecordTests(unittest.TestCase):
         self.assertFalse(self.data.exists())
         self.assertTrue(record_proofs.check({"schema": 1, "proofs": [proof(harness=1)]}))
 
+    def test_a_deeply_nested_result_is_refused_and_keep_going_records_the_rest(self):
+        # One upstream's result.json nested deep enough to overflow the parser must not stop the night's record.
+        gh = FakeGh()
+        gh.add(7, result="[" * 100000 + "]" * 100000)
+        self.assertEqual(self.record(gh, 7), 1)
+        self.assertFalse(self.data.exists())
+        code = record_proofs.main(["--data", str(self.data), "--keep-going", str(RUN), "7"], gh=gh)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.proofs()), 1)
+
     def test_bad_run_ids_are_usage_errors(self):
         self.assertEqual(record_proofs.main(["--data", str(self.data), "12; rm"], gh=FakeGh()), 2)
 

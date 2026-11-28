@@ -234,7 +234,7 @@ def ended_proof_lines(record: dict, proofs: list[dict], target: str = "win_arm64
     ended = sorted((p for p in mine if p.get("pr_state") in ("closed", "merged") and p["pr"] in linked),
                    key=lambda p: p["pr"])  # fmt: skip
     return [
-        f'<span class="lab-line">PR #{p["pr"]}: PR {html.escape(p["pr_state"])} since its proof '
+        f'<span class="lab-line">PR #{p["pr"]}: {html.escape(p["pr_state"])} since its proof '
         f'({_link(p["run_url"], "run")}, {html.escape(p["date"][:10])})</span>'
         for p in ended
     ]

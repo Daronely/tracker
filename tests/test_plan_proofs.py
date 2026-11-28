@@ -271,8 +271,8 @@ class PageTests(unittest.TestCase):
                   proof(pr=40, run_id=8, run_url="https://github.com/wheelgap/tracker/actions/runs/8",
                         pr_state="closed")]  # fmt: skip
         page = build_windows_arm.page(data(row()), {}, set(), proofs)
-        self.assertIn("PR #36: PR merged since its proof (", page)
-        self.assertIn("PR #40: PR closed since its proof (", page)
+        self.assertIn("PR #36: merged since its proof (", page)
+        self.assertIn("PR #40: closed since its proof (", page)
         self.assertNotIn("its own tests passed", page)
         self.assertIn("<strong>0 of the 2 open Windows on ARM pull requests</strong>", page)  # nothing verified
         self.assertEqual(build_windows_arm.proofs_for(row(), proofs), [])
@@ -280,7 +280,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(build_windows_arm.built_prs([row()], proofs)[1:], (0, 0))
         # Once the board has caught up (the PR listed as merged), the line stays.
         merged = row(related=[pr(36, NEW, state="merged")])
-        self.assertIn("PR #36: PR merged since its proof",
+        self.assertIn("PR #36: merged since its proof",
                       build_windows_arm.page(data(merged), {}, set(), proofs))  # fmt: skip
         # A PR the row doesn't link isn't shown.
         self.assertNotIn("PR #99", build_windows_arm.page(data(row()), {}, set(), [proof(pr=99, pr_state="merged")]))
@@ -300,7 +300,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(record_proofs.check({"schema": 1, "proofs": [ft]}), [])
         record = ft_record(related=[pr(36, NEW)])
         text = build_free_threaded.page(ft_data(record), {}, set(), [ft])
-        self.assertIn("PR #36: PR merged since its proof (", text)
+        self.assertIn("PR #36: merged since its proof (", text)
         self.assertNotIn("PR #36: builds", text)
         live = build_free_threaded.page(ft_data(record), {}, set(), [{k: v for k, v in ft.items() if k != "pr_state"}])
         self.assertIn("PR #36: builds for 3.14t", live)

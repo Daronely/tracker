@@ -40,6 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail  # a failed plan must fail the job, not leave an empty queue behind a green run
           python3 scripts/plan_proofs.py --out "$RUNNER_TEMP/plan.json" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "queue=$(jq -c '.queue' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
 
