@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       projects:
-        description: "owner/repo@<40-hex sha>[:subdir], comma-separated (at most 20)"
+        description: "owner/repo@<40-hex sha>[:subdir][#PR], comma-separated (at most 20); #PR when the commit is an open PR's head"
         required: true
 
 permissions:
@@ -41,13 +41,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'EOF'
-          import json, os, re, urllib.request
+          import json, os, re, urllib.parse, urllib.request
           def api(path):
               req = urllib.request.Request("https://api.github.com/" + path, headers={
                   "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
               with urllib.request.urlopen(req, timeout=30) as r:
                   return json.load(r)
-          item = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})(?::([A-Za-z0-9_][A-Za-z0-9_./-]*))?$")
+          item = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})(?::([A-Za-z0-9_][A-Za-z0-9_./-]*))?(?:#([0-9]{1,7}))?$")
           rows = []
           for raw in os.environ["PROJECTS"].split(","):
               raw = raw.strip()
@@ -55,8 +55,9 @@ jobs:
                   continue
               m = item.match(raw)
               if not m or (m.group(3) and ".." in m.group(3).split("/")):
-                  raise SystemExit(f"not owner/repo@sha[:subdir]: {raw!r}")
-              rows.append({"repo": m.group(1), "sha": m.group(2), "dir": m.group(3) or "."})
+                  raise SystemExit(f"not owner/repo@sha[:subdir][#PR]: {raw!r}")
+              rows.append({"repo": m.group(1), "sha": m.group(2), "dir": m.group(3) or ".",
+                           "want_pr": int(m.group(4)) if m.group(4) else None})
           if not rows or len(rows) > 20:
               raise SystemExit("give 1 to 20 projects")
           if len({(r["repo"], r["dir"]) for r in rows}) != len(rows):
@@ -65,17 +66,19 @@ jobs:
               r["index"] = i
               # The commit must be in the project's own history: a fork's commit is reachable by SHA too.
               default = api(f"repos/{r['repo']}")["default_branch"]
-              status = api(f"repos/{r['repo']}/compare/{default}...{r['sha']}")["status"]
+              status = api(f"repos/{r['repo']}/compare/{urllib.parse.quote(default, safe='')}...{r['sha']}")["status"]
+              want = r.pop("want_pr")
               r["pr"] = None
               if status not in ("identical", "behind"):
-                  # Otherwise it must be the head of an open pull request to that repository: the proof is then about
-                  # that PR's change, not the project's released state.
-                  prs = [p for p in api(f"repos/{r['repo']}/commits/{r['sha']}/pulls")
-                         if p["state"] == "open" and p["head"]["sha"] == r["sha"]
-                         and p["base"]["repo"]["full_name"].lower() == r["repo"].lower()]
-                  if not prs:
-                      raise SystemExit(f"{r['repo']}@{r['sha']} is neither on {default} nor an open PR's head ({status})")
-                  r["pr"] = int(prs[0]["number"])
+                  # Otherwise it must be the head of the open pull request named with #N, to that repository: the
+                  # proof is then about that PR's change, not the project's released state.
+                  if want is None:
+                      raise SystemExit(f"{r['repo']}@{r['sha']} isn't on {default} ({status}): give #PR if it's a PR's head")
+                  p = api(f"repos/{r['repo']}/pulls/{want}")
+                  if not (p["state"] == "open" and p["head"]["sha"] == r["sha"]
+                          and p["base"]["repo"]["full_name"].lower() == r["repo"].lower()):
+                      raise SystemExit(f"{r['repo']}@{r['sha']} isn't the head of open PR #{want} to {r['repo']}")
+                  r["pr"] = want
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write("matrix=" + json.dumps({"include": rows}) + "\n")
           EOF
