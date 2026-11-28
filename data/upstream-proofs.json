@@ -131,6 +131,42 @@
    "workflow_note": null
   },
   {
+   "key": "dottxt-ai/outlines-core#266",
+   "target": "win_arm64",
+   "repo": "dottxt-ai/outlines-core",
+   "pr": 266,
+   "sha": "32e13ab5dbbe6916894dfa4444ca5a8586af2941",
+   "dir": ".",
+   "run_id": 46197014469,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46197014469",
+   "date": "2026-11-28T22:30:45Z",
+   "outcome": "built",
+   "arm64_wheels": 2,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 284,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.100.1",
+   "skipped_args": [],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release"
+   ],
+   "workflow_inputs_unused": [
+    "manylinux",
+    "sccache",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "build_wheels.yml:windows",
+   "workflow_env_applied": [],
+   "skipped_env": [],
+   "workflow_note": null
+  },
+  {
    "key": "dvarrazzo/py-setproctitle#171",
    "target": "win_arm64",
    "repo": "dvarrazzo/py-setproctitle",
@@ -153,6 +189,45 @@
    "workflow_env_applied": [],
    "skipped_env": [],
    "workflow_note": "several jobs run cibuildwheel (packages.yml:build-wheel, packages.yml:build-cross-wheel, packages.yml:build-wheel-pypy, packages.yml:build-cross-wheel-pypy), so none of their settings were applied"
+  },
+  {
+   "key": "emmett-framework/granian#915",
+   "target": "win_arm64",
+   "repo": "emmett-framework/granian",
+   "pr": 915,
+   "sha": "3a066a4013f4c9ad8d0d3acfe7058e3a5f05597e",
+   "dir": ".",
+   "run_id": 46196940652,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46196940652",
+   "date": "2026-11-28T22:30:00Z",
+   "outcome": "built",
+   "arm64_wheels": 2,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 627,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.99.0",
+   "skipped_args": [
+    "--features"
+   ],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release"
+   ],
+   "workflow_inputs_unused": [
+    "container",
+    "docker-options",
+    "manylinux",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "release.yml:wheels",
+   "workflow_env_applied": [],
+   "skipped_env": [],
+   "workflow_note": null
   },
   {
    "key": "ets-labs/python-dependency-injector#983",
@@ -179,6 +254,43 @@
     "CIBW_ENVIRONMENT",
     "CIBW_SKIP"
    ],
+   "skipped_env": [],
+   "workflow_note": null
+  },
+  {
+   "key": "fastuuid/fastuuid#63",
+   "target": "win_arm64",
+   "repo": "fastuuid/fastuuid",
+   "pr": 63,
+   "sha": "666a76720e9cadf79c889e5c4f17a223e498584d",
+   "dir": ".",
+   "run_id": 46197049019,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46197049019",
+   "date": "2026-11-28T22:31:07Z",
+   "outcome": "failed",
+   "arm64_wheels": 0,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 30,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.99.0",
+   "skipped_args": [
+    "--auditwheel"
+   ],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release"
+   ],
+   "workflow_inputs_unused": [
+    "manylinux",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "ci-cd.yml:build",
+   "workflow_env_applied": [],
    "skipped_env": [],
    "workflow_note": null
   },
@@ -248,6 +360,48 @@
    "workflow_note": null
   },
   {
+   "key": "freethreaded:fastuuid/fastuuid#70",
+   "target": "freethreaded",
+   "repo": "fastuuid/fastuuid",
+   "pr": 70,
+   "sha": "1f3b13db6feab2dca82a24f371aa84b36188877e",
+   "dir": ".",
+   "run_id": 46197174038,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46197174038",
+   "date": "2026-11-28T22:32:35Z",
+   "outcome": "built",
+   "cp314t_wheels": 1,
+   "import_check": "ok",
+   "gil_enabled_after_import": false,
+   "gil_module": null,
+   "extensions_total": 1,
+   "extensions_checked": 1,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 16,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.99.0",
+   "skipped_args": [
+    "--auditwheel"
+   ],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release"
+   ],
+   "workflow_inputs_unused": [
+    "manylinux",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "ci-cd.yml:build",
+   "workflow_env_applied": [],
+   "skipped_env": [],
+   "workflow_note": null
+  },
+  {
    "key": "google-deepmind/tree#147",
    "target": "win_arm64",
    "repo": "google-deepmind/tree",
@@ -302,6 +456,41 @@
    "workflow_note": "several jobs run cibuildwheel (wheels.yml:build_wheels, wheels.yml:build_wheels_prerelease), so none of their settings were applied"
   },
   {
+   "key": "meirkriheli/python-bidi#50",
+   "target": "win_arm64",
+   "repo": "MeirKriheli/python-bidi",
+   "pr": 50,
+   "sha": "a2440961d412001d71c7b12b1498e35a1c3a15b3",
+   "dir": ".",
+   "run_id": 46197081259,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46197081259",
+   "date": "2026-11-28T22:31:29Z",
+   "outcome": "built",
+   "arm64_wheels": 2,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 28,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.99.0",
+   "skipped_args": [],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release"
+   ],
+   "workflow_inputs_unused": [
+    "sccache",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "CI.yml:windows",
+   "workflow_env_applied": [],
+   "skipped_env": [],
+   "workflow_note": null
+  },
+  {
    "key": "mymarilyn/clickhouse-driver#521",
    "target": "win_arm64",
    "repo": "mymarilyn/clickhouse-driver",
@@ -324,6 +513,41 @@
    "workflow_env_applied": [],
    "skipped_env": [],
    "workflow_note": "several jobs run cibuildwheel (actions.yml:wheels-linux, actions.yml:wheels-macos, actions.yml:wheels-windows, actions.yml:wheels-windows-arm64, actions.yml:wheels-linux-non-x86), so none of their settings were applied"
+  },
+  {
+   "key": "openai/harmony#147",
+   "target": "win_arm64",
+   "repo": "openai/harmony",
+   "pr": 147,
+   "sha": "18b9f809a0c60e6f5370e079d33e6e7dbb5ee3d1",
+   "dir": ".",
+   "run_id": 46197143080,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46197143080",
+   "date": "2026-11-28T22:32:13Z",
+   "outcome": "built",
+   "arm64_wheels": 1,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 148,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.99.0",
+   "skipped_args": [],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release"
+   ],
+   "workflow_inputs_unused": [
+    "sccache",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "CI.yml:windows",
+   "workflow_env_applied": [],
+   "skipped_env": [],
+   "workflow_note": null
   },
   {
    "key": "osqp/osqp-python#212",
@@ -350,6 +574,80 @@
     "CIBW_ENVIRONMENT_MACOS"
    ],
    "workflow_note": null
+  },
+  {
+   "key": "oxfordcontrol/clarabel.rs#243",
+   "target": "win_arm64",
+   "repo": "oxfordcontrol/Clarabel.rs",
+   "pr": 243,
+   "sha": "7c29b727d71291ac9e29d466cf34c41aaa3e1a87",
+   "dir": ".",
+   "run_id": 46197112186,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46197112186",
+   "date": "2026-11-28T22:31:51Z",
+   "outcome": "built",
+   "arm64_wheels": 1,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 158,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.99.0",
+   "skipped_args": [
+    "--features"
+   ],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release",
+    "-v"
+   ],
+   "workflow_inputs_unused": [
+    "manylinux",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "pypi.yaml:build-wheels",
+   "workflow_env_applied": [],
+   "skipped_env": [],
+   "workflow_note": "several jobs build wheels with maturin-action, set up alike (pypi.yaml:build-wheels, testpypi.yaml:build-wheels): the first was used"
+  },
+  {
+   "key": "pinecone-io/python-sdk#699",
+   "target": "win_arm64",
+   "repo": "pinecone-io/python-sdk",
+   "pr": 699,
+   "sha": "a2e6d82661ba188952db9e25dea46c970d3c1869",
+   "dir": ".",
+   "run_id": 46196978582,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46196978582",
+   "date": "2026-11-28T22:30:22Z",
+   "outcome": "failed",
+   "arm64_wheels": 0,
+   "tests_ran": false,
+   "tests_passed": false,
+   "seconds": 82,
+   "builder": "maturin",
+   "maturin": "1.16.0",
+   "rustc": "1.99.0",
+   "skipped_args": [],
+   "tests_note": null,
+   "workflow_args_applied": [
+    "--release"
+   ],
+   "workflow_inputs_unused": [
+    "before-script-linux",
+    "manylinux",
+    "target"
+   ],
+   "tests_summary": null,
+   "note": null,
+   "harness": 2,
+   "workflow_job": "dev-publish.yml:build-wheels",
+   "workflow_env_applied": [],
+   "skipped_env": [],
+   "workflow_note": "several jobs build wheels with maturin-action, set up alike (dev-publish.yml:build-wheels, release-prod.yaml:build, release-rc.yaml:build): the first was used"
   },
   {
    "key": "piskvorky/gensim#3676",
