@@ -130,7 +130,7 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(record["evidence"][0]["url"],
                          f"https://github.com/owner/repo/blob/{SHA}/.github/workflows/has_arm.yml#L8")  # fmt: skip
         self.assertIn("windows-11-arm", record["evidence"][0]["text"])
-        self.assertIn("the latest PyPI release has no win_arm64 wheel yet", record["summary"])
+        self.assertIn("the latest PyPI release doesn't have a win_arm64 wheel", record["summary"])
 
     def test_arm64_in_the_cibuildwheel_config_is_done_upstream(self):
         pyproject = '[tool.cibuildwheel.windows]\narchs = ["AMD64", "ARM64"]\n'
@@ -295,6 +295,71 @@ class DetectionTests(unittest.TestCase):
             "        run: echo windows-11-arm\n")  # fmt: skip
         # A step name and a script line aren't a build targeting Windows on ARM: the diff still stands.
         self.assertEqual(fixes.analyze_bundle(bundle({".github/workflows/w.yml": text}))["change"], "diff")
+
+    def test_only_open_prs_that_change_the_wheel_build_count(self):
+        text = (FIXTURES / "cibw_matrix.yml").read_text(encoding="utf-8")
+        pr = {"title": "Windows ARM64", "url": "https://github.com/owner/repo/pull/9", "state": "open",
+              "kind": "pull request", "number": 9}  # fmt: skip
+        cases = [
+            ({**pr, "bot": True, "files": [".github/workflows/w.yml"]}, False),  # a bot's sync
+            ({**pr, "files": ["tensorflow/lite/CMakeLists.txt"]}, False),  # not the wheel build
+            ({**pr, "files": [".github/workflows/w.yml"]}, True),
+            ({**pr, "files": ["build/build.py"]}, True),
+            ({**pr, "files": ["CMakeLists.txt"]}, True),
+        ]
+        for item, counted in cases:
+            with self.subTest(item["files"]):
+                record = fixes.add_lab(
+                    fixes.analyze_bundle({**bundle({".github/workflows/w.yml": text}), "related": [item]}), {}
+                )
+                self.assertEqual(record["status"] == "proposed", counted)
+
+    def test_no_pushes_alone_isnt_unmaintained_with_an_open_pr_or_a_maintainer_comment(self):
+        text = (FIXTURES / "cibw_matrix.yml").read_text(encoding="utf-8")
+        old = bundle({".github/workflows/w.yml": text})
+        old["repo"] = {**old["repo"], "pushed_at": "2024-01-01T00:00:00Z"}
+        old["fetched"] = "2026-11-28T00:00:00+00:00"
+        self.assertEqual(fixes.analyze_bundle({**old, "maintainer_activity": "2026-05-01"})["change"], "diff")
+        pr = {"title": "Windows ARM64", "url": "https://github.com/owner/repo/pull/9", "state": "open",
+              "kind": "pull request", "number": 9, "files": [".github/workflows/w.yml"]}  # fmt: skip
+        self.assertEqual(fixes.analyze_bundle({**old, "related": [pr]})["change"], "diff")
+
+    def test_no_instruction_without_grounds(self):
+        hosted = (
+            (FIXTURES / "cibw_matrix.yml")
+            .read_text(encoding="utf-8")
+            .replace("- windows-latest", "- blacksmith-8vcpu-windows-2025")
+        )
+        record = fixes.analyze_bundle(bundle({".github/workflows/w.yml": hosted}))
+        self.assertIn("not one of GitHub's hosted Windows runners", record["summary"])
+        computed = (
+            (FIXTURES / "cibw_matrix.yml")
+            .read_text(encoding="utf-8")
+            .replace(
+                "    strategy:\n      matrix:\n        # One job per runner\n        os:\n          - ubuntu-latest\n"
+                "          - ubuntu-24.04-arm\n          - windows-latest\n          - macos-14\n",
+                "    needs: plan\n    strategy:\n      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}\n",
+            )
+            .replace(
+                "jobs:\n",
+                "jobs:\n  plan:\n    runs-on: ubuntu-latest\n    steps:\n      - run: python3 .github/plan.py\n",
+            )
+        )
+        record = fixes.analyze_bundle(bundle({".github/workflows/w.yml": computed}))
+        self.assertEqual(record["change"], "manual")
+        self.assertIn("come from `.github/plan.py`", record["summary"])
+        self.assertNotIn("add windows-11-arm", record["summary"])
+
+    def test_licence_words_follow_the_metadata(self):
+        mixed = {"license": "Apache-2.0 AND LicenseRef-LiveKit-Model",
+                 "classifiers": "License :: OSI Approved :: Apache Software License License :: Other/Proprietary License",
+                 "has_sdist": False, "repo_linked": False}  # fmt: skip
+        self.assertIn("binaries only", fixes.vendor_block(mixed))
+        self.assertNotIn("proprietary", fixes.vendor_block(mixed))
+        self.assertIsNone(fixes.vendor_block({**mixed, "has_sdist": True}))
+        self.assertIn(
+            "proprietary licence", fixes.vendor_block({"classifiers": "License :: Other/Proprietary License"})
+        )
 
     def test_one_line_summaries(self):
         self.assertEqual(fixes.one_line("a\n  b\tc"), "a b c")

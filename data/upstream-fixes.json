@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated": "2026-11-28T17:22:03+00:00",
- "fetched": "2026-11-28T17:19:11+00:00",
+ "generated": "2026-11-28T17:33:56+00:00",
+ "fetched": "2026-11-28T17:32:18+00:00",
  "timeline_generated": "2026-11-28T15:37:56+00:00",
  "builds_updated": "2026-11-22",
  "top": 120,
  "candidates": 310,
- "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top 120 by rank. Blocked, from PyPI's own data: a CUDA 12 package whose CUDA 13 counterpart ships win_arm64 (NVIDIA builds Windows on ARM for CUDA 13 only), and a closed-source vendor build (a proprietary licence and no source repo), which only the publisher can add. Released elsewhere: a PyTorch project whose win_arm64 wheels for the same release series are on download.pytorch.org but not PyPI. The source repo is the GitHub repo the PyPI project URLs (Source, Repository, Code, Homepage, Download and the like) point at, only when they all agree, or one in a short hand-checked list; otherwise the repo isn't linked on PyPI. An archived repo whose description or README names its new GitHub home is followed there (the package's directory in it); one that doesn't is blocked. A repo whose README says it's unmaintained or deprecated, or with nothing pushed for 18 months, is unmaintained and gets no diff. At the default branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin (PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 archs or an aarch64 Windows target is already in that build, the change is already done upstream. A diff is given only when it is a clean insertion into a literal list: windows-11-arm next to windows-latest, windows-2022 or windows-2025 in the build job's matrix (cibuildwheel), or a matrix entry with runner windows-11-arm and target aarch64 next to the x64 one (maturin-action), and only if nothing restricts Windows to x64 (cibuildwheel archs, build/skip selectors, x64-only steps or settings, steps that run only on the x64 runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A repo with an open pull request about Windows on ARM (a title search) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status.",
+ "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top 120 by rank. Blocked, from PyPI's own data: a CUDA 12 package whose CUDA 13 counterpart ships win_arm64 (NVIDIA builds Windows on ARM for CUDA 13 only), and a closed-source vendor build (a proprietary licence and no source repo), which only the publisher can add. Released elsewhere: a PyTorch project whose win_arm64 wheels for the same release series are on download.pytorch.org but not PyPI. The source repo is the GitHub repo the PyPI project URLs (Source, Repository, Code, Homepage, Download and the like) point at, only when they all agree, or one in a short hand-checked list; otherwise the repo isn't linked on PyPI. An archived repo whose description or README names its new GitHub home is followed there (the package's directory in it); one that doesn't is blocked. A repo whose README says it's unmaintained or deprecated, or with nothing pushed for 18 months, no maintainer comment in a year and no open pull request about it, is unmaintained and gets no diff. At the default branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin (PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 archs or an aarch64 Windows target is already in that build, the change is already done upstream. A diff is given only when it is a clean insertion into a literal list: windows-11-arm next to windows-latest, windows-2022 or windows-2025 in the build job's matrix (cibuildwheel), or a matrix entry with runner windows-11-arm and target aarch64 next to the x64 one (maturin-action), and only if nothing restricts Windows to x64 (cibuildwheel archs, build/skip selectors, x64-only steps or settings, steps that run only on the x64 runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A repo with an open pull request about Windows on ARM (a title search) that changes the wheel build (a workflow, CI, packaging or top-level build file; not a bot's sync) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status.",
  "sources": {
   "cibuildwheel_platforms": "https://cibuildwheel.pypa.io/en/stable/platforms/#windows-arm64",
   "cibuildwheel_archs": "https://cibuildwheel.pypa.io/en/stable/options/#archs",
@@ -40,8 +40,8 @@
   "done-upstream": 16,
   "released-elsewhere": 2,
   "manual": 12,
-  "custom": 16,
-  "unmaintained": 4,
+  "custom": 18,
+  "unmaintained": 2,
   "not-linked": 11,
   "blocked": 18,
   "not-checked": 0
@@ -65,7 +65,7 @@
    "workflow_url": "https://github.com/pyca/cryptography/blob/117869ace1281e1ae78db45ed9ac3dfc84dee04a/.github/workflows/wheel-builder.yml",
    "job": "windows",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/wheel-builder.yml line 279), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/wheel-builder.yml line 279), but the latest PyPI release doesn't have a win_arm64 wheel (earlier releases did, up to 46.0.3)",
    "notes": [
     "a pull request about Windows on ARM was closed without merging (#15833): find out why before proposing another",
     "a pull request about Windows on ARM was merged (#15350): check what it changed",
@@ -188,7 +188,8 @@
      "url": "https://github.com/apache/arrow/pull/48539",
      "state": "open",
      "kind": "pull request",
-     "number": 48539
+     "number": 48539,
+     "relevant": true
     },
     {
      "title": "[Python] Support PyArrow on Windows ARM64",
@@ -350,7 +351,8 @@
      "url": "https://github.com/psycopg/psycopg2/pull/1846",
      "state": "open",
      "kind": "pull request",
-     "number": 1846
+     "number": 1846,
+     "relevant": true
     },
     {
      "title": "Windows ARM64 processor support new version",
@@ -402,7 +404,7 @@
    "workflow_url": "https://github.com/openai/tiktoken/blob/79dc2c0533685b893616c78160b5d9e40876e724/.github/workflows/build_wheels.yml",
    "job": "build_wheels",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/build_wheels.yml line 19), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/build_wheels.yml line 19), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#634): check what it changed",
     "a pull request about Windows on ARM was closed without merging (#580): find out why before proposing another",
@@ -501,7 +503,8 @@
      "url": "https://github.com/psycopg/psycopg/pull/1385",
      "state": "open",
      "kind": "pull request",
-     "number": 1385
+     "number": 1385,
+     "relevant": true
     },
     {
      "title": "Provide wheel for Windows ARM64",
@@ -819,7 +822,8 @@
      "url": "https://github.com/fastuuid/fastuuid/pull/63",
      "state": "open",
      "kind": "pull request",
-     "number": 63
+     "number": 63,
+     "relevant": true
     }
    ],
    "lab": {
@@ -912,7 +916,8 @@
      "url": "https://github.com/psycopg/psycopg2/pull/1846",
      "state": "open",
      "kind": "pull request",
-     "number": 1846
+     "number": 1846,
+     "relevant": true
     },
     {
      "title": "Windows ARM64 processor support new version",
@@ -981,35 +986,40 @@
      "url": "https://github.com/pytorch/pytorch/issues/206869",
      "state": "open",
      "kind": "issue",
-     "number": 206869
+     "number": 206869,
+     "bot": false
     },
     {
      "title": "Reduce divergence between Windows x64 and ARM64 binary build pipelines",
      "url": "https://github.com/pytorch/pytorch/issues/206735",
      "state": "open",
      "kind": "issue",
-     "number": 206735
+     "number": 206735,
+     "bot": false
     },
     {
      "title": "Need a supported CPU quantization engine for native Windows ARM64 PyTorch wheels",
      "url": "https://github.com/pytorch/pytorch/issues/206235",
      "state": "open",
      "kind": "issue",
-     "number": 206235
+     "number": 206235,
+     "bot": false
     },
     {
      "title": "[Windows ARM64] Support ATen NEON vector implementations with MSVC",
      "url": "https://github.com/pytorch/pytorch/issues/206222",
      "state": "open",
      "kind": "issue",
-     "number": 206222
+     "number": 206222,
+     "bot": false
     },
     {
      "title": "Evaluate enabling SLEEF vector math for Windows ARM64 CPU kernels",
      "url": "https://github.com/pytorch/pytorch/issues/205838",
      "state": "open",
      "kind": "issue",
-     "number": 205838
+     "number": 205838,
+     "bot": false
     }
    ],
    "lab": {
@@ -1046,7 +1056,8 @@
      "url": "https://github.com/confluentinc/confluent-kafka-python/pull/2190",
      "state": "open",
      "kind": "pull request",
-     "number": 2190
+     "number": 2190,
+     "relevant": true
     },
     {
      "title": "Provide wheel for Windows ARM64",
@@ -1212,14 +1223,16 @@
      "url": "https://github.com/dvarrazzo/py-setproctitle/pull/171",
      "state": "open",
      "kind": "pull request",
-     "number": 171
+     "number": 171,
+     "relevant": true
     },
     {
      "title": "Add Windows ARM64 support in CI",
      "url": "https://github.com/dvarrazzo/py-setproctitle/pull/164",
      "state": "open",
      "kind": "pull request",
-     "number": 164
+     "number": 164,
+     "relevant": true
     }
    ],
    "lab": {
@@ -1274,7 +1287,8 @@
      "url": "https://github.com/anthropics/claude-agent-sdk-python/pull/1277",
      "state": "open",
      "kind": "pull request",
-     "number": 1277
+     "number": 1277,
+     "relevant": true
     },
     {
      "title": "v0.1.49 release incomplete: only macOS ARM64 wheel published to PyPI, missing sdist + Linux/Windows/x86_64 wheels",
@@ -1338,7 +1352,8 @@
      "url": "https://github.com/apache/iceberg-python/pull/3851",
      "state": "open",
      "kind": "pull request",
-     "number": 3851
+     "number": 3851,
+     "relevant": true
     },
     {
      "title": "Windows ARM64 wheel support",
@@ -1541,7 +1556,8 @@
      "url": "https://github.com/OpenNMT/CTranslate2/pull/2099",
      "state": "open",
      "kind": "pull request",
-     "number": 2099
+     "number": 2099,
+     "relevant": true
     },
     {
      "title": "Support for ARM64 on Windows",
@@ -1582,7 +1598,7 @@
    "workflow_url": "https://github.com/lightgbm-org/LightGBM/blob/fd9ae028f8082fd67e8c6b13d87bf622f8ff296d/.github/workflows/python_package.yml",
    "job": "test",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/python_package.yml line 242), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/python_package.yml line 242), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#7411): check what it changed",
     "a pull request about Windows on ARM was closed without merging (#7410): find out why before proposing another"
@@ -1905,28 +1921,35 @@
      "url": "https://github.com/pytorch/vision/pull/8965",
      "state": "open",
      "kind": "pull request",
-     "number": 8965
+     "number": 8965,
+     "bot": false,
+     "files": [
+      ".github/workflows/tests.yml"
+     ]
     },
     {
      "title": "Use numpy 2.3.5 in the Windows arm64 pre-build script",
      "url": "https://github.com/pytorch/vision/pull/9700",
      "state": "merged",
      "kind": "pull request",
-     "number": 9700
+     "number": 9700,
+     "bot": false
     },
     {
      "title": "Stray torchvision==0.27.1+df56172 (win_arm64-only) wheel on the stable /whl/cpu index breaks resolvers",
      "url": "https://github.com/pytorch/vision/issues/9519",
      "state": "closed",
      "kind": "issue",
-     "number": 9519
+     "number": 9519,
+     "bot": false
     },
     {
      "title": "Add dependency installation script for windows arm64 builds",
      "url": "https://github.com/pytorch/vision/pull/9080",
      "state": "merged",
      "kind": "pull request",
-     "number": 9080
+     "number": 9080,
+     "bot": false
     }
    ],
    "lab": {
@@ -2079,7 +2102,8 @@
      "url": "https://github.com/ray-project/ray/pull/68291",
      "state": "open",
      "kind": "pull request",
-     "number": 68291
+     "number": 68291,
+     "relevant": true
     },
     {
      "title": "Provide wheel for Windows ARM64",
@@ -2113,7 +2137,7 @@
    "workflow_url": "https://github.com/geopandas/pyogrio/blob/c7e149adae393d832d3484ccab531e4eb5222d3e/.github/workflows/release.yml",
    "job": "build-wheels-mac-win",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/release.yml line 199), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/release.yml line 199), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#712): check what it changed",
     "a pull request about Windows on ARM was closed without merging (#698): find out why before proposing another",
@@ -2296,7 +2320,12 @@
    "job": null,
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
-   "notes": [],
+   "notes": [
+    "open pull request #129722 isn't counted: a bot's sync",
+    "open pull request #129721 isn't counted: a bot's sync",
+    "open pull request #129720 isn't counted: a bot's sync",
+    "open pull request #129719 isn't counted: a bot's sync"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -2305,28 +2334,32 @@
      "url": "https://github.com/tensorflow/tensorflow/pull/129722",
      "state": "open",
      "kind": "pull request",
-     "number": 129722
+     "number": 129722,
+     "relevant": false
     },
     {
      "title": "Add GitHub Actions CMake presubmit workflow for Windows ARM64 cross-build.",
      "url": "https://github.com/tensorflow/tensorflow/pull/129721",
      "state": "open",
      "kind": "pull request",
-     "number": 129721
+     "number": 129721,
+     "relevant": false
     },
     {
      "title": "Support Windows ARM64 CMake and Bazel builds with Qualcomm QNN.",
      "url": "https://github.com/tensorflow/tensorflow/pull/129720",
      "state": "open",
      "kind": "pull request",
-     "number": 129720
+     "number": 129720,
+     "relevant": false
     },
     {
      "title": "Package Qualcomm NPU plugins in win_arm64 wheels and SDK.",
      "url": "https://github.com/tensorflow/tensorflow/pull/129719",
      "state": "open",
      "kind": "pull request",
-     "number": 129719
+     "number": 129719,
+     "relevant": false
     },
     {
      "title": "Tensorflow not supported on Windows + ARM CPUs",
@@ -2340,7 +2373,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 1066,
@@ -2370,7 +2403,8 @@
      "url": "https://github.com/dofuuz/python-soxr/pull/36",
      "state": "open",
      "kind": "pull request",
-     "number": 36
+     "number": 36,
+     "relevant": true
     }
    ],
    "lab": {
@@ -2416,7 +2450,8 @@
      "url": "https://github.com/emmett-framework/granian/pull/915",
      "state": "open",
      "kind": "pull request",
-     "number": 915
+     "number": 915,
+     "relevant": true
     }
    ],
    "lab": {
@@ -2462,7 +2497,8 @@
      "url": "https://github.com/fonttools/pyclipper/pull/67",
      "state": "open",
      "kind": "pull request",
-     "number": 67
+     "number": 67,
+     "relevant": true
     }
    ],
    "lab": {
@@ -2517,7 +2553,8 @@
      "url": "https://github.com/mymarilyn/clickhouse-driver/pull/521",
      "state": "open",
      "kind": "pull request",
-     "number": 521
+     "number": 521,
+     "relevant": true
     }
    ],
    "lab": {
@@ -2574,7 +2611,8 @@
      "url": "https://github.com/jax-ml/jax/pull/40345",
      "state": "open",
      "kind": "pull request",
-     "number": 40345
+     "number": 40345,
+     "relevant": true
     },
     {
      "title": "Provide wheel for Windows ARM64",
@@ -2611,11 +2649,11 @@
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
+   "workflow": ".github/workflows/release.yml",
+   "workflow_url": "https://github.com/firecrawl/anydoc/blob/6feb6c2aedd69b97fa8af112ffeb187dcf79986e/.github/workflows/release.yml",
+   "job": "build-wheels",
    "change": "manual",
-   "summary": "uses maturin, but no job that runs it has a Windows runner named literally in the YAML: find where the Windows wheels are built and add windows-11-arm there",
+   "summary": "the Windows build in job `build-wheels` in .github/workflows/release.yml runs on `blacksmith-8vcpu-windows-2025`, not one of GitHub's hosted Windows runners, so this check can't say which ARM64 runner to add",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -2662,7 +2700,8 @@
      "url": "https://github.com/ets-labs/python-dependency-injector/pull/983",
      "state": "open",
      "kind": "pull request",
-     "number": 983
+     "number": 983,
+     "relevant": true
     }
    ],
    "lab": {
@@ -2699,7 +2738,8 @@
      "url": "https://github.com/MeirKriheli/python-bidi/pull/50",
      "state": "open",
      "kind": "pull request",
-     "number": 50
+     "number": 50,
+     "relevant": true
     }
    ],
    "lab": {
@@ -2738,7 +2778,8 @@
      "url": "https://github.com/joerick/pyinstrument/pull/462",
      "state": "open",
      "kind": "pull request",
-     "number": 462
+     "number": 462,
+     "relevant": true
     }
    ],
    "lab": {
@@ -2765,7 +2806,7 @@
    "workflow_url": "https://github.com/chroma-core/chroma/blob/de23e66316caa9edbc571427c9d9e617a8abf458/.github/workflows/_build_release_pypi.yml",
    "job": "build",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/_build_release_pypi.yml line 74), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/_build_release_pypi.yml line 74), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#7447): check what it changed"
    ],
@@ -2857,7 +2898,7 @@
    "workflow_url": "https://github.com/sergey-dryabzhinsky/python-zstd/blob/2f896d44aa665dd5d47ce37cc20a41cd65ec0432/.github/workflows/build-wheels.yml",
    "job": "build_wheels",
    "change": "done-upstream",
-   "summary": "already on master (.github/workflows/build-wheels.yml line 30), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on master (.github/workflows/build-wheels.yml line 30), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#274): check what it changed"
    ],
@@ -2922,7 +2963,8 @@
      "url": "https://github.com/openai/harmony/pull/147",
      "state": "open",
      "kind": "pull request",
-     "number": 147
+     "number": 147,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3020,7 +3062,10 @@
    "job": null,
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
-   "notes": [],
+   "notes": [
+    "open pull request #4978 isn't counted: it doesn't change the wheel build",
+    "open pull request #4889 isn't counted: it doesn't change the wheel build"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -3029,21 +3074,24 @@
      "url": "https://github.com/google/or-tools/pull/5384",
      "state": "open",
      "kind": "pull request",
-     "number": 5384
+     "number": 5384,
+     "relevant": true
     },
     {
      "title": "dotnet runtime win-arm64 build on Windows ARM64 or X64",
      "url": "https://github.com/google/or-tools/pull/4978",
      "state": "open",
      "kind": "pull request",
-     "number": 4978
+     "number": 4978,
+     "relevant": false
     },
     {
      "title": "Added changes for building on Windows on ARM64. (build from 'arm64 Na…",
      "url": "https://github.com/google/or-tools/pull/4889",
      "state": "open",
      "kind": "pull request",
-     "number": 4889
+     "number": 4889,
+     "relevant": false
     },
     {
      "title": ".NET Package for Windows ARM64",
@@ -3077,7 +3125,7 @@
    "workflow_url": "https://github.com/scrapinghub/python-crfsuite/blob/d3ee2eba443d5d3b313741bed5076b5a36a840d1/.github/workflows/build_and_upload.yml",
    "job": "build_wheels",
    "change": "done-upstream",
-   "summary": "already on master (.github/workflows/build_and_upload.yml line 17), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on master (.github/workflows/build_and_upload.yml line 17), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#169): check what it changed"
    ],
@@ -3133,7 +3181,8 @@
      "url": "https://github.com/kuelumbus/rdkit-pypi/pull/161",
      "state": "open",
      "kind": "pull request",
-     "number": 161
+     "number": 161,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3201,7 +3250,8 @@
      "url": "https://github.com/Qiskit/rustworkx/pull/1663",
      "state": "open",
      "kind": "pull request",
-     "number": 1663
+     "number": 1663,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3238,7 +3288,8 @@
      "url": "https://github.com/catboost/catboost/pull/3181",
      "state": "open",
      "kind": "pull request",
-     "number": 3181
+     "number": 3181,
+     "relevant": true
     },
     {
      "title": "Support Windows on ARM CPUs",
@@ -3300,7 +3351,8 @@
      "url": "https://github.com/WojciechMula/pyahocorasick/pull/230",
      "state": "open",
      "kind": "pull request",
-     "number": 230
+     "number": 230,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3368,14 +3420,16 @@
      "url": "https://github.com/zarr-developers/numcodecs/pull/872",
      "state": "open",
      "kind": "pull request",
-     "number": 872
+     "number": 872,
+     "relevant": true
     },
     {
      "title": "ci: Add Windows ARM64 build",
      "url": "https://github.com/zarr-developers/numcodecs/pull/861",
      "state": "open",
      "kind": "pull request",
-     "number": 861
+     "number": 861,
+     "relevant": true
     },
     {
      "title": "ci: Add Windows ARM64 build",
@@ -3421,14 +3475,16 @@
      "url": "https://github.com/osqp/osqp-python/pull/212",
      "state": "open",
      "kind": "pull request",
-     "number": 212
+     "number": 212,
+     "relevant": true
     },
     {
      "title": "Add wheel for Windows ARM64",
      "url": "https://github.com/osqp/osqp-python/pull/205",
      "state": "open",
      "kind": "pull request",
-     "number": 205
+     "number": 205,
+     "relevant": true
     },
     {
      "title": "[build] osqp support on windows arm64",
@@ -3472,7 +3528,8 @@
      "url": "https://github.com/amitdev/lru-dict/pull/79",
      "state": "open",
      "kind": "pull request",
-     "number": 79
+     "number": 79,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3606,7 +3663,7 @@
    "workflow_url": "https://github.com/ethereum/c-kzg-4844/blob/a751e2d92abcd63b01d1400789789f5ea289a8b0/.github/workflows/python-release.yml",
    "job": "build-wheels",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/python-release.yml line 21), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/python-release.yml line 21), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#666): check what it changed"
    ],
@@ -3693,7 +3750,8 @@
      "url": "https://github.com/NVIDIA/cutlass/issues/3790",
      "state": "open",
      "kind": "issue",
-     "number": 3790
+     "number": 3790,
+     "bot": false
     }
    ],
    "lab": {
@@ -3732,14 +3790,16 @@
      "url": "https://github.com/pytorch/audio/pull/4223",
      "state": "open",
      "kind": "pull request",
-     "number": 4223
+     "number": 4223,
+     "relevant": true
     },
     {
      "title": "Add installation script for windows arm64 dependencies",
      "url": "https://github.com/pytorch/audio/pull/3916",
      "state": "open",
      "kind": "pull request",
-     "number": 3916
+     "number": 3916,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3824,7 +3884,7 @@
    "workflow_url": "https://github.com/bigcat88/pillow_heif/blob/fa3f436057900c424d4dd3aba6a4d8ade2ecc3ce/.github/workflows/wheels.yml",
    "job": "build-windows",
    "change": "done-upstream",
-   "summary": "already on master (.github/workflows/wheels.yml line 238), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on master (.github/workflows/wheels.yml line 238), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#435): check what it changed"
    ],
@@ -3882,7 +3942,8 @@
      "url": "https://github.com/oxfordcontrol/Clarabel.rs/pull/243",
      "state": "open",
      "kind": "pull request",
-     "number": 243
+     "number": 243,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3919,7 +3980,8 @@
      "url": "https://github.com/cvxpy/cvxpy/pull/3564",
      "state": "open",
      "kind": "pull request",
-     "number": 3564
+     "number": 3564,
+     "relevant": true
     }
    ],
    "lab": {
@@ -3956,7 +4018,8 @@
      "url": "https://github.com/Azure/azure-uamqp-python/pull/286",
      "state": "merged",
      "kind": "pull request",
-     "number": 286
+     "number": 286,
+     "bot": false
     }
    ],
    "lab": {
@@ -3983,7 +4046,7 @@
    "workflow_url": "https://github.com/pganssle/zoneinfo/blob/666d80c27bda69541130758bbc7f1c9e035f79a0/.github/workflows/build-publish.yml",
    "job": "build_wheel",
    "change": "unmaintained",
-   "summary": "unmaintained: nothing has been pushed to the repo since 2024-09-03, so no change is suggested",
+   "summary": "unmaintained: nothing has been pushed to the repo since 2024-09-03, and no maintainer has commented in a year, so no change is suggested",
    "notes": [
     "before the unmaintained check: custom build: the Windows wheels seem to come from job `build_wheel` in .github/workflows/build-publish.yml, which doesn't use cibuildwheel or maturin-action"
    ],
@@ -4043,7 +4106,7 @@
    "workflow_url": "https://github.com/lance-format/lance/blob/adea3a6d5460cd2886375d2f43a53848bb86c2c2/.github/workflows/pypi-publish.yml",
    "job": "windows",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/pypi-publish.yml line 200), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/pypi-publish.yml line 200), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "PyPI doesn't link this repo; it's from the tracker's hand-checked list",
     "a pull request about Windows on ARM was merged (#11060): check what it changed",
@@ -4159,7 +4222,8 @@
      "url": "https://github.com/meta-pytorch/torchcodec/pull/1673",
      "state": "open",
      "kind": "pull request",
-     "number": 1673
+     "number": 1673,
+     "relevant": true
     },
     {
      "title": "Windows ARM64 CUDA Support and Publishing",
@@ -4205,7 +4269,8 @@
      "url": "https://github.com/pinecone-io/python-sdk/pull/699",
      "state": "open",
      "kind": "pull request",
-     "number": 699
+     "number": 699,
+     "relevant": true
     }
    ],
    "lab": {
@@ -4242,7 +4307,8 @@
      "url": "https://github.com/dottxt-ai/outlines-core/pull/266",
      "state": "open",
      "kind": "pull request",
-     "number": 266
+     "number": 266,
+     "relevant": true
     }
    ],
    "lab": {
@@ -4355,11 +4421,9 @@
    "workflow": ".github/workflows/ci.yml",
    "workflow_url": "https://github.com/rougier/freetype-py/blob/e9968d040cfba46610970e4090b2ad383a9638e7/.github/workflows/ci.yml",
    "job": "build",
-   "change": "unmaintained",
-   "summary": "unmaintained: nothing has been pushed to the repo since 2024-09-02, so no change is suggested",
-   "notes": [
-    "before the unmaintained check: the Windows build comes from a matrix include entry in job `build` in .github/workflows/ci.yml: add an entry like it with windows-11-arm as the runner, and ARM64 (or auto) wherever the entry sets the archs"
-   ],
+   "change": "manual",
+   "summary": "the Windows build comes from a matrix include entry in job `build` in .github/workflows/ci.yml: add an entry like it with windows-11-arm as the runner, and ARM64 (or auto) wherever the entry sets the archs",
+   "notes": [],
    "diff": null,
    "evidence": [],
    "related": [
@@ -4368,14 +4432,15 @@
      "url": "https://github.com/rougier/freetype-py/pull/210",
      "state": "open",
      "kind": "pull request",
-     "number": 210
+     "number": 210,
+     "relevant": true
     }
    ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "unmaintained"
+   "status": "proposed"
   },
   {
    "rank": 2104,
@@ -4405,7 +4470,8 @@
      "url": "https://github.com/NVIDIA/cutlass/issues/3790",
      "state": "open",
      "kind": "issue",
-     "number": 3790
+     "number": 3790,
+     "bot": false
     }
    ],
    "lab": {
@@ -4432,7 +4498,7 @@
    "workflow_url": null,
    "job": null,
    "change": "manual",
-   "summary": "uses maturin, but no job that runs it has a Windows runner named literally in the YAML: find where the Windows wheels are built and add windows-11-arm there",
+   "summary": "the runners of job `build` in .github/workflows/build.yml come from `.github/build_plan.py` (through fromJson(needs.plan.outputs)), which this check doesn't read, so it gives no instruction",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4547,7 +4613,7 @@
    "workflow_url": "https://github.com/capstone-engine/capstone/blob/1c22fc0d6dfb0007d83591f93f97fc43bd890b38/.github/workflows/build-wheels-publish.yml",
    "job": "build_and_test_wheels",
    "change": "done-upstream",
-   "summary": "already on next (.github/workflows/build-wheels-publish.yml line 72), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on next (.github/workflows/build-wheels-publish.yml line 72), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "PyPI doesn't link this repo; it's from the tracker's hand-checked list",
     "a pull request about Windows on ARM was merged (#3143): check what it changed"
@@ -4604,7 +4670,8 @@
      "url": "https://github.com/NVIDIA/cutlass/issues/3790",
      "state": "open",
      "kind": "issue",
-     "number": 3790
+     "number": 3790,
+     "bot": false
     }
    ],
    "lab": {
@@ -4631,7 +4698,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: closed-source vendor build (proprietary licence); only the publisher can add a win_arm64 wheel",
+   "summary": "blocked: binaries only (no sdist on PyPI, no source repo linked); only the publisher can add a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4670,7 +4737,8 @@
      "url": "https://github.com/google-deepmind/tree/pull/147",
      "state": "open",
      "kind": "pull request",
-     "number": 147
+     "number": 147,
+     "relevant": true
     }
    ],
    "lab": {
@@ -4746,7 +4814,8 @@
      "url": "https://github.com/google/tensorstore/pull/299",
      "state": "open",
      "kind": "pull request",
-     "number": 299
+     "number": 299,
+     "relevant": true
     }
    ],
    "lab": {
@@ -4802,7 +4871,7 @@
    "workflow_url": "https://github.com/Toblerity/Fiona/blob/824c0138dc7c85c96db90e0f9134c4412f95800a/.github/workflows/build-wheels.yaml",
    "job": "build_wheels",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/build-wheels.yaml line 94), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/build-wheels.yaml line 94), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [
@@ -4873,7 +4942,7 @@
    "workflow_url": "https://github.com/liberfa/pyerfa/blob/e7fb3f0fac7a08aaa36a3a303d29e34fe3c013bd/.github/workflows/publish.yml",
    "job": "build_and_publish",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/publish.yml line 48), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/publish.yml line 48), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#186): check what it changed",
     "a pull request about Windows on ARM was merged (#183): check what it changed"
@@ -5021,7 +5090,7 @@
    "workflow_url": "https://github.com/y-crdt/pycrdt/blob/cff905ca04f7126c760ba57b890b3328bfbc81d0/.github/workflows/abi3.yml",
    "job": "build",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/abi3.yml line 24), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/abi3.yml line 24), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#499): check what it changed"
    ],
@@ -5108,7 +5177,7 @@
    "workflow_url": "https://github.com/Quansight-Labs/ndindex/blob/9fe29723ddd1dfdd271cbe3c6ebf7006f99872cc/.github/workflows/publish-package.yml",
    "job": "build_wheels",
    "change": "done-upstream",
-   "summary": "already on main (.github/workflows/publish-package.yml line 78), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on main (.github/workflows/publish-package.yml line 78), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "PyPI doesn't link this repo; it's from the tracker's hand-checked list",
     "a pull request about Windows on ARM was merged (#252): check what it changed"
@@ -5167,14 +5236,16 @@
      "url": "https://github.com/piskvorky/gensim/pull/3676",
      "state": "open",
      "kind": "pull request",
-     "number": 3676
+     "number": 3676,
+     "relevant": true
     },
     {
      "title": "Update installwheel to enable Windows on Arm",
      "url": "https://github.com/piskvorky/gensim/pull/3625",
      "state": "open",
      "kind": "pull request",
-     "number": 3625
+     "number": 3625,
+     "relevant": true
     },
     {
      "title": "Support for Windows on ARM64 gensim wheels.",
@@ -5234,7 +5305,8 @@
      "url": "https://github.com/mitmproxy/mitmproxy_rs/pull/159",
      "state": "open",
      "kind": "pull request",
-     "number": 159
+     "number": 159,
+     "relevant": true
     }
    ],
    "lab": {
@@ -5290,7 +5362,7 @@
    "workflow_url": "https://github.com/PyTables/PyTables/blob/80c047a2bb17039dd8c2c95e13fc3bdbc6c1a87d/.github/workflows/wheels.yml",
    "job": "build_wheels",
    "change": "done-upstream",
-   "summary": "already on master (.github/workflows/wheels.yml line 86), but the latest PyPI release has no win_arm64 wheel yet",
+   "summary": "already on master (.github/workflows/wheels.yml line 86), but the latest PyPI release doesn't have a win_arm64 wheel",
    "notes": [
     "a pull request about Windows on ARM was merged (#1354): check what it changed",
     "a pull request about Windows on ARM was merged (#1281): check what it changed",
@@ -5489,7 +5561,8 @@
      "url": "https://github.com/DanielBok/nlopt-python/pull/65",
      "state": "open",
      "kind": "pull request",
-     "number": 65
+     "number": 65,
+     "relevant": true
     }
    ],
    "lab": {
@@ -5515,11 +5588,9 @@
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "unmaintained",
-   "summary": "unmaintained: nothing has been pushed to the repo since 2025-05-26, so no change is suggested",
-   "notes": [
-    "before the unmaintained check: custom build: no GitHub Actions workflows, so the wheels are built elsewhere"
-   ],
+   "change": "custom",
+   "summary": "custom build: no GitHub Actions workflows, so the wheels are built elsewhere",
+   "notes": [],
    "diff": null,
    "evidence": [],
    "related": [],
@@ -5527,7 +5598,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "unmaintained"
+   "status": "custom"
   }
  ]
 }
