@@ -206,6 +206,9 @@ SETTINGS = (
 )
 
 
+# The lede counts cibuildwheel and maturin proofs together, so it names both; SETTINGS is the cibuildwheel method's.
+LEDE_SETTINGS = "the project's own build settings (its cibuildwheel or maturin configuration; other workflow steps aren't run)"
+
 MATURIN_TESTS = "tests not run for maturin projects"
 
 
@@ -469,7 +472,7 @@ def page(
         lead = f"{proposed:,} {'has' if proposed == 1 else 'have'} an open pull request that adds it"
         if built:
             lead += (f"; {built:,} of those {'builds' if built == 1 else 'build'} on a real windows-11-arm runner "
-                     f"with {SETTINGS}, and {passed:,} of those {'passes its' if passed == 1 else 'pass their'} own "
+                     f"with {LEDE_SETTINGS}, and {passed:,} of those {'passes its' if passed == 1 else 'pass their'} own "
                      "tests there, as the run reported")  # fmt: skip
         lead += ". "
     lede = (

@@ -410,8 +410,8 @@ class PageTests(unittest.TestCase):
         self.assertIn("<title>Windows on ARM: where the top Python packages stand</title>", page)
         self.assertIn(
             "Of the top 1, 1 has an open pull request that adds it; 1 of those builds on a real windows-11-arm runner "
-            "with the project&#x27;s own cibuildwheel settings (pyproject, cibuildwheel.toml and the CIBW_ variables "
-            "in its workflow; other workflow steps aren&#x27;t run), and 1 of those passes its own tests there, as "
+            "with the project&#x27;s own build settings (its cibuildwheel or maturin configuration; other workflow "
+            "steps aren&#x27;t run), and 1 of those passes its own tests there, as "
             "the run reported.",
             page,
         )
