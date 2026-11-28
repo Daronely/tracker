@@ -182,8 +182,9 @@ METHOD = (
     "repo with an open pull request about Windows on ARM (a title search) that isn't a draft or a bot's and changes "
     "a file the wheel build uses (the workflow of a job that builds wheels: cibuildwheel, maturin-action or a custom "
     "wheel job; a script that job runs; or the package's build configuration: pyproject.toml, setup.py, setup.cfg, "
-    "cibuildwheel.toml, Cargo.toml, CMakeLists.txt, meson.build; not only tests or other CI) has status proposed "
-    "when the finding is a "
+    "cibuildwheel.toml, Cargo.toml, CMakeLists.txt, meson.build; or a file in .github/, ci/, tools/, scripts/ or "
+    "packaging/ whose path names wheels, or arm64 or aarch64 together with win or windows; not only tests or other "
+    "CI) has status proposed when the finding is a "
     "diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding "
     "keeps its own status. Other open ones are listed but not counted."
 )
@@ -2175,8 +2176,9 @@ FT_METHOD = (
     "workflow. Pull requests are searched for free-threading in their title or body (free-threaded, nogil, 3.13t, "
     "3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like); a repo with an open one that isn't a draft or a bot's, "
     "whose title is about it without naming only another version (3.13 or 3.15), and that changes a file the wheel "
-    "build uses (a wheel job's workflow or a script it runs, or the package's build configuration; not only tests "
-    "or other CI) has status proposed "
+    "build uses (a wheel job's workflow or a script it runs, the package's build configuration, or a file in "
+    ".github/, ci/, tools/, scripts/ or packaging/ whose path names wheels, free-thread, ft, 314t or nogil; not "
+    "only tests or other CI) has status proposed "
     "when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or "
     "unmaintained finding keeps its own status. Closed and merged ones are listed only when their title is about it."
 )
@@ -2720,6 +2722,21 @@ def wheel_build_files(jobs: list[Job], builders: list[Job], workflows: list[Work
     return out | set(extra_paths([w.text for w in workflows]))
 
 
+# A file a pull request adds or changes also counts when it sits in a workflow, ci, tools, scripts or packaging folder
+# and its path names wheels or the platform: Windows and ARM64 together, or free-threading (free-thread, ft, 314t,
+# nogil). The new workflow or build script a pull request adds is one this check couldn't read on the default branch.
+PATH_PLACES = ("ci", "tools", "scripts", ".github", "packaging")
+PATH_NAMES = {
+    "win_arm64": re.compile(r"(?i)wheel|(?=.*(arm64|aarch64))(?=.*(?<![a-z])win(dows)?(?=[^a-z]|arm|$))"),
+    "freethreaded": re.compile(r"(?i)wheel|free-?thread|(?<![a-z0-9])ft(?![a-z])|314t|nogil"),
+}
+
+
+def names_the_build(path: str, target: str) -> bool:
+    """Whether a changed file's path names wheels or the platform, in a workflow or a build script's folder."""
+    return path.split("/", 1)[0] in PATH_PLACES and bool(PATH_NAMES[target].search(path))
+
+
 def pr_relevance(record: dict, wheel_files: set[str], target: str = "win_arm64") -> None:
     """Which open pull requests count for "open PR upstream": not a bot's, not a draft, about the platform (Windows on
     ARM: found by a title search; free-threaded: its title is about free-threading for 3.14), and it changes a file
@@ -2738,9 +2755,10 @@ def pr_relevance(record: dict, wheel_files: set[str], target: str = "win_arm64")
                 str(r.get("title") or "")
             ):
                 why = "its title is about another Python version (3.13 or 3.15), not 3.14"
-            elif not (isinstance(files, list) and any(f in wheel_files for f in files)):
+            elif not (isinstance(files, list) and any(f in wheel_files or names_the_build(f, target) for f in files)):
                 why = ("it changes none of the files this check found the wheel build using (the workflows of "
-                       "the jobs that build wheels, the scripts they run, the build configuration)")
+                       "the jobs that build wheels, the scripts they run, the build configuration), and no file in "
+                       "a workflow, ci, tools, scripts or packaging folder whose path names wheels or the platform")
             r["relevant"] = why is None
             if why:
                 record["notes"].append(f"open pull request #{r.get('number')} isn't counted: {why}")

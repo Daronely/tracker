@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated": "2026-11-28T21:12:07+00:00",
+ "generated": "2026-11-28T21:15:04+00:00",
  "fetched": "2026-11-28T21:08:47+00:00",
  "timeline_generated": "2026-11-28T20:18:19+00:00",
  "builds_updated": "2026-11-28",
  "top": 120,
  "candidates": 310,
- "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top 120 by rank. Blocked, from PyPI's own data: a CUDA 12 package whose CUDA 13 counterpart ships win_arm64 (NVIDIA builds Windows on ARM for CUDA 13 only), and a closed-source vendor build (a proprietary licence and no source repo), which only the publisher can add. Released elsewhere: a PyTorch project whose win_arm64 wheels for the same release series are on download.pytorch.org but not PyPI. The source repo is the GitHub repo the PyPI project URLs (Source, Repository, Code, Homepage, Download and the like) point at, only when they all agree, or one in a short hand-checked list; otherwise the repo isn't linked on PyPI. An archived repo whose description or README names its new GitHub home is followed there (the package's directory in it); one that doesn't is blocked. A repo whose README says it's unmaintained or deprecated, or with nothing pushed for 18 months, no maintainer comment in a year and no open pull request about it, is unmaintained and gets no diff. At the default branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin (PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 archs or an aarch64 Windows target is already in that build, the change is already done upstream. A diff is given only when it is a clean insertion into a literal list: windows-11-arm next to windows-latest, windows-2022 or windows-2025 in the build job's matrix (cibuildwheel), or a matrix entry with runner windows-11-arm and target aarch64 next to the x64 one (maturin-action), and only if nothing restricts Windows to x64 (cibuildwheel archs, build/skip selectors, x64-only steps or settings, steps that run only on the x64 runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A repo with an open pull request about Windows on ARM (a title search) that isn't a draft or a bot's and changes a file the wheel build uses (the workflow of a job that builds wheels: cibuildwheel, maturin-action or a custom wheel job; a script that job runs; or the package's build configuration: pyproject.toml, setup.py, setup.cfg, cibuildwheel.toml, Cargo.toml, CMakeLists.txt, meson.build; not only tests or other CI) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status. Other open ones are listed but not counted.",
+ "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top 120 by rank. Blocked, from PyPI's own data: a CUDA 12 package whose CUDA 13 counterpart ships win_arm64 (NVIDIA builds Windows on ARM for CUDA 13 only), and a closed-source vendor build (a proprietary licence and no source repo), which only the publisher can add. Released elsewhere: a PyTorch project whose win_arm64 wheels for the same release series are on download.pytorch.org but not PyPI. The source repo is the GitHub repo the PyPI project URLs (Source, Repository, Code, Homepage, Download and the like) point at, only when they all agree, or one in a short hand-checked list; otherwise the repo isn't linked on PyPI. An archived repo whose description or README names its new GitHub home is followed there (the package's directory in it); one that doesn't is blocked. A repo whose README says it's unmaintained or deprecated, or with nothing pushed for 18 months, no maintainer comment in a year and no open pull request about it, is unmaintained and gets no diff. At the default branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin (PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 archs or an aarch64 Windows target is already in that build, the change is already done upstream. A diff is given only when it is a clean insertion into a literal list: windows-11-arm next to windows-latest, windows-2022 or windows-2025 in the build job's matrix (cibuildwheel), or a matrix entry with runner windows-11-arm and target aarch64 next to the x64 one (maturin-action), and only if nothing restricts Windows to x64 (cibuildwheel archs, build/skip selectors, x64-only steps or settings, steps that run only on the x64 runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A repo with an open pull request about Windows on ARM (a title search) that isn't a draft or a bot's and changes a file the wheel build uses (the workflow of a job that builds wheels: cibuildwheel, maturin-action or a custom wheel job; a script that job runs; or the package's build configuration: pyproject.toml, setup.py, setup.cfg, cibuildwheel.toml, Cargo.toml, CMakeLists.txt, meson.build; or a file in .github/, ci/, tools/, scripts/ or packaging/ whose path names wheels, or arm64 or aarch64 together with win or windows; not only tests or other CI) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status. Other open ones are listed but not counted.",
  "sources": {
   "cibuildwheel_platforms": "https://cibuildwheel.pypa.io/en/stable/platforms/#windows-arm64",
   "cibuildwheel_archs": "https://cibuildwheel.pypa.io/en/stable/options/#archs",
@@ -36,11 +36,11 @@
   "ready": 0,
   "ready-untested": 1,
   "lab-failed": 0,
-  "proposed": 34,
+  "proposed": 38,
   "done-upstream": 16,
   "released-elsewhere": 2,
   "manual": 12,
-  "custom": 24,
+  "custom": 20,
   "unmaintained": 2,
   "not-linked": 11,
   "blocked": 18,
@@ -177,9 +177,7 @@
    "job": null,
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
-   "notes": [
-    "open pull request #48539 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
-   ],
+   "notes": [],
    "diff": null,
    "evidence": [],
    "related": [
@@ -198,7 +196,7 @@
      "kind": "pull request",
      "number": 48539,
      "draft": false,
-     "relevant": false
+     "relevant": true
     },
     {
      "title": "[Python] Support PyArrow on Windows ARM64",
@@ -247,7 +245,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/43743579096"
     }
    },
-   "status": "custom"
+   "status": "proposed"
   },
   {
    "rank": 92,
@@ -1261,7 +1259,7 @@
    "summary": "the build selection is set from an expression (`${{matrix.pyver}}-*`)",
    "notes": [
     "other jobs build Windows wheels too, unchanged here: job `build-wheel-pypy` in .github/workflows/packages.yml",
-    "open pull request #164 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+    "open pull request #164 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration), and no file in a workflow, ci, tools, scripts or packaging folder whose path names wheels or the platform"
    ],
    "diff": null,
    "evidence": [],
@@ -2162,7 +2160,7 @@
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
    "notes": [
-    "open pull request #68291 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+    "open pull request #68291 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration), and no file in a workflow, ci, tools, scripts or packaging folder whose path names wheels or the platform"
    ],
    "diff": null,
    "evidence": [],
@@ -3310,9 +3308,8 @@
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
    "notes": [
-    "open pull request #5384 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)",
-    "open pull request #4978 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)",
-    "open pull request #4889 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+    "open pull request #4978 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration), and no file in a workflow, ci, tools, scripts or packaging folder whose path names wheels or the platform",
+    "open pull request #4889 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration), and no file in a workflow, ci, tools, scripts or packaging folder whose path names wheels or the platform"
    ],
    "diff": null,
    "evidence": [],
@@ -3324,7 +3321,7 @@
      "kind": "pull request",
      "number": 5384,
      "draft": false,
-     "relevant": false
+     "relevant": true
     },
     {
      "title": "dotnet runtime win-arm64 build on Windows ARM64 or X64",
@@ -3357,7 +3354,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "custom"
+   "status": "proposed"
   },
   {
    "rank": 1494,
@@ -4140,8 +4137,7 @@
    "summary": "custom build: the Windows wheels seem to come from job `test-py3-none-wheel` in .github/workflows/build_wheels_windows.yml, which doesn't use cibuildwheel or maturin-action",
    "notes": [
     ".github/workflows/bandit.yml couldn't be read: not a mapping",
-    "open pull request #4223 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)",
-    "open pull request #3916 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+    "open pull request #3916 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration), and no file in a workflow, ci, tools, scripts or packaging folder whose path names wheels or the platform"
    ],
    "diff": null,
    "evidence": [],
@@ -4153,7 +4149,7 @@
      "kind": "pull request",
      "number": 4223,
      "draft": false,
-     "relevant": false
+     "relevant": true
     },
     {
      "title": "Add installation script for windows arm64 dependencies",
@@ -4169,7 +4165,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "custom"
+   "status": "proposed"
   },
   {
    "rank": 1781,
@@ -4585,7 +4581,7 @@
    "change": "custom",
    "summary": "custom build: the Windows wheels seem to come from job `install-and-test` in .github/workflows/windows_cuda_wheel.yaml, which doesn't use cibuildwheel or maturin-action",
    "notes": [
-    "open pull request #1673 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+    "open pull request #1673 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration), and no file in a workflow, ci, tools, scripts or packaging folder whose path names wheels or the platform"
    ],
    "diff": null,
    "evidence": [],
@@ -5618,8 +5614,7 @@
    "change": "manual",
    "summary": "CIBW_ARCHS_WINDOWS is `AMD64 x86`: change it to `auto`, which is AMD64 and x86 on the x64 runner and ARM64 on windows-11-arm",
    "notes": [
-    "a pull request about Windows on ARM was closed without merging (#3622): find out why before proposing another",
-    "open pull request #3625 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+    "a pull request about Windows on ARM was closed without merging (#3622): find out why before proposing another"
    ],
    "diff": null,
    "evidence": [],
@@ -5640,7 +5635,7 @@
      "kind": "pull request",
      "number": 3625,
      "draft": false,
-     "relevant": false
+     "relevant": true
     },
     {
      "title": "Support for Windows on ARM64 gensim wheels.",
@@ -5959,9 +5954,7 @@
    "job": "build_wheels_windows",
    "change": "custom",
    "summary": "custom build: the Windows wheels seem to come from job `build_wheels_windows` in .github/workflows/wc-build.yml, which doesn't use cibuildwheel or maturin-action",
-   "notes": [
-    "open pull request #65 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
-   ],
+   "notes": [],
    "diff": null,
    "evidence": [],
    "related": [
@@ -5972,14 +5965,14 @@
      "kind": "pull request",
      "number": 65,
      "draft": false,
-     "relevant": false
+     "relevant": true
     }
    ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "custom"
+   "status": "proposed"
   },
   {
    "rank": 2594,

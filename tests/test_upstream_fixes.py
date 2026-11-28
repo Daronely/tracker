@@ -312,6 +312,15 @@ class DetectionTests(unittest.TestCase):
             ({**pr, "files": ["build/build.py"]}, True, script),  # a script the wheel job runs
             ({**pr, "files": ["CMakeLists.txt"]}, True, text),
             ({**pr, "files": ["pyproject.toml"]}, True, text),
+            # The path rule: a new workflow or build script that names wheels or Windows ARM64.
+            ({**pr, "files": [".github/workflows/build_wheel_windows_arm64.yml"]}, True, text),
+            ({**pr, "files": [".github/workflows/windows-arm64.yml"]}, True, text),
+            ({**pr, "files": ["ci/scripts/python_wheel_windows_build.bat"]}, True, text),
+            ({**pr, "files": ["bazel/BUILD.bazel", ".bazelrc"]}, False, text),  # Bazel only
+            ({**pr, "files": [".github/workflows/test.yml"]}, False, text),  # a generic test workflow
+            ({**pr, "files": ["packaging/pre_build_script_arm64.sh"]}, False, text),  # ARM64 without Windows
+            ({**pr, "files": [".github/workflows/darwin-arm64.yml"]}, False, text),  # "win" inside darwin
+            ({**pr, "files": ["dev/tasks/python-wheels/windows.arm64.yml"]}, False, text),  # not one of the folders
         ]
         for item, counted, workflow in cases:
             with self.subTest(item["files"], draft=item.get("draft")):

@@ -336,6 +336,14 @@ class ReviewFixTests(unittest.TestCase):
                 self.assertFalse(record["related"][0]["relevant"])
         counted = analyze(files, [self.pr(4, "Free-threaded 3.14t wheels", ["setup.py"])])
         self.assertEqual(counted["status"], "proposed")
+        # The path rule: a new workflow or build script whose path names wheels or free-threading.
+        for path, counts in ((".github/workflows/build_ft.yml", True), (".github/workflows/free-threading.yml", True),
+                             ("scripts/build_314t.sh", True), (".github/workflows/nogil.yml", True),
+                             (".github/workflows/after.yml", False), ("src/ft_module.c", False),
+                             ("bazel/BUILD.bazel", False)):  # fmt: skip
+            with self.subTest(path):
+                record = analyze(files, [self.pr(5, "Free-threaded 3.14t wheels", [path])])
+                self.assertEqual(record["status"] == "proposed", counts)
 
     def test_a_build_list_from_a_literal_matrix(self):
         text = cibw_workflow(env="      CIBW_BUILD: ${{ matrix.cibw_build }}\n").replace(
