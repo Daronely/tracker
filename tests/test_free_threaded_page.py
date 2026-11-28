@@ -87,6 +87,30 @@ class PageTests(unittest.TestCase):
         self.assertEqual(build_windows_arm.proofs_for(record(), [proof]), [])  # the Windows page doesn't show it
         self.assertEqual(build_windows_arm.verified_prs([record()], [proof | {"pr": 5}]), (0, 0))
 
+    def test_a_maturin_proof(self):
+        proof = {
+            "key": "freethreaded:owner/repo@" + SHA, "target": "freethreaded", "repo": "owner/repo", "pr": None,
+            "sha": SHA, "dir": ".", "run_id": 9, "run_url": "https://github.com/wheelgap/tracker/actions/runs/9",
+            "date": "2026-11-29T10:00:00Z", "outcome": "built", "cp314t_wheels": 1, "tests_ran": False,
+            "tests_passed": False, "seconds": 60, "builder": "maturin", "maturin": "1.16.0", "rustc": "1.99.0",
+            "tests_note": "maturin projects' tests aren't run", "workflow_args_applied": ["--release"],
+            "skipped_args": ["--compatibility"], "workflow_inputs_unused": ["before-script-linux", "manylinux"],
+            "tests_summary": None, "note": None, "harness": 2, "workflow_job": "w.yml:linux",
+            "workflow_env_applied": ["RUSTFLAGS"], "skipped_env": [], "workflow_note": None, "import_check": "ok",
+            "gil_enabled_after_import": False, "gil_module": None, "extensions_total": 1, "extensions_checked": 1,
+        }  # fmt: skip
+        self.assertEqual(__import__("scripts.record_proofs").record_proofs.check({"schema": 1, "proofs": [proof]}), [])
+        text = build_free_threaded.page(data(record()), {}, set(), [proof])
+        self.assertIn("default branch at 0123456: builds for 3.14t with maturin (tests not run for maturin "
+                      "projects), and importing it keeps the GIL off", text)  # fmt: skip
+        self.assertIn("built with maturin on the ubuntu-24.04 runner, not in the project's manylinux container", text)
+        failed = {**proof, "outcome": "failed", "cp314t_wheels": 0, "import_check": None,
+                  "gil_enabled_after_import": None, "extensions_total": None, "extensions_checked": None}  # fmt: skip
+        self.assertEqual(build_free_threaded.proof_words(failed),
+                         "didn't build with its maturin settings alone, before-script-linux not run")  # fmt: skip
+        self.assertEqual(build_free_threaded.gil_off_prs([record()], [proof | {"pr": 5}])[0], 0)  # not a linked PR
+        check_tables(text)
+
     def test_hostile_values_are_escaped(self):
         bad = record(summary="<img src=x onerror=alert(1)>", notes=["<b>x</b>"])
         text = build_free_threaded.page(data(bad), {}, set())

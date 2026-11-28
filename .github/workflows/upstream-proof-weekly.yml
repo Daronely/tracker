@@ -8,7 +8,8 @@ name: Upstream proofs, weekly
 # Hardening: no job checks out or runs upstream code (that happens only in upstream-proof.yml's isolated prove job).
 # The plan job runs our script with a read-only token. The dispatch job runs no code of ours or anyone's, only `gh
 # api` with a token that can only start workflows, and checks every item again against the input format the proof
-# workflow accepts. Inputs reach run steps through env only. Every action is pinned to a commit.
+# workflow accepts (and that the builder is cibuildwheel or maturin). Inputs reach run steps through env only. Every
+# action is pinned to a commit.
 
 on:
   schedule:
@@ -68,18 +69,19 @@ jobs:
             exit 1
           fi
           status=0
-          while IFS=$'\t' read -r target projects; do
-            if [[ "$target" != win_arm64 && "$target" != freethreaded ]] || ! [[ "$projects" =~ $item ]] || [[ "$projects" == *..* ]]; then
-              echo "::error::not dispatched, not a single project or target: ${projects:0:120} ${target:0:20}" >&2
+          while IFS=$'\t' read -r target builder projects; do
+            if [[ "$target" != win_arm64 && "$target" != freethreaded ]] || [[ "$builder" != cibuildwheel && "$builder" != maturin ]] \
+                || ! [[ "$projects" =~ $item ]] || [[ "$projects" == *..* ]]; then
+              echo "::error::not dispatched, not a single project, target or builder: ${projects:0:120} ${target:0:20} ${builder:0:20}" >&2
               status=1
               continue
             fi
-            echo "dispatching $target $projects"
+            echo "dispatching $target $builder $projects"
             if ! gh api -X POST "repos/$GH_REPO/actions/workflows/upstream-proof.yml/dispatches" \
-                -f ref=main -f "inputs[projects]=$projects" -f "inputs[target]=$target"; then
+                -f ref=main -f "inputs[projects]=$projects" -f "inputs[target]=$target" -f "inputs[builder]=$builder"; then
               status=1
             fi
             # Paced, so the runs start a little apart and the API isn't hit in a burst.
             sleep 30
-          done < <(jq -r '.[] | [.target, .projects] | @tsv' <<<"$QUEUE")
+          done < <(jq -r '.[] | [.target, (.builder // "cibuildwheel"), .projects] | @tsv' <<<"$QUEUE")
           exit "$status"

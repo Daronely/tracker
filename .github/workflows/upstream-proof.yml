@@ -1,9 +1,10 @@
 name: Upstream proof
 # The inputs in the run's name, so plan_proofs.py can tell what was already dispatched (it's only ever read as data).
-run-name: "Upstream proof: ${{ inputs.target || 'win_arm64' }} ${{ inputs.projects }}"
+run-name: "Upstream proof: ${{ inputs.target || 'win_arm64' }}${{ inputs.builder == 'maturin' && ' maturin' || '' }} ${{ inputs.projects }}"
 
-# On demand: does a project's own cibuildwheel setup build, and pass its own tests, for a target platform? The commit
-# is on the project's default branch, or is the head of an open pull request to it (to check a proposed change).
+# On demand: does a project's own wheel build (cibuildwheel, or maturin-action) build, and pass its own tests, for a
+# target platform? The commit is on the project's default branch, or is the head of an open pull request to it (to
+# check a proposed change).
 #
 # Two targets (the `target` input):
 # - win_arm64 (the default): for each project given (owner/repo at a full commit SHA), check the repository out at
@@ -16,6 +17,16 @@ run-name: "Upstream proof: ${{ inputs.target || 'win_arm64' }} ${{ inputs.projec
 #   job, the cp314t wheel is installed into a free-threaded 3.14t interpreter with PYTHON_GIL unset, its top modules
 #   are imported as the build lab does and then each extension module in a fresh interpreter, and the result
 #   records how many extension modules imported, whether any import enabled the GIL, and which module did. The evidence behind /platforms/free-threaded/.
+#
+# Two builders (the `builder` input):
+# - cibuildwheel (the default), as above.
+# - maturin, for a project whose wheels are built with PyO3/maturin-action: `maturin build --release` on the runner
+#   itself (natively for aarch64-pc-windows-msvc on windows-11-arm; on ubuntu-24.04's host, not in the project's
+#   manylinux container), with the project's own maturin-action settings from its workflow (args through an
+#   allowlist, working-directory, rust-toolchain, and the build-related env), for the target's interpreters (3.13 and
+#   3.14 arm64; 3.14t). Rust comes from the official rustup-init, pinned by version and SHA-256, and maturin is
+#   pinned too. maturin has no test-command, and the project's own test steps aren't run, so a maturin proof
+#   reports the build (and, for freethreaded, the same import check) but never runs tests.
 #
 # The result says whether the wheels built and whether the project's own tests ran and passed.
 #
@@ -34,6 +45,12 @@ on:
         type: choice
         options: [win_arm64, freethreaded]
         default: win_arm64
+        required: false
+      builder:
+        description: "cibuildwheel (the project's cibuildwheel setup) or maturin (its PyO3/maturin-action settings)"
+        type: choice
+        options: [cibuildwheel, maturin]
+        default: cibuildwheel
         required: false
 
 permissions:
@@ -58,6 +75,7 @@ jobs:
         env:
           PROJECTS: ${{ inputs.projects }}
           TARGET: ${{ inputs.target }}
+          BUILDER: ${{ inputs.builder }}
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'EOF'
@@ -85,11 +103,15 @@ jobs:
           target = os.environ.get("TARGET") or "win_arm64"
           if target not in runners:
               raise SystemExit(f"unknown target {target[:40]!r}")
+          # The builder picks which of the harness's two builds runs, from this fixed list only.
+          builder = os.environ.get("BUILDER") or "cibuildwheel"
+          if builder not in ("cibuildwheel", "maturin"):
+              raise SystemExit(f"unknown builder {builder[:40]!r}")
           if len({(r["repo"], r["dir"]) for r in rows}) != len(rows):
               raise SystemExit("a project is given twice")
           for i, r in enumerate(rows):
               r["index"] = i
-              r["target"], r["runner"] = target, runners[target]
+              r["target"], r["runner"], r["builder"] = target, runners[target], builder
               # The commit must be in the project's own history: a fork's commit is reachable by SHA too.
               default = api(f"repos/{r['repo']}")["default_branch"]
               status = api(f"repos/{r['repo']}/compare/{urllib.parse.quote(default, safe='')}...{r['sha']}")["status"]
@@ -142,28 +164,46 @@ jobs:
         if: matrix.target == 'freethreaded'
         with:
           python-version: "3.13"
+      # Windows on ARM with maturin: the arm64 CPython 3.14 that maturin builds for, next to the 3.13 below (set up
+      # last, so 3.13 is the Python on PATH that runs the harness).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.target == 'win_arm64' && matrix.builder == 'maturin'
+        id: py314
+        with:
+          python-version: "3.14"
+          architecture: arm64
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.target == 'win_arm64'
+        id: py313
         with:
           python-version: "3.13"
           architecture: arm64
-      - name: Build with the project's cibuildwheel setup for the target
+      - name: Build with the project's own setup (cibuildwheel or maturin) for the target
         env:
           REPO: ${{ matrix.repo }}
           SHA: ${{ matrix.sha }}
           SUBDIR: ${{ matrix.dir }}
           TARGET: ${{ matrix.target }}
+          BUILDER: ${{ matrix.builder }}
           # The free-threaded interpreter for the import check (empty for win_arm64).
           FT_PYTHON: ${{ steps.ft.outputs.python-path }}
+          # The arm64 interpreters maturin builds for on windows-11-arm (empty otherwise).
+          PY313: ${{ steps.py313.outputs.python-path }}
+          PY314: ${{ steps.py314.outputs.python-path }}
           PYYAML: "pyyaml==6.0.3"
           # The harness sets CIBW_BUILD itself: cp313-* cp314-* for win_arm64, cp314t-* for freethreaded, to keep the
-          # run short; everything else comes from the project's own config.
+          # run short; everything else comes from the project's own config. With maturin, it sets the interpreters
+          # (-i) and the output folder itself, and installs Rust (rustup-init pinned by version and SHA-256).
         run: |
           set +e
-          python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5" "$PYYAML"
+          if [[ "$BUILDER" == maturin ]]; then
+            python -m pip install --disable-pip-version-check -q "maturin==1.16.0" "$PYYAML"
+          else
+            python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5" "$PYYAML"
+          fi
           # The harness is ours, written here from this file: the job checks out nothing of ours. It reads the
-          # project's workflows with yaml.safe_load before any project code runs, then runs cibuildwheel (and, for
-          # freethreaded, the import check).
+          # project's workflows with yaml.safe_load before any project code runs, then runs cibuildwheel or maturin
+          # (and, for freethreaded, the import check).
           cat > "$RUNNER_TEMP/proof_harness.py" <<'PYEOF'
           """The proof harness, run in upstream-proof.yml's prove job from the job's workspace (the project is in ./src).
 
@@ -179,15 +219,32 @@ jobs:
              interpreter, with the wheelgap build lab's IMPORT_CHECK: how many extension modules imported, whether any
              import enabled the GIL, and which module did.
           4. Write result.json.
+
+          With BUILDER=maturin, steps 1 and 2 are instead:
+
+          1. Before any of the project's code runs, find the one job that uses PyO3/maturin-action to build wheels for the
+             target's platform (several: those in a workflow that publishes, then, if they're all set up the same, the first),
+             and read that step's inputs: args, kept only flag by flag through an allowlist with a safe-character check of each
+             value (the interpreters, --out and --target are ours; --zig and --compatibility are left out and named on Linux,
+             where the proof builds on the runner rather than in a manylinux container); working-directory; rust-toolchain; and the
+             build-related env (RUSTFLAGS, CARGO_*, PYO3_*, MATURIN_* and the like) from the workflow, the job and the step,
+             with a workflow expression skipped and named as for cibuildwheel. manylinux, container, before-script-linux and
+             the other inputs aren't used, and are named; no other step of the project's workflow runs, its tests included.
+          2. Install Rust with the official rustup-init (pinned by version and SHA-256) for the runner's own host, then run
+             `python -m maturin build --release <the project's args> --out wheelhouse --interpreter <the target's>` as a list,
+             never through a shell, in a copy of this process's environment with those settings added.
           """
+          import hashlib
           import json
           import os
           import pathlib
           import re
+          import shlex
           import subprocess
           import sys
           import tempfile
           import time
+          import urllib.request
           import zipfile
           from pathlib import Path
 
@@ -238,10 +295,12 @@ jobs:
               return is_os_job(match, "windows")
 
 
-          def find_job(root, os_name="windows"):
-              """(file, job id, workflow, job, step) of the one job that runs cibuildwheel, or None, and why not."""
+          def find_job(root, os_name="windows", builder="cibuildwheel"):
+              """(file, job id, workflow, job, step) of the one job that runs cibuildwheel (or, for builder maturin, builds wheels
+              with maturin-action), or None, and why not (or, for maturin, which of several alike jobs was used)."""
               import yaml
 
+              finder, tool = (cibw_step, "cibuildwheel") if builder == "cibuildwheel" else (maturin_step, "maturin-action")
               folder = pathlib.Path(root) / ".github" / "workflows"
               matches = []
               for path in sorted(folder.glob("*.y*ml")) if folder.is_dir() else []:
@@ -254,19 +313,21 @@ jobs:
                   if not isinstance(data, dict) or not isinstance(data.get("jobs"), dict):
                       continue
                   for job_id, job in data["jobs"].items():
-                      step = cibw_step(job)
+                      step = finder(job)
                       if step is not None:
                           matches.append((path.name, str(job_id), data, job, step))
               if len(matches) > 1:
                   chosen = [m for m in matches if is_os_job(m, os_name)]
                   if len(chosen) == 1:
                       return chosen[0], None
+                  if builder == "maturin" and len(chosen) > 1:
+                      return settle(chosen, os_name)
                   names = ", ".join(f"{m[0]}:{m[1]}" for m in matches[:5])
-                  return None, f"several jobs run cibuildwheel ({names}), so none of their settings were applied"
+                  return None, f"several jobs run {tool} ({names}), so none of their settings were applied"
               if not matches:
-                  return None, "no workflow job runs cibuildwheel"
+                  return None, f"no workflow job runs {tool}" + (" to build wheels" if builder == "maturin" else "")
               if not is_os_job(matches[0], os_name):
-                  return None, f"the only cibuildwheel job isn't a {OS_NAMES[os_name]} job, so its settings weren't applied"
+                  return None, f"the only {tool} job isn't a {OS_NAMES[os_name]} job, so its settings weren't applied"
               return matches[0], None
 
 
@@ -318,6 +379,297 @@ jobs:
                   if not re.search(r"Building\s+(cp\d|wheel)", tail) and re.search(r"(?i)failed with code|error", tail):
                       return "tests failed"
               return "failed"
+
+
+          # maturin. Rust is installed with the official rustup-init at this version, checked against these SHA-256 sums (from
+          # static.rust-lang.org/rustup/archive/VERSION/HOST/rustup-init[.exe].sha256), for the runner's own host; the toolchain
+          # is RUST unless the project's maturin-action pins another (`stable` is RUST).
+          RUSTUP = "1.29.3"
+          RUSTUP_INIT = {
+              "windows": ("aarch64-pc-windows-msvc", "rustup-init.exe",
+                          "407e0d72f81d26a01f9d032b8317908cbb2917ba22765474b682b41390792ad9"),
+              "linux": ("x86_64-unknown-linux-gnu", "rustup-init",
+                        "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55"),
+          }  # fmt: skip
+          RUST = "1.99.0"
+          TOOLCHAIN = re.compile(r"(stable|beta|nightly|[0-9]{1,3}\.[0-9]{1,3}(\.[0-9]{1,3})?)(-[0-9]{4}-[0-9]{2}-[0-9]{2})?")
+          MATURIN_USES = re.compile(r"(?i)pyo3/maturin-action@")
+          # The env a maturin build reads (Rust, Cargo, PyO3, maturin, a C compiler); other names aren't applied.
+          MATURIN_ENV = re.compile(r"^(RUSTFLAGS|RUSTDOCFLAGS|CC|CXX|AR|CFLAGS|CXXFLAGS|CPPFLAGS|LDFLAGS"
+                                   r"|(CARGO|RUST|PYO3|MATURIN|CMAKE)_[A-Z0-9_]+)$")  # fmt: skip
+          # Ours (the toolchain's location and the target), or for publishing.
+          MATURIN_ENV_OURS = re.compile(r"^(CARGO_HOME|CARGO_BUILD_TARGET"
+                                        r"|MATURIN_(PYPI_TOKEN|PASSWORD|USERNAME|REPOSITORY(_URL)?))$")  # fmt: skip
+          # maturin build's flags the proof passes on as the project gives them, and the values each may have.
+          FEATURES = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_,/ +.-]{0,199}")
+          RELATIVE = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]{0,199}")
+          PLATFORM_TAG = re.compile(r"[a-z][a-z0-9_.]{0,39}")
+          NAME_VALUE = re.compile(r"[A-Za-z0-9_-]{1,40}")
+          FLAGS = {"--release", "-r", "--all-features", "--no-default-features", "--locked", "--frozen", "--strip",
+                   "--skip-auditwheel", "--ignore-rust-version", "--verbose", "-v", "-vv", "-vvv", "--quiet", "-q", "--zig"}
+          VALUES = {"--features": FEATURES, "-F": FEATURES, "--manifest-path": RELATIVE, "-m": RELATIVE,
+                    "--compatibility": PLATFORM_TAG, "--profile": NAME_VALUE,
+                    "--auditwheel": re.compile("repair|check|warn|skip"),
+                    "--jobs": re.compile(r"[0-9]{1,3}"), "-j": re.compile(r"[0-9]{1,3}"), "--bindings": NAME_VALUE,
+                    "-b": NAME_VALUE}  # fmt: skip
+          MANY = {"--compatibility"}  # takes several values
+          # Ours: the interpreters, the output folder, the target, and an sdist (none of them named in skipped_args).
+          OURS_FLAGS = {"--find-interpreter", "-f", "--sdist"}
+          OURS_ONE = {"--out", "-o", "--target"}
+          OURS_MANY = {"--interpreter", "-i"}
+          # Left out on a target, and named: Linux-only options off Linux; and on Linux, where the proof builds on the runner
+          # rather than in the project's manylinux container, zig and a manylinux policy the runner's newer glibc can't meet.
+          NOT_ON = {"windows": {"--zig", "--compatibility", "--auditwheel", "--skip-auditwheel"},
+                    "linux": {"--zig", "--compatibility"}}  # fmt: skip
+          FLAG_NAME = re.compile(r"-{1,2}[A-Za-z][A-Za-z0-9-]{0,40}")
+          # maturin-action inputs the proof uses, and those it doesn't (named when the project's step sets them).
+          MATURIN_INPUTS = ("args", "working-directory", "rust-toolchain")
+          MATURIN_UNUSED = ("before-script-linux", "container", "docker-options", "manylinux", "maturin-version",
+                            "rustup-components", "sccache", "target")  # fmt: skip
+          NOT_A_BUILD = ("sdist", "upload", "publish", "develop", "generate-ci", "list-python", "new", "init")
+          PUBLISH = re.compile(r"twine\s+upload|maturin\s+(publish|upload)|uv\s+publish")
+          PYTEST = re.compile(r"(?<![\w-])pytest(?![\w-])")
+          TESTS_NOTE = "maturin projects' tests aren't run"
+          HOLE = "\x00"  # stands for a workflow expression in args
+
+
+          def maturin_step(job):
+              """The last maturin-action step of a job that builds wheels (command build, the default), or None."""
+              found = None
+              steps = job.get("steps") if isinstance(job, dict) else None
+              for step in steps if isinstance(steps, list) else []:
+                  if not isinstance(step, dict):
+                      continue
+                  uses = step.get("uses") if isinstance(step.get("uses"), str) else ""
+                  if not MATURIN_USES.match(uses):
+                      continue
+                  given = step.get("with") if isinstance(step.get("with"), dict) else {}
+                  command = given.get("command")
+                  command = "" if command is None else command
+                  if not isinstance(command, str) or command.strip() not in ("", "build"):
+                      continue
+                  args = given.get("args")
+                  first = args.split()[0] if isinstance(args, str) and args.split() else ""
+                  if not command.strip() and first in NOT_A_BUILD:
+                      continue  # maturin-action with an empty command runs `maturin <args>`
+                  found = step
+              return found
+
+
+          def publishes(workflow):
+              """Whether a workflow uploads to PyPI (gh-action-pypi-publish, maturin-action's upload or publish, twine...)."""
+              for job in (workflow.get("jobs") or {}).values():
+                  for step in (job.get("steps") if isinstance(job, dict) and isinstance(job.get("steps"), list) else []):
+                      if not isinstance(step, dict):
+                          continue
+                      uses = step.get("uses") if isinstance(step.get("uses"), str) else ""
+                      given = step.get("with") if isinstance(step.get("with"), dict) else {}
+                      run = step.get("run") if isinstance(step.get("run"), str) else ""
+                      if uses.lower().startswith("pypa/gh-action-pypi-publish@") or PUBLISH.search(run):
+                          return True
+                      if MATURIN_USES.match(uses) and str(given.get("command") or "").strip() in ("upload", "publish"):
+                          return True
+              return False
+
+
+          def settle(chosen, os_name):
+              """Of several maturin jobs for the OS: those in a workflow that publishes (if any do), then the first if they're
+              all set up alike (the same settings applied), else none."""
+              publishing = [m for m in chosen if publishes(m[2])]
+              chosen = publishing or chosen
+              if len(chosen) == 1:
+                  return chosen[0], None
+              target = "win_arm64" if os_name == "windows" else "freethreaded"
+              keys = ("env", "skipped", "argv", "args_skipped", "folder", "toolchain")
+              alike = {json.dumps([collect_maturin(m[2], m[3], m[4], target)[k] for k in keys], default=str) for m in chosen}
+              names = ", ".join(f"{m[0]}:{m[1]}" for m in chosen[:5])
+              if len(alike) == 1:
+                  return chosen[0], f"several jobs build wheels with maturin-action, set up alike ({names}): the first was used"
+              return None, f"several jobs build wheels with maturin-action ({names}), so none of their settings were applied"
+
+
+          def maturin_args(raw, os_name):
+              """(argv, flags applied, flags left out) from maturin-action's args: each flag must be on the allowlist and each
+              value must match its pattern; the interpreters, --out and --target are ours and dropped without a mention. A flag
+              whose value is (or has) a workflow expression, an unknown flag, an unsafe value: left out and named."""
+              text = re.sub(r"\$\{\{.*?\}\}", HOLE, raw, flags=re.S)
+              try:
+                  tokens = shlex.split(text)
+              except ValueError:
+                  return [], [], ["args"]
+              argv, applied, skipped = [], set(), set()
+
+              def is_flag(token):
+                  return token.startswith("-") and len(token) > 1 and HOLE not in token
+
+              i = 0
+              while i < len(tokens):
+                  token = tokens[i]
+                  i += 1
+                  if not is_flag(token):
+                      continue  # maturin build takes no positional arguments: an expression, or a value of an unknown flag
+                  flag, eq, inline = token.partition("=") if token.startswith("--") else (token, "", "")
+                  if flag in OURS_MANY or flag in OURS_ONE or flag in VALUES or flag in MANY:
+                      values = [inline] if eq else []
+                      while not eq and i < len(tokens) and not is_flag(tokens[i]):
+                          values.append(tokens[i])
+                          i += 1
+                          if flag not in OURS_MANY and flag not in MANY:
+                              break
+                  else:
+                      values = [inline] if eq else []
+                  if flag in OURS_FLAGS or flag in OURS_ONE or flag in OURS_MANY:
+                      continue
+                  if flag in FLAGS and not eq and flag not in NOT_ON[os_name]:
+                      argv.append(flag)
+                      applied.add(flag)
+                      continue
+                  if flag in VALUES and flag not in NOT_ON[os_name] and values and all(
+                      HOLE not in v and VALUES[flag].fullmatch(v) and ".." not in v and not v.startswith("-") for v in values
+                  ):
+                      argv += [flag, *values]
+                      applied.add(flag)
+                      continue
+                  skipped.add(flag if FLAG_NAME.fullmatch(flag) else "args")
+              return argv, sorted(applied), sorted(skipped)
+
+
+          def collect_maturin(workflow, job, step, target="win_arm64"):
+              """The settings a maturin proof applies from one job: env (and the names applied and skipped for a workflow
+              expression), the maturin-action inputs used and not used, the args as an argv list with the flags applied and
+              left out, the toolchain and working directory, and whether a later step of the job runs pytest."""
+              env, skipped = {}, set()
+              for scope in (workflow.get("env"), job.get("env"), step.get("env")):
+                  if not isinstance(scope, dict):
+                      continue
+                  for key, value in scope.items():
+                      key = str(key)
+                      if not MATURIN_ENV.fullmatch(key) or MATURIN_ENV_OURS.fullmatch(key):
+                          continue
+                      if isinstance(value, bool):
+                          value = "true" if value else "false"
+                      elif isinstance(value, (int, float)):
+                          value = str(value)
+                      if not isinstance(value, str) or EXPR in value:
+                          env.pop(key, None)
+                          skipped.add(key)
+                          continue
+                      env[key] = value
+                      skipped.discard(key)
+              os_name = TARGETS[target]["os"]
+              given = step.get("with") if isinstance(step.get("with"), dict) else {}
+              used, argv, args_applied, args_skipped = [], [], [], []
+              args = given.get("args")
+              if isinstance(args, (int, float)) and not isinstance(args, bool):
+                  args = str(args)
+              if isinstance(args, str) and args.strip():
+                  argv, args_applied, args_skipped = maturin_args(args, os_name)
+                  if args_skipped != ["args"]:
+                      used.append("args")
+              folder, toolchain = None, None
+              value = given.get("working-directory")
+              if isinstance(value, str) and EXPR not in value and INPUT.fullmatch(value.strip()) and ".." not in value:
+                  folder = value.strip()
+                  used.append("working-directory")
+              value = given.get("rust-toolchain")
+              if isinstance(value, str) and TOOLCHAIN.fullmatch(value.strip()):
+                  toolchain = value.strip()
+                  used.append("rust-toolchain")
+              unused = sorted(n for n in (*MATURIN_INPUTS, *MATURIN_UNUSED) if n in given and n not in used)
+              steps = job.get("steps") if isinstance(job.get("steps"), list) else []
+              later = steps[next((i for i, s in enumerate(steps) if s is step), len(steps)) + 1:]
+              tests = any(isinstance(s, dict) and isinstance(s.get("run"), str) and PYTEST.search(s["run"]) for s in later)
+              return {"env": env, "applied": sorted(env), "skipped": sorted(skipped), "inputs": sorted(used), "unused": unused,
+                      "argv": argv, "args_applied": args_applied, "args_skipped": args_skipped, "folder": folder,
+                      "toolchain": toolchain, "tests_found": tests}  # fmt: skip
+
+
+          def install_rust(os_name, toolchain, work):
+              """Rust for the runner's own host, in folders of its own under work: rustup-init at RUSTUP, checked against its
+              SHA-256, then the toolchain (minimal profile). The env that points a build at it (PATH, RUSTUP_HOME, CARGO_HOME)."""
+              host, name, digest = RUSTUP_INIT[os_name]
+              url = f"https://static.rust-lang.org/rustup/archive/{RUSTUP}/{host}/{name}"
+              with urllib.request.urlopen(url, timeout=300) as response:
+                  data = response.read()
+              if hashlib.sha256(data).hexdigest() != digest:
+                  raise SystemExit(f"rustup-init {RUSTUP} for {host} doesn't match its pinned SHA-256")
+              init = work / name
+              init.write_bytes(data)
+              init.chmod(0o755)
+              homes = {"RUSTUP_HOME": str(work / "rustup"), "CARGO_HOME": str(work / "cargo")}
+              env = {k: v for k, v in os.environ.items() if not k.startswith(("RUSTUP_", "CARGO_"))}
+              env.update(homes)
+              subprocess.run([str(init), "-y", "--no-modify-path", "--profile", "minimal", "--default-host", host,
+                              "--default-toolchain", toolchain], env=env, check=True, timeout=1800)  # fmt: skip
+              homes["PATH"] = str(work / "cargo" / "bin") + os.pathsep + os.environ.get("PATH", "")
+              return homes
+
+
+          def maturin_version():
+              from importlib.metadata import version
+
+              return str(version("maturin"))[:80]
+
+
+          def maturin_build(subdir, target):
+              """Build with maturin as the project's maturin-action step does (see the module's docstring); the result's fields
+              that differ from cibuildwheel's, and the wheels found."""
+              spec = TARGETS[target]
+              match, note = find_job("src", spec["os"], "maturin")
+              settings = collect_maturin({}, {}, {}, target)
+              job = None
+              if match:
+                  file, job_id, workflow, job_data, step = match
+                  settings = collect_maturin(workflow, job_data, step, target)
+                  job = f"{file}:{job_id}"
+                  if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}\.ya?ml:[A-Za-z0-9_.-]{1,100}", job):
+                      job, note = None, "the maturin-action job's file or id has unusual characters"
+                      settings = collect_maturin({}, {}, {}, target)
+              folder = subdir if subdir != "." else settings["folder"] or "."
+              work = Path(tempfile.mkdtemp(prefix="maturin-"))
+              toolchain = settings["toolchain"] if settings["toolchain"] not in (None, "stable") else RUST
+              rust = install_rust(spec["os"], toolchain, work)
+              run_env = {k: v for k, v in os.environ.items() if not k.startswith(("RUSTUP_", "CARGO_"))}
+              run_env.update(settings["env"])
+              run_env.update(rust)
+              wheelhouse = Path("wheelhouse").resolve()
+              wheelhouse.mkdir(exist_ok=True)
+              interpreters = [os.environ["PY313"], os.environ["PY314"]] if target == "win_arm64" else [os.environ["FT_PYTHON"]]
+              argv = settings["argv"]
+              release = [] if {"--release", "-r", "--profile"} & set(argv) else ["--release"]
+              command = [sys.executable, "-m", "maturin", "build", *release, *argv, "--out", str(wheelhouse),
+                         "--interpreter", *interpreters]  # fmt: skip
+              project = Path("src") / folder
+              start = time.monotonic()
+              with open("build.log", "w", encoding="utf-8") as log_file:
+                  if project.is_dir() and not project.is_symlink():
+                      print("+ " + " ".join(command), file=log_file, flush=True)
+                      code = subprocess.run(command, cwd=project, env=run_env, stdout=log_file,
+                                            stderr=subprocess.STDOUT).returncode  # fmt: skip
+                  else:
+                      print(f"no folder {folder}", file=log_file)
+                      code = 1
+              seconds = int(time.monotonic() - start)
+              rustc = None
+              try:
+                  exe = work / "cargo" / "bin" / ("rustc.exe" if spec["os"] == "windows" else "rustc")
+                  answer = subprocess.run([str(exe), "--version"], cwd=project if project.is_dir() else None, env=run_env,
+                                          capture_output=True, text=True, timeout=600).stdout.split()  # fmt: skip
+                  rustc = answer[1] if len(answer) > 1 and re.fullmatch(r"[0-9][0-9A-Za-z.+-]{0,40}", answer[1]) else None
+              except (OSError, subprocess.SubprocessError):
+                  pass
+              found = sorted(Path("wheelhouse").glob("*.whl"))
+              wheels = [p.name for p in found]
+              built = "built" if code == 0 and any(spec["wheel"].search(w) for w in wheels) else "failed"
+              fields = {
+                  "maturin": maturin_version(),
+                  "rustc": rustc,
+                  "tests_note": TESTS_NOTE if settings["tests_found"] else None,
+                  "workflow_args_applied": settings["args_applied"],
+                  "skipped_args": settings["args_skipped"],
+                  "workflow_inputs_unused": settings["unused"],
+              }
+              return code, seconds, found, built, job, note, settings, fields
 
 
           # From scripts/build_lab.py, unchanged (tests/test_proof_harness.py checks they're the same): what to import from a
@@ -511,6 +863,57 @@ jobs:
           def main():
               subdir = os.environ["SUBDIR"]
               target = os.environ["TARGET"]
+              builder = os.environ.get("BUILDER") or "cibuildwheel"
+              spec = TARGETS[target]
+              if builder == "maturin":
+                  code, seconds, found, built, job, note, settings, extra = maturin_build(subdir, target)
+                  applied, skipped, inputs = settings["applied"], settings["skipped"], settings["inputs"]
+                  wheels = [p.name for p in found]
+                  # maturin has no test-command, and the project's own test steps aren't run.
+                  tests = {"tests_ran": False, "tests_passed": False, "tests_summary": None}
+              else:
+                  code, seconds, found, built, job, note, applied, skipped, inputs, tests, extra = cibuildwheel_build(
+                      subdir, target)
+                  wheels = [p.name for p in found]
+              count = sum(1 for w in wheels if spec["wheel"].search(w))
+              checked, gil, gil_module, total, imported = None, None, None, None, None
+              if target == "freethreaded" and built == "built":
+                  work = Path(tempfile.mkdtemp(prefix="gil-check-"))
+                  checked, gil, gil_module, total, imported = gil_check(
+                      [p.resolve() for p in found], os.environ["FT_PYTHON"], work)
+              result = {
+                  "schema": 1,
+                  "target": target,
+                  "builder": builder,
+                  "repo": os.environ["REPO"],
+                  "sha": os.environ["SHA"],
+                  "dir": subdir,
+                  "runner": spec["runner"],
+                  **extra,
+                  "exit_code": code,
+                  "seconds": seconds,
+                  "wheels": wheels[:20],
+                  ("arm64_wheels" if target == "win_arm64" else "cp314t_wheels"): count,
+                  **tests,
+                  "outcome": built,
+                  "workflow_job": job,
+                  "workflow_env_applied": applied,
+                  "skipped_env": skipped,
+                  "workflow_inputs": sorted(inputs),
+                  "workflow_note": re.sub(r"[^A-Za-z0-9 ,.:()_/-]", "", note)[:300] if note else None,
+                  "import_check": checked,
+                  "gil_enabled_after_import": gil,
+                  "gil_module": gil_module,
+                  # The extension modules the wheel ships, and how many of them imported (and so were measured).
+                  "extensions_total": total,
+                  "extensions_checked": imported,
+              }
+              pathlib.Path("result.json").write_text(json.dumps(result))
+              print(json.dumps(result, indent=1))
+
+
+          def cibuildwheel_build(subdir, target):
+              """Steps 1 and 2 with cibuildwheel; what the result needs from them."""
               spec = TARGETS[target]
               match, note = find_job("src", spec["os"])
               env, applied, skipped, inputs, job = {}, [], [], {}, None
@@ -541,45 +944,16 @@ jobs:
               wheels = [p.name for p in found]
               plain = [re.sub(r"\x1b\[[0-9;]*m", "", line).strip() for line in log.splitlines()]
               summaries = [line for line in plain if SUMMARY.fullmatch(line)]
-              built = outcome(code, log, wheels, target)
-              count = sum(1 for w in wheels if spec["wheel"].search(w))
-              checked, gil, gil_module, total, imported = None, None, None, None, None
-              if target == "freethreaded" and built == "built":
-                  work = Path(tempfile.mkdtemp(prefix="gil-check-"))
-                  checked, gil, gil_module, total, imported = gil_check(
-                      [p.resolve() for p in found], os.environ["FT_PYTHON"], work)
-              result = {
-                  "schema": 1,
-                  "target": target,
-                  "repo": os.environ["REPO"],
-                  "sha": os.environ["SHA"],
-                  "dir": subdir,
-                  "runner": spec["runner"],
-                  "cibuildwheel": str(cibuildwheel.__version__)[:80],
-                  "exit_code": code,
-                  "seconds": seconds,
-                  "wheels": wheels[:20],
-                  ("arm64_wheels" if target == "win_arm64" else "cp314t_wheels"): count,
+              tests = {
                   # cibuildwheel prints this once per wheel when the project sets a test-command.
                   "tests_ran": "Testing wheel" in log,
                   "tests_passed": code == 0 and "Testing wheel" in log,
                   # The last pytest summary line ("==== 352 passed in 41.2s ===="), as plain text only, or null.
                   "tests_summary": re.sub(r"[^A-Za-z0-9 ,.:()=_-]", "", summaries[-1])[:120] if summaries else None,
-                  "outcome": built,
-                  "workflow_job": job,
-                  "workflow_env_applied": applied,
-                  "skipped_env": skipped,
-                  "workflow_inputs": sorted(inputs),
-                  "workflow_note": re.sub(r"[^A-Za-z0-9 ,.:()_/-]", "", note)[:300] if note else None,
-                  "import_check": checked,
-                  "gil_enabled_after_import": gil,
-                  "gil_module": gil_module,
-                  # The extension modules the wheel ships, and how many of them imported (and so were measured).
-                  "extensions_total": total,
-                  "extensions_checked": imported,
               }
-              pathlib.Path("result.json").write_text(json.dumps(result))
-              print(json.dumps(result, indent=1))
+              extra = {"cibuildwheel": str(cibuildwheel.__version__)[:80]}
+              return (code, seconds, found, outcome(code, log, wheels, target), job, note, applied, skipped, inputs, tests,
+                      extra)  # fmt: skip
 
 
           if __name__ == "__main__":
@@ -616,21 +990,24 @@ jobs:
           import json, os, pathlib, re
           rows = json.loads(os.environ["MATRIX"])["include"]
           print("### Upstream proof\n")
-          print("| project | target | runner | commit | PR | outcome | wheels for the target | own tests passed | GIL after import | seconds |")
-          print("|---|---|---|---|---|---|---|---|---|---|")
+          print("| project | target | builder | runner | commit | PR | outcome | wheels for the target | own tests passed | GIL after import | seconds |")
+          print("|---|---|---|---|---|---|---|---|---|---|---|")
           plain = lambda s, n=80: re.sub(r"[^A-Za-z0-9_./@:+ -]", "", str(s))[:n]
           for row in rows:
               f = pathlib.Path("results") / f"proof-{row['index']}" / "result.json"
               try:
                   r = json.loads(f.read_text())
-                  if (r["repo"], r["sha"], r["dir"], r.get("target")) != (row["repo"], row["sha"], row["dir"], row["target"]):
+                  if (r["repo"], r["sha"], r["dir"], r.get("target"), r.get("builder", "cibuildwheel")) != (
+                          row["repo"], row["sha"], row["dir"], row["target"], row["builder"]):
                       raise ValueError("result for another project")
                   passed = "yes" if r["tests_passed"] is True else ("no tests" if r["tests_ran"] is not True else "no")
+                  if row["builder"] == "maturin":
+                      passed = "not run (maturin)"
                   pr = f"#{int(row['pr'])}" if row.get("pr") else ""
                   count = int(r["cp314t_wheels"] if row["target"] == "freethreaded" else r["arm64_wheels"])
                   gil = {True: "on", False: "off"}.get(r.get("gil_enabled_after_import"), "not checked")
-                  print(f"| {plain(row['repo'])} | {plain(row['target'])} | {plain(row['runner'])} | {row['sha'][:12]} | {pr} | "
+                  print(f"| {plain(row['repo'])} | {plain(row['target'])} | {plain(row['builder'])} | {plain(row['runner'])} | {row['sha'][:12]} | {pr} | "
                         f"{plain(r['outcome'])} | {count} | {passed} | {gil} | {int(r['seconds'])} |")
               except Exception as e:
-                  print(f"| {plain(row['repo'])} | {plain(row['target'])} | | {row['sha'][:12]} | | no valid result ({plain(type(e).__name__)}) | | | | |")
+                  print(f"| {plain(row['repo'])} | {plain(row['target'])} | {plain(row['builder'])} | | {row['sha'][:12]} | | no valid result ({plain(type(e).__name__)}) | | | | |")
           EOF

@@ -8,12 +8,13 @@ Uses the `gh` CLI (read access to public repositories is enough: the workflow gi
 the two boards, data/upstream-fixes.json (win_arm64) and data/upstream-fixes-freethreaded.json (freethreaded), and
 data/upstream-proofs.json, then:
 
-1. For each package with status "proposed" (an open PR upstream) whose builder is cibuildwheel, and each open pull
-   request linked from its row that counts (`relevant`), it reads the PR's current head commit from GitHub. The PR
-   is queued as `owner/repo@sha[:subdir]#N` for the board's target when there's no proof for that repo#PR at that
-   commit: it was never run, or its head moved. Not queued: repositories on SKIP (with the reason), PRs GitHub says
-   are no longer open or that come from another repository's base, and inputs already dispatched (queued, running
-   or finished, by the run's name: `Upstream proof: TARGET PROJECTS`) in the last LOOKBACK_DAYS, so a run that can't
+1. For each package with status "proposed" (an open PR upstream) whose builder is cibuildwheel or maturin, and each
+   open pull request linked from its row that counts (`relevant`), it reads the PR's current head commit from
+   GitHub. The PR is queued as `owner/repo@sha[:subdir]#N` for the board's target, with the row's builder, when
+   there's no proof for that repo#PR at that commit: it was never run, or its head moved. Not queued: repositories on
+   SKIP (with the reason), PRs GitHub says are no longer open or that come from another repository's base, and
+   inputs already dispatched (queued, running or finished, by the run's name: `Upstream proof: TARGET PROJECTS`, or
+   `Upstream proof: TARGET maturin PROJECTS` for maturin) in the last LOOKBACK_DAYS, so a run that can't
    be recorded (it timed out, say) isn't dispatched again every week at the same commit. A cancelled run doesn't
    count, so it's tried again. At most CAP a target, never-proven PRs first, then by the board's rank; the rest are
    listed as held for next week.
@@ -54,7 +55,8 @@ SKIP = {
 REPO_NAME = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 SUBDIR = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
 SHA = re.compile(r"[0-9a-f]{40}")
-RUN_NAME = re.compile(r"Upstream proof: (win_arm64|freethreaded) (\S+)")
+RUN_NAME = re.compile(r"Upstream proof: (win_arm64|freethreaded)(?: (maturin))? (\S+)")
+BUILDERS = ("cibuildwheel", "maturin")  # the builders upstream-proof.yml can prove; "custom" rows aren't queued
 TRIED = ("success", "failure", "timed_out", "neutral", "action_required")  # a cancelled or skipped run is tried again
 
 
@@ -90,10 +92,11 @@ def pr_state(pull: dict) -> str:
 
 
 def candidates(board: dict, target: str) -> list[dict]:
-    """The board's counted open PRs on proposed cibuildwheel rows: {repo, dir, pr, rank, name}, one per repo#PR."""
+    """The board's counted open PRs on proposed cibuildwheel and maturin rows: {repo, dir, pr, rank, name, builder},
+    one per repo#PR."""
     seen, out = set(), []
     for record in board.get("packages") or []:
-        if record.get("status") != "proposed" or record.get("builder") != "cibuildwheel":
+        if record.get("status") != "proposed" or record.get("builder") not in BUILDERS:
             continue
         repo, subdir = str(record.get("repo") or ""), str(record.get("subdir") or ".")
         good_dir = subdir == "." or (SUBDIR.fullmatch(subdir) and ".." not in subdir.split("/"))
@@ -109,7 +112,8 @@ def candidates(board: dict, target: str) -> list[dict]:
                 continue  # two packages from one repository (psycopg2 and psycopg2-binary)
             seen.add((repo.lower(), number))
             rank = record.get("rank") if isinstance(record.get("rank"), int) else 1_000_000
-            out.append({"repo": repo, "dir": subdir, "pr": number, "rank": rank, "name": str(record.get("name"))})
+            out.append({"repo": repo, "dir": subdir, "pr": number, "rank": rank, "name": str(record.get("name")),
+                        "builder": record["builder"]})  # fmt: skip
     return out
 
 
@@ -117,8 +121,8 @@ def projects_input(repo: str, sha: str, subdir: str, pr: int) -> str:
     return f"{repo}@{sha}" + (f":{subdir}" if subdir != "." else "") + f"#{pr}"
 
 
-def tried_inputs(runs: list[dict]) -> set[tuple[str, str]]:
-    """(target, projects) of the runs that are queued, running, or finished with a result."""
+def tried_inputs(runs: list[dict]) -> set[tuple[str, str, str]]:
+    """(target, builder, projects) of the runs that are queued, running, or finished with a result."""
     tried = set()
     for run in runs:
         match = RUN_NAME.fullmatch(str(run.get("display_title") or run.get("name") or ""))
@@ -126,7 +130,7 @@ def tried_inputs(runs: list[dict]) -> set[tuple[str, str]]:
             continue  # named before the workflow had run-name
         if run.get("status") == "completed" and run.get("conclusion") not in TRIED:
             continue
-        tried.add((match.group(1), match.group(2).lower()))
+        tried.add((match.group(1), match.group(2) or "cibuildwheel", match.group(3).lower()))
     return tried
 
 
@@ -168,11 +172,11 @@ def plan(boards: dict[str, dict], proofs: list[dict], gh: Gh, today: dt.date | N
                 current.append(label)
                 continue
             projects = projects_input(c["repo"], head, c["dir"], c["pr"])
-            if (target, projects.lower()) in tried:
-                already.append(f"{projects} ({target})")
+            if (target, c["builder"], projects.lower()) in tried:
+                already.append(f"{projects} ({target}{', maturin' if c['builder'] == 'maturin' else ''})")
                 continue
-            due.append({"projects": projects, "target": target, "name": c["name"], "rank": c["rank"],
-                        "why": "the head moved" if proof else "never proven"})  # fmt: skip
+            due.append({"projects": projects, "target": target, "builder": c["builder"], "name": c["name"],
+                        "rank": c["rank"], "why": "the head moved" if proof else "never proven"})  # fmt: skip
         due.sort(key=lambda d: (d["why"] != "never proven", d["rank"], d["projects"]))
         queue += due[:CAP]
         held += due[CAP:]
@@ -188,7 +192,7 @@ def plan(boards: dict[str, dict], proofs: list[dict], gh: Gh, today: dt.date | N
             continue
         states.append({"key": proof["key"], "repo": proof["repo"], "pr": proof["pr"], "state": state})
     return {
-        "queue": [{"projects": d["projects"], "target": d["target"]} for d in queue],
+        "queue": [{"projects": d["projects"], "target": d["target"], "builder": d["builder"]} for d in queue],
         "queue_detail": queue,
         "held": held,
         "skipped": skipped,
@@ -201,10 +205,11 @@ def plan(boards: dict[str, dict], proofs: list[dict], gh: Gh, today: dt.date | N
 
 def words(result: dict) -> str:
     lines = [f"Queue ({len(result['queue'])}):"]
-    lines += [f"  {d['target']:<12} {d['projects']}  ({d['name']}, {d['why']})" for d in result["queue_detail"]]
+    lines += [f"  {d['target']:<12} {d['builder']:<12} {d['projects']}  ({d['name']}, {d['why']})"
+              for d in result["queue_detail"]]  # fmt: skip
     if result["held"]:
         lines.append(f"Held for next week, over the cap of {CAP} a target ({len(result['held'])}):")
-        lines += [f"  {d['target']:<12} {d['projects']}" for d in result["held"]]
+        lines += [f"  {d['target']:<12} {d['builder']:<12} {d['projects']}" for d in result["held"]]
     ended = [s for s in result["pr_states"] if s["state"] != "open"]
     lines.append(f"Proofs whose PR is closed or merged ({len(ended)}):")
     lines += [f"  {s['key']}: {s['state']}" for s in ended]

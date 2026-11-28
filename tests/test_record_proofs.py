@@ -461,5 +461,124 @@ class PageTests(unittest.TestCase):
         check_tables(page)
 
 
+def maturin_run(gh, run_id, target="win_arm64", builder_line="maturin", **result_changes):
+    """A maturin run: the plan's BUILDER line (and TARGET for freethreaded), and a result in the harness's maturin
+    shape (tests never run)."""
+    result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+    del result["cibuildwheel"]
+    result.update({"target": target, "builder": "maturin", "maturin": "1.16.0", "rustc": "1.99.0",
+                   "tests_ran": False, "tests_passed": False, "tests_summary": None,
+                   "tests_note": "maturin projects' tests aren't run", "workflow_job": "release.yml:windows",
+                   "workflow_env_applied": ["RUSTFLAGS"], "skipped_env": ["PYO3_X"], "workflow_inputs": ["args"],
+                   "workflow_args_applied": ["--release"], "skipped_args": ["--features"],
+                   "workflow_inputs_unused": ["sccache", "target"], "import_check": None,
+                   "gil_enabled_after_import": None, "gil_module": None, "extensions_total": None,
+                   "extensions_checked": None})  # fmt: skip
+    if target == "freethreaded":
+        del result["arm64_wheels"]
+        result.update({"runner": "ubuntu-24.04", "wheels": [FT_WHEEL], "cp314t_wheels": 1, "import_check": "ok",
+                       "gil_enabled_after_import": False, "extensions_total": 1, "extensions_checked": 1})  # fmt: skip
+    result.update(result_changes)
+    plan = (FIXTURES / "plan.log").read_text(encoding="utf-8")
+    line = next(x for x in plan.splitlines() if "  PROJECTS: " in x)
+    prefix = line.split("  PROJECTS: ")[0]
+    extra = ([f"{prefix}  TARGET: {target}"] if target != "win_arm64" else []) + (
+        [f"{prefix}  BUILDER: {builder_line}"] if builder_line is not None else [])
+    plan = plan.replace(line, "\n".join([line, *extra]))
+    jobs = json.loads((FIXTURES / "jobs.json").read_text(encoding="utf-8"))
+    if target == "freethreaded":
+        for job in jobs:
+            if job["name"] not in ("plan", "summary"):
+                job["labels"] = ["ubuntu-24.04"]
+    return gh.add(run_id, plan=plan, jobs=jobs, result=json.dumps(result))
+
+
+class MaturinRecordTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.data = Path(temp.name) / "upstream-proofs.json"
+
+    def record(self, gh, *ids):
+        return record_proofs.main(["--data", str(self.data), *map(str, ids)], gh=gh)
+
+    def proofs(self):
+        return {p["key"]: p for p in json.loads(self.data.read_text(encoding="utf-8"))["proofs"]}
+
+    def test_maturin_runs_are_recorded_with_their_own_fields(self):
+        gh = FakeGh()
+        maturin_run(gh, 200)
+        maturin_run(gh, 201, "freethreaded")
+        self.assertEqual(self.record(gh, 200, 201), 0)
+        proofs = self.proofs()
+        windows, ft = proofs[f"dofuuz/python-soxr@{SHA}"], proofs[f"freethreaded:dofuuz/python-soxr@{SHA}"]
+        self.assertEqual((windows["builder"], windows["maturin"], windows["rustc"]), ("maturin", "1.16.0", "1.99.0"))
+        self.assertEqual((windows["tests_ran"], windows["tests_passed"]), (False, False))
+        self.assertEqual(windows["skipped_args"], ["--features"])
+        self.assertNotIn("cibuildwheel", windows)
+        self.assertEqual((ft["builder"], ft["gil_enabled_after_import"]), ("maturin", False))
+        self.assertEqual(record_proofs.check(json.loads(self.data.read_text(encoding="utf-8"))), [])
+        # A cibuildwheel result that names its builder is recorded as before.
+        gh = FakeGh()
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        gh.add(202, result=json.dumps({**result, "builder": "cibuildwheel"}))
+        self.assertEqual(self.record(gh, 202), 0)
+        self.assertEqual(self.proofs()[f"dofuuz/python-soxr@{SHA}"]["run_id"], 202)
+
+    def test_bad_maturin_runs_are_refused(self):
+        cases = {
+            "the plan says cibuildwheel": {"builder_line": None},
+            "an unknown builder": {"builder_line": "custom"},
+            "tests said to have run": {"tests_ran": True},
+            "tests said to have passed": {"tests_passed": True},
+            "a pytest summary": {"tests_summary": "=== 3 passed in 1.0s ==="},
+            "another note": {"tests_note": "<b>passed</b>"},
+            "a bad flag": {"skipped_args": ["--features; rm"]},
+            "an unknown input": {"workflow_inputs_unused": ["run"]},
+            "an input it can't use": {"workflow_inputs": ["manylinux"]},
+            "tests failed": {"outcome": "tests failed", "exit_code": 1},
+            "a bad maturin version": {"maturin": "<script>"},
+            "a bad env name": {"workflow_env_applied": ["lower case"]},
+            "the cibuildwheel field": {"cibuildwheel": "4.3.5"},
+        }
+        for i, (why, changes) in enumerate(cases.items(), start=210):
+            with self.subTest(why):
+                gh = FakeGh()
+                line = changes.pop("builder_line", "maturin")
+                maturin_run(gh, i, builder_line=line, **changes)
+                self.assertEqual(self.record(gh, i), 1)
+        self.assertFalse(self.data.exists())
+        # A cibuildwheel run whose result claims maturin, and two BUILDER lines.
+        gh = FakeGh()
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        gh.add(230, result=json.dumps({**result, "builder": "maturin"}))
+        self.assertEqual(self.record(gh, 230), 1)
+        log = maturin_run(gh, 231)["plan"]
+        self.assertEqual(record_proofs.builder_from_log(log), "maturin")
+        self.assertEqual(record_proofs.builder_from_log(log.replace("BUILDER: maturin", "BUILDER: ")), "cibuildwheel")
+        line = next(x for x in log.splitlines() if "  BUILDER: " in x)
+        with self.assertRaises(record_proofs.Refused):
+            record_proofs.builder_from_log(log + "\n" + line)
+
+    def test_page_words_for_maturin(self):
+        built = proof(builder="maturin", maturin="1.16.0", rustc="1.99.0", tests_ran=False, tests_passed=False,
+                      tests_summary=None, tests_note=None, workflow_args_applied=["--release"], skipped_args=[],
+                      workflow_inputs_unused=["before-script-linux"])  # fmt: skip
+        del built["cibuildwheel"]
+        self.assertEqual(record_proofs.check({"schema": 1, "proofs": [built]}), [])
+        self.assertEqual(build_windows_arm.proof_words(built),
+                         "built with maturin (tests not run for maturin projects)")  # fmt: skip
+        failed = {**built, "outcome": "failed", "arm64_wheels": 0}
+        self.assertEqual(build_windows_arm.proof_words(failed), "didn't build with its maturin settings alone")
+        page = build_windows_arm.page(data(row()), {}, set(), [built])
+        self.assertIn("PR #36: built with maturin (tests not run for maturin projects)", page)
+        self.assertIn("natively for aarch64-pc-windows-msvc on windows-11-arm", page)
+        check_tables(page)
+        # A maturin record that says tests ran, or keeps the cibuildwheel field, doesn't pass.
+        self.assertTrue(record_proofs.check({"schema": 1, "proofs": [{**built, "tests_ran": True}]}))
+        self.assertTrue(record_proofs.check({"schema": 1, "proofs": [{**built, "cibuildwheel": "4.3.5"}]}))
+        self.assertTrue(record_proofs.check({"schema": 1, "proofs": [{**built, "builder": "custom"}]}))
+
+
 if __name__ == "__main__":
     unittest.main()

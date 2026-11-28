@@ -1,0 +1,11 @@
+# A Linux-only benchmark build in a workflow that doesn't publish: release.yml's linux job wins over it.
+name: bench
+on: workflow_dispatch
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          args: --release --interpreter python3.11

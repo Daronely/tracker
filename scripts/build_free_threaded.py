@@ -83,7 +83,9 @@ GIL_OFF = ", and importing it keeps the GIL off"  # how proof_words() ends for a
 
 def proof_words(proof: dict) -> str:
     """What a free-threaded proof run reported, in a few words. Like the Windows page, a failed build is evidence
-    about the project's cibuildwheel settings run on their own, never that the PR or project fails."""
+    about the project's cibuildwheel (or maturin) settings run on their own, never that the PR or project fails."""
+    if proof.get("builder") == "maturin" and proof["outcome"] != "built":
+        return build_windows_arm.maturin_words(proof, "builds for 3.14t")
     if proof.get("note") == "subfolder":
         return "not tested: the package is in a subfolder"
     if proof.get("note") == "enable":
@@ -92,7 +94,9 @@ def proof_words(proof: dict) -> str:
         return "builds for 3.14t, but its test step failed"
     if proof["outcome"] != "built":
         return "didn't build for 3.14t with its cibuildwheel settings alone"
-    if proof["tests_passed"]:
+    if proof.get("builder") == "maturin":
+        text = build_windows_arm.maturin_words(proof, "builds for 3.14t")
+    elif proof["tests_passed"]:
         count = re.search(r"(\d+) passed", proof.get("tests_summary") or "")
         text = "builds for 3.14t, its own tests pass" + (f" ({count.group(1)} passed)" if count else "")
     elif proof["tests_ran"]:
@@ -119,6 +123,14 @@ def proof_words(proof: dict) -> str:
     if checked == "ok" and total:
         return text + "; none of its extension modules could be imported, so the GIL wasn't measured"
     return text + "; the import wasn't checked"
+
+
+# How a free-threaded maturin proof builds, for the "How a proof is run" section.
+MATURIN_LINUX = (
+    "built with maturin on the ubuntu-24.04 runner, not in the project's manylinux container, for the free-threaded "
+    "3.14t interpreter (so the project's <code>manylinux</code> and <code>before-script-linux</code> aren't used, "
+    "nor <code>--zig</code> or <code>--compatibility</code>), then checked on import as above"
+)
 
 
 def _proof_cell(record: dict, proofs: list[dict]) -> str:
@@ -306,7 +318,9 @@ def _proofs_method() -> str:
         "Only runs given a single project are recorded, each checked against the run's plan, the runner GitHub "
         "says it ran on, and the runner's own log of the checkout. A pass means: at that commit, the 3.14t wheels "
         "built on Linux x86-64 and the project's own tests passed; it doesn't review the code, and a later commit "
-        "isn't covered.</p></section>"
+        "isn't covered.</p>"
+        + build_windows_arm.MATURIN_METHOD.format(how=MATURIN_LINUX)
+        + "</section>"
     )
 
 

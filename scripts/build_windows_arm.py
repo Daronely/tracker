@@ -206,9 +206,26 @@ SETTINGS = (
 )
 
 
+MATURIN_TESTS = "tests not run for maturin projects"
+
+
+def maturin_words(proof: dict, built: str) -> str:
+    """A maturin proof in a few words: it built (tests aren't run for maturin projects) or it didn't build with its
+    maturin settings alone, naming the before-script-linux it didn't run when the project has one (Linux only)."""
+    if proof["outcome"] == "built":
+        return f"{built} with maturin ({MATURIN_TESTS})"
+    linux = proof.get("target") == "freethreaded"
+    unrun = linux and "before-script-linux" in proof["workflow_inputs_unused"]
+    skipped = ", before-script-linux not run" if unrun else ""
+    return f"didn't build with its maturin settings alone{skipped}"
+
+
 def proof_words(proof: dict) -> str:
-    """What a proof run reported, in a few words. A failed build is evidence about the project's cibuildwheel
-    settings run on their own (its workflow may set things up first), so it never says the PR or project fails."""
+    """What a proof run reported, in a few words. A failed build is evidence about the project's cibuildwheel (or
+    maturin) settings run on their own (its workflow may set things up first), so it never says the PR or project
+    fails."""
+    if proof.get("builder") == "maturin":
+        return maturin_words(proof, "built")
     if proof.get("note") == "subfolder":
         return "not tested: the package is in a subfolder"
     if proof["outcome"] == "tests failed":
@@ -505,8 +522,24 @@ def _proofs_method() -> str:
         "<p>What a pass means: at that commit, the wheels built and the project's own tests passed, for CPython 3.13 "
         "and 3.14 only. It doesn't review the pull request's code, and a later commit isn't covered. A build that "
         "fails may need steps the project's workflow runs before cibuildwheel, which a proof doesn't run.</p>"
+        f"{MATURIN_METHOD.format(how=MATURIN_WINDOWS)}"
         "</section>"
     )
+
+
+# The maturin paragraph of both pages' "How a proof is run", with the build on that page's runner.
+MATURIN_METHOD = (
+    "<p>For a project whose wheels are built with maturin (PyO3/maturin-action), a proof runs "
+    "<code>maturin build --release</code> instead: {how}. It uses the project's own maturin-action settings from the "
+    "one workflow job that builds its wheels for that platform: its <code>args</code>, each flag checked against an "
+    "allowlist (the interpreters, <code>--out</code> and <code>--target</code> are the proof's), its "
+    "<code>working-directory</code> and <code>rust-toolchain</code>, and its build-related env (RUSTFLAGS, CARGO_, "
+    "PYO3_ and MATURIN_ variables); a value with a workflow expression is left out and named. Rust comes from the "
+    "official rustup-init, pinned by version and checksum, and maturin is pinned too. maturin has no test-command, "
+    "and a proof doesn't run the project's other workflow steps, so a maturin proof says whether the wheels built "
+    "(tests not run for maturin projects).</p>"
+)
+MATURIN_WINDOWS = "built natively for aarch64-pc-windows-msvc on windows-11-arm, for arm64 CPython 3.13 and 3.14"
 
 
 def lab_updated(lab: dict[str, dict[str, dict]]) -> str:

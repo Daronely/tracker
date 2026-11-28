@@ -57,7 +57,8 @@ def plan(boards, proofs, gh):
 class PlanTests(unittest.TestCase):
     def test_a_new_head_is_queued_and_the_same_head_is_not(self):
         moved = plan({"win_arm64": board(package())}, [proof(sha=OLD)], PlanGh())
-        self.assertEqual(moved["queue"], [{"projects": f"owner/repo@{NEW}#36", "target": "win_arm64"}])
+        self.assertEqual(moved["queue"], [{"projects": f"owner/repo@{NEW}#36", "target": "win_arm64",
+                                           "builder": "cibuildwheel"}])  # fmt: skip
         self.assertEqual(moved["queue_detail"][0]["why"], "the head moved")
         same = plan({"win_arm64": board(package())}, [proof(sha=NEW)], PlanGh())
         self.assertEqual(same["queue"], [])
@@ -68,18 +69,37 @@ class PlanTests(unittest.TestCase):
     def test_each_target_has_its_own_proofs(self):
         boards = {"win_arm64": board(package()), "freethreaded": board(package())}
         result = plan(boards, [proof(sha=NEW)], PlanGh())  # proven on Windows only
-        self.assertEqual(result["queue"], [{"projects": f"owner/repo@{NEW}#36", "target": "freethreaded"}])
+        self.assertEqual(result["queue"], [{"projects": f"owner/repo@{NEW}#36", "target": "freethreaded",
+                                            "builder": "cibuildwheel"}])  # fmt: skip
 
-    def test_only_counted_open_prs_on_proposed_cibuildwheel_rows(self):
+    def test_only_counted_open_prs_on_proposed_cibuildwheel_and_maturin_rows(self):
         boards = {"win_arm64": board(
             package(related=[pr(1, NEW), pr(2, NEW, relevant=False), pr(3, NEW, state="closed"),
                              {"kind": "issue", "state": "open", "number": 4}]),
             package("maturin-pkg", repo="a/maturin", builder="maturin"),
+            package("custom-pkg", repo="a/custom", builder="custom"),
             package("ready-pkg", repo="a/ready", status="ready"),
             package("pkg-binary", related=[pr(1, NEW)]),  # the same repo#PR from a second package
         )}  # fmt: skip
         result = plan(boards, [], PlanGh())
-        self.assertEqual([q["projects"] for q in result["queue"]], [f"owner/repo@{NEW}#1"])
+        self.assertEqual([(q["projects"], q["builder"]) for q in result["queue"]],
+                         [(f"a/maturin@{NEW}#36", "maturin"), (f"owner/repo@{NEW}#1", "cibuildwheel")])  # fmt: skip
+        self.assertIn(f"win_arm64    maturin      a/maturin@{NEW}#36", plan_proofs.words(result))
+
+    def test_a_maturin_run_counts_only_as_a_maturin_run(self):
+        maturin = {"win_arm64": board(package(builder="maturin"))}
+        title = f"Upstream proof: win_arm64 maturin owner/repo@{NEW}#36"
+        runs = [{"display_title": title, "status": "completed", "conclusion": "success"}]
+        result = plan(maturin, [], PlanGh(runs=runs))
+        self.assertEqual(result["queue"], [])
+        self.assertEqual(result["already_dispatched"], [f"owner/repo@{NEW}#36 (win_arm64, maturin)"])
+        # A cibuildwheel run of the same input doesn't count for maturin, nor the other way round.
+        runs = [{"display_title": title.replace(" maturin", ""), "status": "completed", "conclusion": "success"}]
+        self.assertEqual(plan(maturin, [], PlanGh(runs=runs))["queue"],
+                         [{"projects": f"owner/repo@{NEW}#36", "target": "win_arm64", "builder": "maturin"}])  # fmt: skip
+        runs = [{"display_title": title, "status": "completed", "conclusion": "success"}]
+        self.assertEqual(len(plan({"win_arm64": board(package())}, [], PlanGh(runs=runs))["queue"]), 1)
+        self.assertEqual(plan_proofs.tried_inputs(runs), {("win_arm64", "maturin", f"owner/repo@{NEW}#36")})
 
     def test_a_subfolder_goes_into_the_input(self):
         record = package() | {"subdir": "python"}
@@ -377,10 +397,22 @@ class WorkflowTests(unittest.TestCase):
     def test_the_proof_workflow_groups_by_input_and_names_its_runs(self):
         text = workflow("upstream-proof.yml")
         self.assertIn("group: upstream-proof-${{ inputs.target || 'win_arm64' }}-${{ inputs.projects }}\n", text)
-        self.assertIn('run-name: "Upstream proof: ${{ inputs.target || \'win_arm64\' }} ${{ inputs.projects }}"', text)
+        self.assertIn('run-name: "Upstream proof: ${{ inputs.target || \'win_arm64\' }}'
+                      "${{ inputs.builder == 'maturin' && ' maturin' || '' }}"
+                      ' ${{ inputs.projects }}"', text)  # fmt: skip
         title = "Upstream proof: win_arm64 owner/repo@" + NEW + "#36"
         self.assertEqual(plan_proofs.tried_inputs([{"display_title": title, "status": "queued"}]),
-                         {("win_arm64", f"owner/repo@{NEW}#36")})  # fmt: skip
+                         {("win_arm64", "cibuildwheel", f"owner/repo@{NEW}#36")})  # fmt: skip
+
+    def test_the_builder_is_checked_again_before_dispatch(self):
+        weekly = workflow("upstream-proof-weekly.yml")
+        dispatch = weekly.split("  dispatch:")[1]
+        self.assertIn('[[ "$builder" != cibuildwheel && "$builder" != maturin ]]', dispatch)
+        self.assertIn('-f "inputs[builder]=$builder"', dispatch)
+        self.assertIn("[.target, (.builder // \"cibuildwheel\"), .projects] | @tsv", dispatch)
+        proof_workflow = workflow("upstream-proof.yml")
+        self.assertIn("options: [cibuildwheel, maturin]\n        default: cibuildwheel", proof_workflow)
+        self.assertIn('if builder not in ("cibuildwheel", "maturin"):', proof_workflow)
 
 
 if __name__ == "__main__":

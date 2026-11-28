@@ -1,0 +1,13 @@
+name: a
+on: push
+jobs:
+  wheels:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: PyO3/maturin-action@v1
+        with:
+          args: --release --out dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

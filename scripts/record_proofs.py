@@ -16,14 +16,16 @@ Uses the `gh` CLI (signed in, read access to wheelgap/tracker is enough). For ea
    any code runs. The plan job runs only our code, and must have succeeded, which means it checked the input: that
    the commit is on the project's default branch, or is the head of the open pull request given with #N;
    The runner echoes the target the same way (`TARGET: ...`): win_arm64 or freethreaded, and win_arm64 for runs from
-   before the workflow had targets. Each record keeps its target, so the two pages keep separate proofs;
+   before the workflow had targets. Each record keeps its target, so the two pages keep separate proofs. And the
+   builder (`BUILDER: ...`): cibuildwheel or maturin, and cibuildwheel for runs from before the workflow had builders;
 3. accepts only runs given exactly ONE project. Upstream code shares its job with the upload of its result, so in a
    run with several projects one could forge another's result; with one, a project can only speak for itself;
 4. checks that the one prove job succeeded, ran on the target's runner (its labels, from GitHub), and that its log (written by the runner, before the project's code
    ran) shows the checkout of that repository at that commit;
 5. downloads the artifact proof-0 and validates result.json strictly against the plan (repo, sha, dir, target) and the
    schema the workflow writes; for freethreaded, that includes the import check's fields (import_check,
-   gil_enabled_after_import, gil_module).
+   gil_enabled_after_import, gil_module). A maturin result has its own fields (the maturin and rustc versions, the
+   args flags it applied and left out, the maturin-action inputs it didn't use) and never says tests ran.
 
 Then it merges the records into the data file, keyed by repo and PR number (or repo and commit, for a default-branch
 commit), and for freethreaded prefixed `freethreaded:`, keeping only the newest run for each key. Anything unexpected stops the whole run with an error before the
@@ -63,6 +65,8 @@ PROJECT = re.compile(
 )
 PROJECTS_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z\s+PROJECTS: (.*)$")
 TARGET_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z\s+TARGET: ?(.*)$")
+BUILDER_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z\s+BUILDER: ?(.*)$")
+BUILDERS = ("cibuildwheel", "maturin")
 RUNNERS = {"win_arm64": "windows-11-arm", "freethreaded": "ubuntu-24.04"}
 # Per target: the result's count of wheels for it, and which wheel names count.
 COUNT_KEY = {"win_arm64": "arm64_wheels", "freethreaded": "cp314t_wheels"}
@@ -73,11 +77,20 @@ TARGET_WHEEL = {
 IMPORT_CHECKS = ("ok", "failed", "install failed", "nothing to import")
 GIL_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,9}", re.ASCII)
 ANSI = re.compile(r"\x1b\[[0-9;]*m|\^\[\[[0-9;]*m")
-BASE_KEYS = {
-    "schema", "repo", "sha", "dir", "runner", "cibuildwheel", "exit_code", "seconds", "wheels", "tests_ran",
-    "tests_passed", "outcome",
+CORE_KEYS = {
+    "schema", "repo", "sha", "dir", "runner", "exit_code", "seconds", "wheels", "tests_ran", "tests_passed", "outcome",
 }  # fmt: skip
+BASE_KEYS = CORE_KEYS | {"cibuildwheel"}  # a cibuildwheel result; "builder" is optional ("cibuildwheel")
 RESULT_KEYS = BASE_KEYS | {"arm64_wheels"}  # win_arm64; freethreaded has cp314t_wheels instead
+# A maturin result, from the harness's maturin build, has these in place of "cibuildwheel".
+MATURIN_KEYS = {"builder", "maturin", "rustc", "tests_note", "workflow_args_applied", "skipped_args",
+                "workflow_inputs_unused"}  # fmt: skip
+MATURIN_TESTS_NOTE = "maturin projects' tests aren't run"
+MATURIN_INPUTS = ("args", "working-directory", "rust-toolchain")
+MATURIN_UNUSED = ("args", "working-directory", "rust-toolchain", "before-script-linux", "container", "docker-options",
+                  "manylinux", "maturin-version", "rustup-components", "sccache", "target")  # fmt: skip
+FLAG = re.compile(r"-{1,2}[A-Za-z][A-Za-z0-9-]{0,40}|args")
+ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,99}$")
 # Added with targets: optional for win_arm64 results from before (all four or none), required for freethreaded.
 TARGET_KEYS = {"target", "import_check", "gil_enabled_after_import", "gil_module", "extensions_total",
                "extensions_checked"}  # fmt: skip
@@ -196,6 +209,18 @@ def target_from_log(log: str) -> str:
     return target
 
 
+def builder_from_log(log: str) -> str:
+    """The builder the runner echoed in the plan job's log (`BUILDER: ...`), or cibuildwheel for a run from before
+    builders (no such line). An empty value is the workflow's default."""
+    found = [m.group(1).strip() for line in log.splitlines() if (m := BUILDER_LINE.search(ANSI.sub("", line)))]
+    if len(found) > 1:
+        raise Refused(f"the plan job's log has {len(found)} BUILDER lines, expected at most 1")
+    builder = (found[0] if found else "") or "cibuildwheel"
+    if builder not in BUILDERS:
+        raise Refused(f"the run's builder {builder[:40]!r} isn't cibuildwheel or maturin")
+    return builder
+
+
 def plan_row(projects: str) -> dict:
     """The one project of the input as {repo, sha, dir, pr}; refuses inputs with more than one project."""
     items = [item.strip() for item in projects.split(",") if item.strip()]
@@ -215,10 +240,18 @@ def plan_row(projects: str) -> dict:
 def validate_result(result: object, row: dict) -> dict:
     """result.json, checked against the schema upstream-proof.yml writes and against the plan's row (with its
     `target`, win_arm64 when it has none)."""
-    target = row.get("target", "win_arm64")
-    required = BASE_KEYS | {COUNT_KEY[target]} | (TARGET_KEYS | WORKFLOW_KEYS if target == "freethreaded" else set())
-    if not isinstance(result, dict) or not required <= set(result) <= required | OPTIONAL_KEYS | TARGET_KEYS:
+    target, builder = row.get("target", "win_arm64"), row.get("builder", "cibuildwheel")
+    if builder == "maturin":  # newer than targets and the workflow fields: all required
+        required = CORE_KEYS | {COUNT_KEY[target]} | MATURIN_KEYS | TARGET_KEYS | WORKFLOW_KEYS | {"tests_summary"}
+        allowed = required
+    else:
+        newer = TARGET_KEYS | WORKFLOW_KEYS if target == "freethreaded" else set()
+        required = BASE_KEYS | {COUNT_KEY[target]} | newer
+        allowed = required | OPTIONAL_KEYS | TARGET_KEYS | {"builder"}
+    if not isinstance(result, dict) or not required <= set(result) <= allowed:
         raise Refused("result.json doesn't have exactly the expected fields")
+    if result.get("builder", "cibuildwheel") != builder:
+        raise Refused(f"result.json is for builder {str(result.get('builder'))[:40]!r}, the run was for {builder!r}")
     if TARGET_KEYS & set(result) and not TARGET_KEYS <= set(result):
         raise Refused("result.json has some of the target fields but not all")
     if result.get("target", "win_arm64") != target:
@@ -230,7 +263,11 @@ def validate_result(result: object, row: dict) -> dict:
             raise Refused(f"result.json is for {field} {str(result[field])[:80]!r}, the run was for {row[field]!r}")
     if result["runner"] != RUNNERS[target]:
         raise Refused(f"result.json isn't from {RUNNERS[target]}")
-    if not isinstance(result["cibuildwheel"], str) or not VERSION.fullmatch(result["cibuildwheel"]):
+    if builder == "maturin":
+        problem = maturin_problem(result)
+        if problem:
+            raise Refused(f"result.json's {problem}")
+    elif not isinstance(result["cibuildwheel"], str) or not VERSION.fullmatch(result["cibuildwheel"]):
         raise Refused("result.json has a bad cibuildwheel version")
     if not _is_int(result["exit_code"]) or not _is_int(result["seconds"]) or not 0 <= result["seconds"] <= 86_400:
         raise Refused("result.json has a bad exit_code or seconds")
@@ -262,17 +299,20 @@ def validate_result(result: object, row: dict) -> dict:
         job, note = result["workflow_job"], result["workflow_note"]
         if job is not None and not (isinstance(job, str) and JOB_REF.fullmatch(job)):
             raise Refused("result.json's workflow_job isn't file:job")
+        name = ENV_NAME if builder == "maturin" else CIBW_NAME
         for field in ("workflow_env_applied", "skipped_env"):
             names = result[field]
             if (
                 not isinstance(names, list)
                 or len(names) > 100
-                or not all(isinstance(n, str) and CIBW_NAME.fullmatch(n) for n in names)
+                or not all(isinstance(n, str) and name.fullmatch(n) for n in names)
             ):
-                raise Refused(f"result.json's {field} isn't a list of CIBW_ names")
+                kind = "env" if builder == "maturin" else "CIBW_"
+                raise Refused(f"result.json's {field} isn't a list of {kind} names")
         inputs = result["workflow_inputs"]
-        if not isinstance(inputs, list) or not all(i in INPUTS for i in inputs):
-            raise Refused("result.json's workflow_inputs isn't a list of package-dir or config-file")
+        known = MATURIN_INPUTS if builder == "maturin" else INPUTS
+        if not isinstance(inputs, list) or not all(i in known for i in inputs):
+            raise Refused(f"result.json's workflow_inputs isn't a list of {' or '.join(known)}")
         if note is not None and not (isinstance(note, str) and NOTE.fullmatch(note)):
             raise Refused("result.json's workflow_note isn't plain text")
         if job is None and note is None:
@@ -293,6 +333,30 @@ def validate_result(result: object, row: dict) -> dict:
         if problem:
             raise Refused(f"result.json's {problem}")
     return result
+
+
+def maturin_problem(r: dict) -> str | None:
+    """What's wrong with a maturin result's own fields, or None. maturin has no test-command, and the proof runs none
+    of the project's test steps, so its tests never ran; a build either built or failed."""
+    if not isinstance(r["maturin"], str) or not VERSION.fullmatch(r["maturin"]):
+        return "maturin version is bad"
+    if r["rustc"] is not None and not (isinstance(r["rustc"], str) and VERSION.fullmatch(r["rustc"])):
+        return "rustc version is bad"
+    if (r["tests_ran"], r["tests_passed"], r["tests_summary"]) != (False, False, None):
+        return "tests fields say tests ran, which a maturin proof never does"
+    if r["tests_note"] not in (None, MATURIN_TESTS_NOTE):
+        return "tests_note isn't the known note"
+    for field in ("workflow_args_applied", "skipped_args"):
+        flags = r[field]
+        good = isinstance(flags, list) and len(flags) <= 50
+        if not good or not all(isinstance(f, str) and FLAG.fullmatch(f) for f in flags):
+            return f"{field} isn't a list of flags"
+    unused = r["workflow_inputs_unused"]
+    if not isinstance(unused, list) or not all(isinstance(u, str) and u in MATURIN_UNUSED for u in unused):
+        return "workflow_inputs_unused isn't a list of maturin-action inputs"
+    if r["outcome"] not in ("built", "failed"):
+        return "outcome isn't built or failed"
+    return None
 
 
 def import_problem(outcome: str, f: dict) -> str | None:
@@ -343,6 +407,7 @@ def prove_run(gh: Gh, run_id: int) -> dict:
     plan_log = gh.log(run_id, plan[0]["id"])
     row = plan_row(projects_from_log(plan_log))
     row["target"] = target_from_log(plan_log)
+    row["builder"] = builder_from_log(plan_log)
     prove = [j for j in jobs if j.get("name") not in ("plan", "summary")]
     if len(prove) != 1 or prove[0].get("name") != row["repo"] or prove[0].get("conclusion") != "success":
         raise Refused(f"run {run_id} doesn't have exactly one successful prove job for {row['repo']}")
@@ -373,7 +438,7 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         cleaned = re.sub(r"[^A-Za-z0-9 ,.:()=_-]", "", lines[-1])[:120] if lines else ""
         summary = cleaned if cleaned and SUMMARY_LINE.fullmatch(cleaned) else None
     note = None
-    if result["outcome"] == "failed":
+    if result["outcome"] == "failed" and row["builder"] == "cibuildwheel":
         note = next((why for why, pattern in HARNESS_LIMITS.items() if any(pattern.search(x) for x in content)), None)
     target = row["target"]
     extra = (
@@ -387,6 +452,11 @@ def prove_run(gh: Gh, run_id: int) -> dict:
             "extensions_total": result["extensions_total"],
             "extensions_checked": result["extensions_checked"],
         }
+    )
+    built_with = (
+        {"cibuildwheel": result["cibuildwheel"]}
+        if row["builder"] == "cibuildwheel"
+        else {k: result[k] for k in sorted(MATURIN_KEYS)}
     )
     return {
         "key": key(row["repo"], row["pr"], row["sha"], target),
@@ -403,7 +473,7 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         "tests_ran": result["tests_ran"],
         "tests_passed": result["tests_passed"],
         "seconds": result["seconds"],
-        "cibuildwheel": result["cibuildwheel"],
+        **built_with,
         "tests_summary": summary,
         "note": note,
         # 2: the harness applies the project's workflow-level CIBW_ settings (harness 1 runs are refused).
@@ -423,7 +493,7 @@ def key(repo: str, pr: int | None, sha: str, target: str = "win_arm64") -> str:
 COMMON_FIELDS = {
     "key": str, "target": str, "repo": str, "pr": (int, type(None)), "sha": str, "dir": str, "run_id": int,
     "run_url": str, "date": str, "outcome": str, "tests_ran": bool, "tests_passed": bool, "seconds": int,
-    "cibuildwheel": str, "tests_summary": (str, type(None)), "note": (str, type(None)), "harness": int,
+    "tests_summary": (str, type(None)), "note": (str, type(None)), "harness": int,
     "workflow_job": (str, type(None)), "workflow_env_applied": list, "skipped_env": list,
     "workflow_note": (str, type(None)),
 }  # fmt: skip
@@ -433,7 +503,14 @@ TARGET_FIELDS = {
                      "gil_enabled_after_import": (bool, type(None)), "gil_module": (str, type(None)),
                      "extensions_total": (int, type(None)), "extensions_checked": (int, type(None))},
 }  # fmt: skip
-PROOF_FIELDS = {**COMMON_FIELDS, **TARGET_FIELDS["win_arm64"]}  # a Windows on ARM record
+# Per builder: a cibuildwheel record has no "builder" field (older records) or "builder": "cibuildwheel".
+BUILDER_FIELDS = {
+    "cibuildwheel": {"cibuildwheel": str},
+    "maturin": {"builder": str, "maturin": str, "rustc": (str, type(None)), "tests_note": (str, type(None)),
+                "workflow_args_applied": list, "skipped_args": list, "workflow_inputs_unused": list},
+}  # fmt: skip
+# A Windows on ARM record, built with cibuildwheel.
+PROOF_FIELDS = {**COMMON_FIELDS, **TARGET_FIELDS["win_arm64"], **BUILDER_FIELDS["cibuildwheel"]}
 
 
 def check(data: object) -> list[str]:
@@ -443,11 +520,17 @@ def check(data: object) -> list[str]:
     problems = []
     keys = set()
     for i, proof in enumerate(data["proofs"]):
-        fields = {**COMMON_FIELDS, **TARGET_FIELDS.get(proof.get("target"), {})} if isinstance(proof, dict) else {}
+        builder = proof.get("builder", "cibuildwheel") if isinstance(proof, dict) else None
+        fields = (
+            {**COMMON_FIELDS, **TARGET_FIELDS.get(proof.get("target"), {}), **BUILDER_FIELDS.get(builder, {})}
+            if isinstance(proof, dict)
+            else {}
+        )
         if (
             not isinstance(proof, dict)
             or proof.get("target") not in TARGET_FIELDS
-            or set(proof) - {"pr_state"} != set(fields)
+            or builder not in BUILDER_FIELDS
+            or set(proof) - {"pr_state", "builder"} != set(fields) - {"builder"}
         ):
             problems.append(f"proofs[{i}] doesn't have exactly the expected fields")
             continue
@@ -466,10 +549,13 @@ def check(data: object) -> list[str]:
             PLAIN.fullmatch(proof["tests_summary"]) and SUMMARY_LINE.fullmatch(proof["tests_summary"])
         ):
             problems.append(f"proofs[{i}].tests_summary isn't a plain pytest summary line")
+        name = ENV_NAME if builder == "maturin" else CIBW_NAME
         if proof["harness"] != 2 or not all(
-            isinstance(n, str) and CIBW_NAME.fullmatch(n) for n in proof["workflow_env_applied"] + proof["skipped_env"]
+            isinstance(n, str) and name.fullmatch(n) for n in proof["workflow_env_applied"] + proof["skipped_env"]
         ):
-            problems.append(f"proofs[{i}] has a bad harness or CIBW_ name list")
+            problems.append(f"proofs[{i}] has a bad harness or env name list")
+        if builder == "maturin" and maturin_problem(proof):
+            problems.append(f"proofs[{i}] has bad maturin fields")
         if proof["workflow_job"] is not None and not JOB_REF.fullmatch(proof["workflow_job"]):
             problems.append(f"proofs[{i}].workflow_job isn't file:job")
         if proof["workflow_note"] is not None and not NOTE.fullmatch(proof["workflow_note"]):

@@ -1,0 +1,18 @@
+# Only an sdist (fastuuid's empty command with `sdist` args) and an upload: no job builds wheels with maturin-action.
+name: ci
+on: push
+jobs:
+  build-sdist:
+    runs-on: windows-latest
+    steps:
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: ""
+          args: sdist
+  upload:
+    runs-on: windows-latest
+    steps:
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: upload
+          args: dist/*
