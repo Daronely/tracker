@@ -1,0 +1,202 @@
+name: Upstream proof
+
+# On demand: does a project's own cibuildwheel setup build, and pass its own tests, on Windows on ARM? The commit is
+# on the project's default branch, or is the head of an open pull request to it (to check a proposed ARM64 change).
+#
+# For each project given (owner/repo at a full commit SHA), this checks the repository out at that commit on GitHub's
+# windows-11-arm runner and runs cibuildwheel there with `--archs ARM64`, using the project's own configuration
+# ([tool.cibuildwheel] or cibuildwheel.toml, including its test-command), for CPython 3.13 and 3.14 only. The result
+# says whether the wheels built and whether the project's own tests ran and passed. It is the evidence behind a
+# suggested change on /platforms/windows-arm/: "your own release build works on this runner".
+#
+# The project's build and test code runs in the prove job, so that job has no secrets and only a read-only token, and
+# checks out nothing of ours. Nothing it builds is kept or published: only a small JSON result is uploaded, and the
+# summary job (our code only) reads it as untrusted data.
+
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: "owner/repo@<40-hex sha>[:subdir][#PR], comma-separated (at most 20); #PR when the commit is an open PR's head"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-proof
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Check the input and make the build matrix
+        id: plan
+        env:
+          PROJECTS: ${{ inputs.projects }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, urllib.parse, urllib.request
+          def api(path):
+              req = urllib.request.Request("https://api.github.com/" + path, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+          item = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})(?::([A-Za-z0-9_][A-Za-z0-9_./-]*))?(?:#([0-9]{1,7}))?$")
+          rows = []
+          for raw in os.environ["PROJECTS"].split(","):
+              raw = raw.strip()
+              if not raw:
+                  continue
+              m = item.match(raw)
+              if not m or (m.group(3) and ".." in m.group(3).split("/")):
+                  raise SystemExit(f"not owner/repo@sha[:subdir][#PR]: {raw!r}")
+              rows.append({"repo": m.group(1), "sha": m.group(2), "dir": m.group(3) or ".",
+                           "want_pr": int(m.group(4)) if m.group(4) else None})
+          if not rows or len(rows) > 20:
+              raise SystemExit("give 1 to 20 projects")
+          if len({(r["repo"], r["dir"]) for r in rows}) != len(rows):
+              raise SystemExit("a project is given twice")
+          for i, r in enumerate(rows):
+              r["index"] = i
+              # The commit must be in the project's own history: a fork's commit is reachable by SHA too.
+              default = api(f"repos/{r['repo']}")["default_branch"]
+              status = api(f"repos/{r['repo']}/compare/{urllib.parse.quote(default, safe='')}...{r['sha']}")["status"]
+              want = r.pop("want_pr")
+              r["pr"] = None
+              if status not in ("identical", "behind"):
+                  # Otherwise it must be the head of the open pull request named with #N, to that repository: the
+                  # proof is then about that PR's change, not the project's released state.
+                  if want is None:
+                      raise SystemExit(f"{r['repo']}@{r['sha']} isn't on {default} ({status}): give #PR if it's a PR's head")
+                  p = api(f"repos/{r['repo']}/pulls/{want}")
+                  if not (p["state"] == "open" and p["head"]["sha"] == r["sha"]
+                          and p["base"]["repo"]["full_name"].lower() == r["repo"].lower()):
+                      raise SystemExit(f"{r['repo']}@{r['sha']} isn't the head of open PR #{want} to {r['repo']}")
+                  r["pr"] = want
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("matrix=" + json.dumps({"include": rows}) + "\n")
+          EOF
+
+  prove:
+    needs: plan
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.repo }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.sha }}
+          path: src
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          architecture: arm64
+      - name: Build with the project's cibuildwheel setup for ARM64
+        env:
+          REPO: ${{ matrix.repo }}
+          SHA: ${{ matrix.sha }}
+          SUBDIR: ${{ matrix.dir }}
+          # Only these two CPythons, to keep the run short; everything else comes from the project's own config.
+          CIBW_BUILD: "cp313-* cp314-*"
+        run: |
+          set +e
+          python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5"
+          cibw="$(python -c "import cibuildwheel; print(cibuildwheel.__version__)")"
+          start=$SECONDS
+          # Run from the project's own checkout: cibuildwheel's {project} placeholder (used in test-command) is the
+          # folder it's run from, so running it from ours would point the project's tests at the wrong place.
+          (cd src && python -m cibuildwheel "$SUBDIR" --platform windows --archs ARM64 --output-dir ../wheelhouse) > build.log 2>&1
+          code=$?
+          seconds=$((SECONDS - start))
+          tail -n 60 build.log
+          python - "$code" "$seconds" "$cibw" <<'EOF'
+          import json, os, pathlib, re, sys
+          code, seconds, cibw = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+          log = pathlib.Path("build.log").read_text(errors="replace")
+          wheels = sorted(p.name for p in pathlib.Path("wheelhouse").glob("*.whl")) if pathlib.Path("wheelhouse").is_dir() else []
+          result = {
+              "schema": 1,
+              "repo": os.environ["REPO"],
+              "sha": os.environ["SHA"],
+              "dir": os.environ["SUBDIR"],
+              "runner": "windows-11-arm",
+              "cibuildwheel": cibw[:80],
+              "exit_code": code,
+              "seconds": seconds,
+              "wheels": wheels[:20],
+              "arm64_wheels": sum(1 for w in wheels if w.endswith("win_arm64.whl")),
+              # cibuildwheel prints this once per wheel when the project sets a test-command.
+              "tests_ran": "Testing wheel" in log,
+              "tests_passed": code == 0 and "Testing wheel" in log,
+              "outcome": (
+                  "built" if code == 0 and any(w.endswith("win_arm64.whl") for w in wheels)
+                  else "nothing selected" if "no build identifiers selected" in log.lower()
+                  else "failed"
+              ),
+          }
+          pathlib.Path("result.json").write_text(json.dumps(result))
+          print(json.dumps(result, indent=1))
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: proof-${{ matrix.index }}
+          path: result.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  summary:
+    needs: [plan, prove]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: results
+          pattern: proof-*
+      - name: Summarise (results are untrusted data)
+        # Each result must match the plan's row for its job index, or it's ignored. Upstream code shares its job with
+        # the upload step, so within one run a project could still forge another's result: evidence we publish comes
+        # from runs given a single project.
+        env:
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, pathlib, re
+          rows = json.loads(os.environ["MATRIX"])["include"]
+          print("### Upstream proof on windows-11-arm\n")
+          print("| project | commit | PR | outcome | ARM64 wheels | own tests passed | seconds |")
+          print("|---|---|---|---|---|---|---|")
+          plain = lambda s, n=80: re.sub(r"[^A-Za-z0-9_./@:+ -]", "", str(s))[:n]
+          for row in rows:
+              f = pathlib.Path("results") / f"proof-{row['index']}" / "result.json"
+              try:
+                  r = json.loads(f.read_text())
+                  if (r["repo"], r["sha"], r["dir"]) != (row["repo"], row["sha"], row["dir"]):
+                      raise ValueError("result for another project")
+                  passed = "yes" if r["tests_passed"] is True else ("no tests" if r["tests_ran"] is not True else "no")
+                  pr = f"#{int(row['pr'])}" if row.get("pr") else ""
+                  print(f"| {plain(row['repo'])} | {row['sha'][:12]} | {pr} | {plain(r['outcome'])} | {int(r['arm64_wheels'])} | "
+                        f"{passed} | {int(r['seconds'])} |")
+              except Exception as e:
+                  print(f"| {plain(row['repo'])} | {row['sha'][:12]} | | no valid result ({plain(type(e).__name__)}) | | | |")
+          EOF
