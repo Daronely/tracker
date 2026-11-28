@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseRepo, inputHint, rawUrl, pickLockfile, autoPick, isSideFile, pickRequestedFile, isReadableFile, fileKind, toQuery, fromQuery, sortPythons, freeThreaded, fixFor, rowsFor, headline,
+  parseRepo, inputHint, rawUrl, pickLockfile, autoPick, isSideFile, pickRequestedFile, isReadableFile, fileKind, toQuery, fromQuery, presetFromQuery, withPreset, sortPythons, freeThreaded, fixFor, rowsFor, headline,
   cliCommand, packageCliCommand, projectNameFromMetadata, metadataFiles, fixPrompt, verdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, tileText, missedText, privateText, badgeMarkdown, trimProject, trimReleases,
   fixLinks, validIssuesUrl, nextSection, workflowYaml,
@@ -470,6 +470,21 @@ test("a result's query round-trips, and unknown values are dropped", () => {
   assert.deepEqual(odd.platforms, ["linux-x86_64"]);
   assert.equal(fromQuery("?repo=nope"), null);
   assert.equal(fromQuery(""), null);
+});
+
+test("a link with targets and no repo presets them, added to the repo's own", () => {
+  // The platform pages' boxes (build_platform_pages.check_box(); tests/test_share_cards.py checks their links).
+  assert.deepEqual(presetFromQuery("?t=win-arm64"), { pythons: [], platforms: ["win-arm64"] });
+  assert.deepEqual(presetFromQuery("?py=3.14t"), { pythons: ["3.14t"], platforms: [] });
+  assert.deepEqual(presetFromQuery("?t=win-arm64&py=3.14t"), { pythons: ["3.14t"], platforms: ["win-arm64"] });
+  // Unknown values are dropped, as in a result's query; nothing known left is no preset.
+  assert.deepEqual(presetFromQuery("?t=amiga,win-arm64&py=2.7"), { pythons: [], platforms: ["win-arm64"] });
+  assert.equal(presetFromQuery("?t=amiga&py=evil"), null);
+  assert.equal(presetFromQuery(""), null);
+  // With a repo it's a result's link, read by fromQuery(), whose targets replace the repo's.
+  assert.equal(presetFromQuery("?repo=o/r&t=win-arm64"), null);
+  assert.deepEqual(withPreset(["linux-x86_64", "win-arm64"], ["win-arm64", "macos-arm64"]), ["linux-x86_64", "win-arm64", "macos-arm64"]);
+  assert.deepEqual(withPreset(["3.13"], undefined), ["3.13"]);
 });
 
 test("the badge Markdown links the check of the repo alone, and names the lockfile only when it isn't the default", () => {

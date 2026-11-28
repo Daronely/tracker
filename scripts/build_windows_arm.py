@@ -399,11 +399,32 @@ def _verified_note(records: list[dict], proofs: list[dict]) -> str:
     )
 
 
+def card(data: dict, lab: dict[str, dict[str, dict]], proofs: list[dict] | None = None) -> dict:
+    """The page's link preview card (build_platform_pages.share_card()): the lede's numbers, worked out the same way."""
+    proofs = proofs or []
+    records = [build_upstream_fixes.add_lab(dict(r), lab) for r in data["packages"]]
+    proposed, built, passed = built_prs(records, proofs)
+    lines = []
+    if built:
+        lines.append(f"{built:,} {'builds' if built == 1 else 'build'} on a real Windows ARM runner · {passed:,} "
+                     f"{'passes its' if passed == 1 else 'pass their'} own tests")  # fmt: skip
+    return build_platform_pages.share_card(
+        URL, "Windows on ARM",
+        f"{proposed:,} of the top {len(records):,} Python packages missing it {'has' if proposed == 1 else 'have'} an "
+        "open PR to add it",
+        lines, "win_arm64", emphasis=f"{proposed:,}",
+    )  # fmt: skip
+
+
+CHECK = build_platform_pages.check_box(ROOT, "t=win-arm64", "Windows on ARM", "uvx wheelgap requirements.txt -t win-arm64")
+
+
 def page(
     data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proofs: list[dict] | None = None,
-    free_threaded: bool = False,
+    free_threaded: bool = False, preview: dict | None = None,
 ) -> str:
-    """free_threaded: link the free-threaded page (build_free_threaded.py), which the publish step builds first."""
+    """free_threaded: link the free-threaded page (build_free_threaded.py), which the publish step builds first.
+    preview: the page's link preview card (card()), when share_cards.py put its image in the site."""
     e = html.escape
     proofs = proofs or []
     records = [build_upstream_fixes.add_lab(dict(r), lab) for r in data["packages"]]
@@ -427,7 +448,8 @@ def page(
     meta = (f'<p class="meta">From the maintainers\' repos as of {e(fetched)} and the build lab\'s results as of '
             f"{e(str(lab_updated(lab)) or '–')}.</p>")  # fmt: skip
     content = (
-        '<section aria-labelledby="headline"><h2 id="headline">Where they stand</h2>'
+        CHECK
+        + '<section aria-labelledby="headline"><h2 id="headline">Where they stand</h2>'
         + _stats(counts)
         + '<p class="note">Out of the top '
         + f"{len(records):,} by downloads. Each row says what to change: a diff where the change is a clean "
@@ -445,7 +467,7 @@ def page(
            if free_threaded else "")
         + f'<a href="{ROOT}platforms/">Wheel coverage by platform</a></p>'
     )
-    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT)
+    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT, card=preview)
 
 
 def _proofs_method() -> str:
@@ -488,9 +510,11 @@ def read_proofs(path: Path | None) -> list[dict]:
     return data["proofs"]
 
 
-def build(
-    fixes_path: Path, builds_path: Path, coverage_path: Path, site: Path, proofs_path: Path | None = None
-) -> Path:
+def load(
+    fixes_path: Path, builds_path: Path, proofs_path: Path | None = None
+) -> tuple[dict, dict[str, dict[str, dict]], list[dict]]:
+    """The page's data, lab results and proofs, as build() and share_cards.py read them; a fixes file of another shape
+    stops with an error."""
     data = build_upstream_fixes.read_json(fixes_path)
     problems = build_upstream_fixes.check(data) if data is not None else ["not a readable JSON file"]
     if not problems and "target" in data:
@@ -500,14 +524,23 @@ def build(
     builds = build_upstream_fixes.read_json(builds_path) if builds_path.is_file() else None
     if builds_path.is_file() and builds is None:
         print(f"::warning::build_windows_arm: can't read {builds_path.name}, so the page has no lab results")
-    lab = build_upstream_fixes.lab_results(builds)
+    return data, build_upstream_fixes.lab_results(builds), read_proofs(proofs_path)
+
+
+def build(
+    fixes_path: Path, builds_path: Path, coverage_path: Path, site: Path, proofs_path: Path | None = None
+) -> Path:
+    data, lab, proofs = load(fixes_path, builds_path, proofs_path)
     scan = json.loads(coverage_path.read_text(encoding="utf-8"))
     page_names = {build_pages.canonical(p["name"]) for p in scan.get("packages", []) if isinstance(p.get("name"), str)}
     out = site / "platforms" / "windows-arm"
     out.mkdir(parents=True, exist_ok=True)
     path = out / "index.html"
     free_threaded = (site / "platforms" / "free-threaded" / "index.html").is_file()
-    path.write_text(page(data, lab, page_names, read_proofs(proofs_path), free_threaded), encoding="utf-8")
+    # The page's own link preview, if share_cards.py put its image in the site (it checks the image was drawn from
+    # this card); otherwise the site's og.png.
+    preview = card(data, lab, proofs) if (out / "og.png").is_file() else None
+    path.write_text(page(data, lab, page_names, proofs, free_threaded, preview), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 

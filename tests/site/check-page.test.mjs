@@ -1219,13 +1219,47 @@ test("with no lockfile, the package command uses this repo's targets, never the 
   const seen = [];
   const state = { repo: { owner: "httpie", name: "cli", dir: null }, query: null, pythons: ["3.12"], platforms: ["macos-x86_64"] };
   const onLoaded = new Function(
-    "state", "pickRequestedFile", "sortPythons", "NAMES", "status", "$", "noLockfile", "runCheck", `${fn[0]}; return onLoaded;`,
+    "state", "pickRequestedFile", "sortPythons", "NAMES", "status", "$", "noLockfile", "runCheck", "withPreset",
+    `${fn[0]}; return onLoaded;`,
   )(
     state, checkLogic.pickRequestedFile, checkLogic.sortPythons, Object.fromEntries(checkLogic.PLATFORMS), () => {},
     () => ({ disabled: false }), () => seen.push([state.pythons, state.platforms]), () => seen.push("runCheck"),
+    checkLogic.withPreset,
   );
   onLoaded({ plan: { lockfiles: [] }, detected: { pythons: ["3.14"], platforms: ["linux-x86_64", "win-arm64"] }, projectName: "httpie" });
   assert.deepEqual(seen, [[["3.14"], ["linux-x86_64", "win-arm64"]]]);
+});
+
+test("a platform page's preset adds its targets to the repo's own, and a result link's replace them", () => {
+  const source = read("check.mjs");
+  const fn = source.match(/^function onLoaded\(.*?^}$/ms);
+  const run = (state, detected) => {
+    const onLoaded = new Function(
+      "state", "pickRequestedFile", "sortPythons", "NAMES", "status", "$", "noLockfile", "runCheck", "withPreset",
+      `${fn[0]}; return onLoaded;`,
+    )(
+      state, checkLogic.pickRequestedFile, checkLogic.sortPythons, Object.fromEntries(checkLogic.PLATFORMS), () => {},
+      () => ({ disabled: false }), () => {}, () => {}, checkLogic.withPreset,
+    );
+    onLoaded({ plan: { lockfiles: [] }, detected, projectName: "p" });
+    return state;
+  };
+  const repo = { owner: "o", name: "r", dir: null };
+  // From the history page's box: ?t=win-arm64&py=3.14t, then a repo whose CI names 3.13 on Linux.
+  const preset = checkLogic.presetFromQuery("?t=win-arm64&py=3.14t");
+  const withIt = run({ repo, query: null, preset }, { pythons: ["3.13"], platforms: ["linux-x86_64"] });
+  assert.deepEqual(withIt.pythons, ["3.13", "3.14t"]);
+  assert.deepEqual(withIt.platforms, ["linux-x86_64", "win-arm64"]);
+  assert.equal(withIt.python, "3.14t"); // the result opens on the Python the link was about
+  // A repo whose CI names no platform: the usual Linux x86_64, and the preset's.
+  assert.deepEqual(run({ repo, query: null, preset }, { pythons: ["3.14"], platforms: [] }).platforms, ["linux-x86_64", "win-arm64"]);
+  // A result's link (fromQuery) names its own targets, which replace both.
+  const query = checkLogic.fromQuery("?repo=o/r&py=3.14&t=macos-arm64");
+  const linked = run({ repo, query, preset }, { pythons: ["3.13"], platforms: ["linux-x86_64"] });
+  assert.deepEqual([linked.pythons, linked.platforms], [["3.14"], ["macos-arm64"]]);
+  // No preset: as before.
+  const plain = run({ repo, query: null, preset: null }, { pythons: ["3.13"], platforms: ["linux-x86_64"] });
+  assert.deepEqual([plain.pythons, plain.platforms, plain.python], [["3.13"], ["linux-x86_64"], undefined]);
 });
 
 // onLoaded() and onResult() with the worker and the DOM stood in: `chooseFile` and `runCheck` record what they're
@@ -1238,13 +1272,14 @@ function pickPage(lockfiles, { query = null, lockfile = null } = {}) {
   const state = { repo: { owner: "celery", name: "celery", dir: null }, query, lockfile, auto: true, detected: { unreadable: [] } };
   const page = new Function(
     "state", "$", "status", "autoPick", "pickRequestedFile", "privatePyprojectReason", "sortPythons", "NAMES", "noLockfile",
-    "needsIndex", "runCheck", "chooseFile", "unreadableReason", "withoutUnreadable",
+    "needsIndex", "runCheck", "chooseFile", "unreadableReason", "withoutUnreadable", "withPreset",
     `${fn("onLoaded")}\n${fn("onResult")}\nreturn { onLoaded, onResult };`,
   )(
     state, $, () => {}, checkLogic.autoPick, checkLogic.pickRequestedFile, checkLogic.privatePyprojectReason,
     checkLogic.sortPythons, Object.fromEntries(checkLogic.PLATFORMS),
     () => calls.push(["noLockfile"]), () => calls.push(["needsIndex"]), () => calls.push(["runCheck", state.lockfile]),
     (files) => calls.push(["choose", files.map((l) => l.path)]), checkLogic.unreadableReason, checkLogic.withoutUnreadable,
+    checkLogic.withPreset,
   );
   const loaded = () => page.onLoaded({
     plan: { lockfiles: [...lockfiles] }, detected: { pythons: ["3.14"], platforms: ["linux-x86_64"], unreadable: [] },
@@ -1609,7 +1644,7 @@ test("a blob link checks the named file when readable, or announces the fallback
     const state = { repo, query };
     let ran = 0;
     const onLoaded = new Function(
-      "state", "pickRequestedFile", "sortPythons", "NAMES", "status", "$", "noLockfile", "runCheck",
+      "state", "pickRequestedFile", "sortPythons", "NAMES", "status", "$", "noLockfile", "runCheck", "withPreset",
       `${fn[0]}; return onLoaded;`,
     )(
       state,
@@ -1620,6 +1655,7 @@ test("a blob link checks the named file when readable, or announces the fallback
       () => ({ disabled: false }),
       () => {},
       () => { ran++; },
+      checkLogic.withPreset,
     );
     onLoaded({
       plan: { lockfiles: [...lockfiles] },

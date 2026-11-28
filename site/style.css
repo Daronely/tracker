@@ -207,6 +207,17 @@ footer { margin: 56px auto 40px; color: var(--muted); font-size: 0.85rem; }
 .lab-where details { margin-top: 4px; }
 .lab-where code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 
+/* The box at the top of the Windows on ARM, free-threaded and history pages that sends a reader to the repo checker
+   (build_platform_pages.check_box()). */
+.check-box {
+  margin: 24px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: var(--radius); background: var(--surface); max-width: 70ch;
+}
+.check-box p { margin: 0; }
+.check-box a { font-weight: 600; }
+.check-box p + p { margin-top: 8px; color: var(--muted); font-size: 0.9rem; }
+.check-box code { color: var(--text); }
+
 /* Platform history (platforms/history/): headline numbers and the inline SVG chart. */
 .stats { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
 .stats li {

@@ -476,16 +476,65 @@ def _method_section(timeline: dict, top: int) -> str:
     )
 
 
-def page(timeline: dict, page_names: set[str], top: int, fixes: bool = False, free_threaded: bool = False) -> str:
-    """fixes, free_threaded: link the Windows on ARM and free-threaded pages, which the publish step builds first."""
+def title(timeline: dict) -> str:
+    series = timeline["series"]
+    return f"Python's platform shifts, {series[0]['month'][:4]}–{as_of(series[-1]).year}"
+
+
+# The link preview card's lines: the headline's four shifts (stats()), with the name each has at its end.
+CARD_LINES = (
+    ("linux_aarch64", "Linux ARM"),
+    ("intel_mac", "Intel Mac"),
+    ("freethreaded", "Free-threaded"),
+    ("win_arm64", "Windows on ARM"),
+)
+
+
+def card(timeline: dict) -> dict:
+    """The page's link preview card (build_platform_pages.share_card()): the chart's headline lines, simplified, each
+    point as (fraction of the way along the time axis, share), and each line's latest share as the chart labels it."""
+    series = timeline["series"]
+    rows = valued(series)
+    if not rows:
+        raise ValueError("the timeline has no month with a compiled package")
+    first, final, last = as_of(series[0]), as_of(series[-1]), rows[-1]
+    origin = dt.datetime(first.year, 1, 1, tzinfo=dt.timezone.utc)  # as chart(): the axis starts on 1 January
+    span = (final - origin).total_seconds() or 1.0
+
+    def at(when: dt.datetime) -> float:
+        return round((when - origin).total_seconds() / span, 4)
+
+    lines = []
+    for key, name in CARD_LINES:
+        points = [[at(as_of(row)), round(value, 2)] for row in series if (value := share(row, key)) is not None]
+        if points and share(last, key) is not None:
+            lines.append({"key": key, "name": name, "end": whole(share(last, key)), "points": points})
+    years = [[at(dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc)), str(year)] for year in range(first.year, final.year + 1)]
+    chart = {
+        "lines": lines, "years": years, "from": day(first), "to": day(final),
+        "note": "Share of top compiled Python packages with a wheel (free-threaded: of extension packages)",
+    }  # fmt: skip
+    return build_platform_pages.share_card(URL, "Platform history", title(timeline), [], "win_arm64", chart=chart)
+
+
+CHECK = build_platform_pages.check_box(
+    ROOT, "t=win-arm64&py=3.14t", "Windows on ARM or free-threaded Python",
+    "uvx wheelgap requirements.txt -p 3.14,3.14t -t all",
+)
+
+
+def page(
+    timeline: dict, page_names: set[str], top: int, fixes: bool = False, free_threaded: bool = False,
+    preview: dict | None = None,
+) -> str:
+    """fixes, free_threaded: link the Windows on ARM and free-threaded pages, which the publish step builds first.
+    preview: the page's link preview card (card()), when share_cards.py put its image in the site."""
     e = html.escape
     series = timeline["series"]
     rows = valued(series)
     if not rows:
         raise ValueError("the timeline has no month with a compiled package")
-    final = as_of(series[-1])
     now = as_of(rows[-1])
-    title = f"Python's platform shifts, {series[0]['month'][:4]}–{final.year}"
     lede = (
         f"Month by month since {month_name(series[0]['month'], full=True)}, how many of today's top compiled Python "
         "packages shipped a wheel for each platform, rebuilt from PyPI's own release data."
@@ -493,7 +542,8 @@ def page(timeline: dict, page_names: set[str], top: int, fixes: bool = False, fr
     fetched = str(timeline.get("fetched") or timeline["generated"])[:10]
     meta = f'<p class="meta">From PyPI release data fetched {e(fetched)}, for {timeline["packages"]:,} packages.</p>'
     content = (
-        _stats_html(stats(series), now)
+        CHECK
+        + _stats_html(stats(series), now)
         + '<section aria-labelledby="chart"><h2 id="chart">Share with a wheel, by month</h2>'
         + '<div class="chart-scroll" tabindex="0" role="region" aria-label="Chart, scrolls sideways">'
         + chart(series)
@@ -518,14 +568,21 @@ def page(timeline: dict, page_names: set[str], top: int, fixes: bool = False, fr
         + _method_section(timeline, top)
         + f'<p><a href="{ROOT}platforms/">Wheel coverage by platform today</a></p>'
     )
-    return build_platform_pages._page(title, lede, meta, content, URL, ROOT)
+    return build_platform_pages._page(title(timeline), lede, meta, content, URL, ROOT, card=preview)
 
 
-def build(timeline_path: Path, coverage_path: Path, site: Path) -> Path:
+def load(timeline_path: Path) -> dict:
+    """The timeline, as build(), build_free_threaded.py and share_cards.py read it; one of another shape stops with an
+    error."""
     timeline = json.loads(timeline_path.read_text(encoding="utf-8"))
     problems = build_timeline.check(timeline)
     if problems:
         sys.exit(f"build_platform_history: {timeline_path}: " + "; ".join(problems))
+    return timeline
+
+
+def build(timeline_path: Path, coverage_path: Path, site: Path) -> Path:
+    timeline = load(timeline_path)
     scan = json.loads(coverage_path.read_text(encoding="utf-8"))
     packages = scan.get("packages", [])
     page_names = {build_pages.canonical(p["name"]) for p in packages if isinstance(p.get("name"), str)}
@@ -539,7 +596,10 @@ def build(timeline_path: Path, coverage_path: Path, site: Path) -> Path:
     fixes = (site / "platforms" / "windows-arm" / "index.html").is_file()
     # The same for the free-threaded page (build_free_threaded.py).
     free_threaded = (site / "platforms" / "free-threaded" / "index.html").is_file()
-    path.write_text(page(timeline, page_names, top, fixes, free_threaded), encoding="utf-8")
+    # The page's own link preview, if share_cards.py put its image in the site (it checks the image was drawn from
+    # this card); otherwise the site's og.png.
+    preview = card(timeline) if (out / "og.png").is_file() else None
+    path.write_text(page(timeline, page_names, top, fixes, free_threaded, preview), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 

@@ -3,13 +3,14 @@
 data/builds.json and the free-threaded proofs in data/upstream-proofs.json.
 
     python3 scripts/build_free_threaded.py data/upstream-fixes-freethreaded.json data/builds.json data/coverage.json \\
-        _site [--proofs data/upstream-proofs.json]
+        _site [--proofs data/upstream-proofs.json] [--timeline data/timeline.json]
 
 Writes <site>/platforms/free-threaded/index.html and adds it to <site>/sitemap.xml, so run it after build_pages.py
 and before build_windows_arm.py, build_platform_history.py and build_platform_pages.py, which link it once it exists.
 It is the Windows on ARM page's counterpart (build_windows_arm.py), and shares its table cells; the lab evidence, and
 so each package's status, is read from builds.json at publish time. Plain HTML, no JavaScript, under the site's CSP;
-every value from the files is escaped. A file of another shape stops with an error.
+every value from the files is escaped. A file of another shape stops with an error. The timeline (the platform
+history's data) is read only for the link preview card's share of packages with a free-threaded build.
 """
 
 from __future__ import annotations
@@ -21,11 +22,14 @@ import sys
 from pathlib import Path
 
 if __package__:
-    from . import build_campaigns, build_pages, build_platform_pages, build_upstream_fixes, build_windows_arm
+    from . import build_campaigns, build_pages, build_platform_history, build_platform_pages, build_timeline
+    from . import build_upstream_fixes, build_windows_arm
 else:
     import build_campaigns
     import build_pages
+    import build_platform_history
     import build_platform_pages
+    import build_timeline
     import build_upstream_fixes
     import build_windows_arm
 
@@ -74,6 +78,9 @@ def _lab_cell(record: dict) -> str:
     return "".join(parts)
 
 
+GIL_OFF = ", and importing it keeps the GIL off"  # how proof_words() ends for a proof that kept the GIL off
+
+
 def proof_words(proof: dict) -> str:
     """What a free-threaded proof run reported, in a few words. Like the Windows page, a failed build is evidence
     about the project's cibuildwheel settings run on their own, never that the PR or project fails."""
@@ -100,7 +107,7 @@ def proof_words(proof: dict) -> str:
         module = proof.get("gil_module")
         return text + ", but importing it turns the GIL back on" + (f" (module {module})" if module else "")
     if gil is False and imported == total:
-        return text + ", and importing it keeps the GIL off"
+        return text + GIL_OFF
     if gil is False:
         return (text + f", and importing it keeps the GIL off for {imported} of {total} extension modules (the rest "
                 "couldn't be imported)")  # fmt: skip
@@ -124,6 +131,28 @@ def _proof_cell(record: dict, proofs: list[dict]) -> str:
             f'({build_windows_arm._link(proof["run_url"], "run")}, {e(proof["date"][:10])})</span>'
         )
     return "".join(lines) or "–"
+
+
+def gil_off_prs(records: list[dict], proofs: list[dict]) -> tuple[int, int]:
+    """(how many packages whose status is "open PR upstream" have a proof of a linked open pull request that built and
+    kept the GIL off on import, as its row says, how many have that status)."""
+    proposed = [r for r in records if r["status"] == "proposed"]
+    kept = sum(
+        any(p["pr"] and proof_words(p).endswith(GIL_OFF) for p in build_windows_arm.proofs_for(r, proofs, TARGET))
+        for r in proposed
+    )
+    return kept, len(proposed)
+
+
+def _verified_note(records: list[dict], proofs: list[dict]) -> str:
+    kept, proposed = gil_off_prs(records, proofs)
+    if not proposed or not proofs:
+        return ""
+    return (
+        f'<p class="note"><strong>{kept:,} of the {proposed:,} packages with an open pull request</strong> have a '
+        "proof of it that built 3.14t wheels and kept the GIL off on import, as the run reported "
+        '(<a href="#proofs">how</a>).</p>'
+    )
 
 
 def _table(records: list[dict], page_names: set[str], proofs: list[dict]) -> str:
@@ -281,7 +310,38 @@ def _proofs_method() -> str:
     )
 
 
-def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proofs: list[dict] | None = None) -> str:
+def card(
+    data: dict, lab: dict[str, dict[str, dict]], proofs: list[dict] | None, timeline: dict
+) -> dict:
+    """The page's link preview card (build_platform_pages.share_card()): the share of Python extension packages that
+    ship a free-threaded build, as the Platform history page shows it, and the open pull requests from this page."""
+    proofs = [p for p in proofs or [] if p.get("target") == TARGET]
+    records = [build_upstream_fixes.add_lab(dict(r), lab, TARGET) for r in data["packages"]]
+    kept, proposed = gil_off_prs(records, proofs)
+    rows = [row for row in build_platform_history.valued(timeline["series"]) if row["extensions"]]
+    if not rows:
+        raise ValueError("the timeline has no month with a Python extension package")
+    share = build_platform_history.whole(build_timeline.share(rows[-1], "freethreaded"))
+    lines = [f"{proposed:,} of the top {len(records):,} without one {'has' if proposed == 1 else 'have'} an open PR "
+             "to add it"]  # fmt: skip
+    if proofs and proposed:
+        lines.append(f"{kept:,} of those verified to keep the GIL off")
+    return build_platform_pages.share_card(
+        URL, "Free-threaded Python", f"{share} of top Python extension packages ship a build for it", lines,
+        "freethreaded", emphasis=share,
+    )
+
+
+CHECK = build_platform_pages.check_box(
+    ROOT, "py=3.14t", "free-threaded Python", "uvx wheelgap requirements.txt -p 3.14t"
+)
+
+
+def page(
+    data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proofs: list[dict] | None = None,
+    preview: dict | None = None,
+) -> str:
+    """share: the page's link preview card (card()), when share_cards.py put its image in the site."""
     e = html.escape
     proofs = [p for p in proofs or [] if p.get("target") == TARGET]
     records = [build_upstream_fixes.add_lab(dict(r), lab, TARGET) for r in data["packages"]]
@@ -302,11 +362,14 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
     meta = (f'<p class="meta">From the maintainers\' repos as of {e(fetched)} and the build lab\'s results as of '
             f"{e(str(build_windows_arm.lab_updated(lab)) or '–')}.</p>")  # fmt: skip
     content = (
-        '<section aria-labelledby="headline"><h2 id="headline">Where they stand</h2>'
+        CHECK
+        + '<section aria-labelledby="headline"><h2 id="headline">Where they stand</h2>'
         + _stats(counts)
         + f'<p class="note">Out of the top {len(records):,} by downloads. Each row says what to change: a diff '
         + "where the change is a clean literal edit, otherwise in words, with the upstream pull requests to look at "
-        + "first.</p></section>"
+        + "first.</p>"
+        + _verified_note(records, proofs)
+        + "</section>"
         + _maintainers()
         + '<section aria-labelledby="packages"><h2 id="packages">The packages</h2>'
         + _table(records, page_names, proofs)
@@ -317,12 +380,14 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
         + f'<a href="{ROOT}platforms/history/">Platform history</a> · '
         + f'<a href="{ROOT}platforms/">Wheel coverage by platform</a></p>'
     )
-    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT)
+    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT, card=preview)
 
 
-def build(
-    fixes_path: Path, builds_path: Path, coverage_path: Path, site: Path, proofs_path: Path | None = None
-) -> Path:
+def load(
+    fixes_path: Path, builds_path: Path, proofs_path: Path | None = None
+) -> tuple[dict, dict[str, dict[str, dict]], list[dict]]:
+    """The page's data, lab results and proofs, as build() and share_cards.py read them; a fixes file of another shape
+    stops with an error."""
     data = build_upstream_fixes.read_json(fixes_path)
     problems = build_upstream_fixes.check(data) if data is not None else ["not a readable JSON file"]
     if not problems and data.get("target") != TARGET:
@@ -333,26 +398,45 @@ def build(
     if builds_path.is_file() and builds is None:
         print(f"::warning::build_free_threaded: can't read {builds_path.name}, so the page has no lab results")
     lab = build_upstream_fixes.lab_results(builds, build_upstream_fixes.FT_LAB_TARGETS)
+    return data, lab, build_windows_arm.read_proofs(proofs_path)
+
+
+def build(
+    fixes_path: Path, builds_path: Path, coverage_path: Path, site: Path, proofs_path: Path | None = None,
+    timeline_path: Path | None = None,
+) -> Path:
+    data, lab, proofs = load(fixes_path, builds_path, proofs_path)
     scan = json.loads(coverage_path.read_text(encoding="utf-8"))
     page_names = {build_pages.canonical(p["name"]) for p in scan.get("packages", []) if isinstance(p.get("name"), str)}
     out = site / "platforms" / "free-threaded"
     out.mkdir(parents=True, exist_ok=True)
     path = out / "index.html"
-    path.write_text(page(data, lab, page_names, build_windows_arm.read_proofs(proofs_path)), encoding="utf-8")
+    # The page's own link preview, if share_cards.py put its image in the site (it checks the image was drawn from
+    # this card); otherwise, or with no usable timeline to say the card's share, the site's og.png.
+    preview = None
+    if (out / "og.png").is_file() and timeline_path is not None:
+        try:
+            preview = card(data, lab, proofs, build_platform_history.load(timeline_path))
+        except (SystemExit, ValueError, OSError) as error:
+            print(f"::warning::build_free_threaded: no link preview card ({error}), so the page uses the site's og.png")
+    path.write_text(page(data, lab, page_names, proofs, preview), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    proofs_arg = None
-    if "--proofs" in args:
-        at = args.index("--proofs")
-        if at + 1 >= len(args):
-            sys.exit("build_free_threaded: --proofs needs a path")
-        proofs_arg = Path(args[at + 1])
-        del args[at : at + 2]
+    options: dict[str, Path | None] = {"--proofs": None, "--timeline": None}
+    for flag in options:
+        if flag in args:
+            at = args.index(flag)
+            if at + 1 >= len(args):
+                sys.exit(f"build_free_threaded: {flag} needs a path")
+            options[flag] = Path(args[at + 1])
+            del args[at : at + 2]
     if len(args) != 4:
-        sys.exit("usage: build_free_threaded.py FIXES BUILDS COVERAGE SITE [--proofs UPSTREAM_PROOFS]")
-    written = build(Path(args[0]), Path(args[1]), Path(args[2]), Path(args[3]), proofs_arg)
+        sys.exit("usage: build_free_threaded.py FIXES BUILDS COVERAGE SITE [--proofs UPSTREAM_PROOFS] [--timeline TIMELINE]")
+    written = build(
+        Path(args[0]), Path(args[1]), Path(args[2]), Path(args[3]), options["--proofs"], options["--timeline"]
+    )
     print(f"free-threaded fixes: wrote {written}")

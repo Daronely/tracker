@@ -43,6 +43,9 @@ env:
   PYODIDE_LOCK_314: "pyodide/314.0.7-pyodide-lock.json"
   # The pip the cross-check asks (scripts/check_pip.py). Bump it by hand, like the actions.
   PIP: "pip==26.3"
+  # The Pillow the cards job draws the link preview cards with (scripts/share_cards.py). Bump it by hand, like the
+  # actions; check.yml draws the cards with this same pin.
+  PILLOW: "pillow==13.0.0"
   TOP: "5000"
 
 jobs:
@@ -221,8 +224,43 @@ jobs:
           echo "couldn't push the scan after 5 attempts" >&2
           exit 1
 
-  publish:
+  cards:
+    # Extra: the link preview images (og:image) of the Windows on ARM, free-threaded and Platform history pages, drawn
+    # by scripts/share_cards.py from the same data and functions as the pages. Drawing runs third-party code (Pillow),
+    # so it's a job of its own with a read-only token, like the scan, and publish copies a card in only after checking
+    # it (a 1280x640 PNG, drawn from the numbers publish itself computes). Whatever happens here the site publishes;
+    # a page without its card uses the site's og.png.
     needs: [scan, commit]
+    if: ${{ !cancelled() && contains(fromJSON('["success","skipped"]'), needs.scan.result) && needs.commit.result != 'failure' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # the data publish reads, including anything the commit job just pushed
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # No cache: the build lab runs package code on main and could write entries this restores.
+          enable-cache: false
+      - name: Draw the cards
+        # The DejaVu fonts are the runner's (fonts-dejavu-core, /usr/share/fonts/truetype/dejavu); the script checks
+        # they're there and warns if not.
+        run: |
+          uv run --no-project --with "$PILLOW" python scripts/share_cards.py draw cards \
+            data/upstream-fixes.json data/upstream-fixes-freethreaded.json data/builds.json data/upstream-proofs.json data/timeline.json \
+            || echo "::warning::Couldn't draw every link preview card; the pages without one use the site's og.png."
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cards
+          path: cards/
+          if-no-files-found: ignore
+
+  publish:
+    needs: [scan, commit, cards]
     # Not !failure(): that would also count the pip cross-check, which must never stop a publish.
     # The scan must have succeeded (or been skipped): a scan that timed out or was displaced ends `cancelled`.
     if: ${{ !cancelled() && contains(fromJSON('["success","skipped"]'), needs.scan.result) && needs.commit.result != 'failure' }}
@@ -243,11 +281,23 @@ jobs:
           ref: main # the latest site and data, including anything the commit job just pushed
           persist-credentials: false
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Get the link preview cards, if the cards job drew them
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cards
+          path: ${{ runner.temp }}/cards
       - name: Assemble the site
         run: |
           mkdir -p _site/data
           cp -r site/. _site/
           cp data/*.json _site/data/
+          # The three pages' link preview cards, before those pages are built (each names its card only if it's in the
+          # site). Stdlib only: a card from the cards job is copied in only if it's a 1280x640 PNG drawn from the card
+          # this data gives; otherwise it warns and that page keeps the site's og.png.
+          python3 scripts/share_cards.py install "$RUNNER_TEMP/cards" _site \
+            data/upstream-fixes.json data/upstream-fixes-freethreaded.json data/builds.json data/upstream-proofs.json data/timeline.json \
+            || echo "::warning::share_cards install failed, so the pages use the site's og.png"
           python3 scripts/build_lookup.py data/coverage.json _site/data/packages
           python3 scripts/build_csv.py data/coverage.json _site/data/coverage.csv \
             --history data/history.json _site/data/history.csv
@@ -274,7 +324,7 @@ jobs:
           # this never fetches), the lab's data/builds.json and the proofs. First of the three it's linked from (the
           # Windows on ARM, history and platform pages link it only if it was built): a malformed file warns and leaves
           # it out.
-          if ! python3 scripts/build_free_threaded.py data/upstream-fixes-freethreaded.json data/builds.json data/coverage.json _site --proofs data/upstream-proofs.json; then
+          if ! python3 scripts/build_free_threaded.py data/upstream-fixes-freethreaded.json data/builds.json data/coverage.json _site --proofs data/upstream-proofs.json --timeline data/timeline.json; then
             echo "::warning::build_free_threaded failed, so the free-threaded page isn't published this time"
           fi
           # Extra page, from the committed data/upstream-fixes.json (upstream-fixes.yml refreshes it weekly; this never

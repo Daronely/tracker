@@ -649,20 +649,28 @@ def todo_lists(
     return todo, set_aside
 
 
-def og_tags(title: str, description: str, url: str) -> str:
-    """Escaped social preview metadata for a page, using the site's shared image."""
+def og_tags(title: str, description: str, url: str, card: dict | None = None) -> str:
+    """Escaped social preview metadata for a page, using the site's shared image, or the page's own card when given
+    one: a dict from build_platform_pages.share_card() whose image share_cards.py put in the site (also named as
+    twitter:image, since some sites read only that)."""
     properties = {
         "type": "website",
         "title": title,
         "description": description,
         "url": url,
-        "image": BASE_URL + "og.png",
+        "image": card["image"] if card else BASE_URL + "og.png",
         "image:width": "1280",
         "image:height": "640",
-        "image:alt": "wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.",
+        "image:alt": card["alt"] if card else (
+            "wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and "
+            "Pythons."
+        ),
     }
     lines = [f'  <meta property="og:{key}" content="{html.escape(value)}">' for key, value in properties.items()]
     lines.append('  <meta name="twitter:card" content="summary_large_image">')
+    if card:
+        lines.append(f'  <meta name="twitter:image" content="{html.escape(card["image"])}">')
+        lines.append(f'  <meta name="twitter:image:alt" content="{html.escape(card["alt"])}">')
     return "\n".join(lines)
 
 

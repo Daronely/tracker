@@ -30,6 +30,15 @@ jobs:
         # tests/test_upstream_fixes.py, tests/test_proof_harness.py and tests/test_freethreaded_fixes.py parse YAML with
         # PyYAML, which the plain run above doesn't have (it skips them). Pinned like pytest.
         run: uvx --python 3.14 --with pyyaml==6.0.3 pytest@8.4.2 tests/test_upstream_fixes.py tests/test_proof_harness.py tests/test_freethreaded_fixes.py
+      - name: Link preview cards
+        # tests/test_share_cards.py's drawing tests need Pillow, which the plain run above doesn't have (it skips
+        # them): drawn here with the Pillow pin the publish workflow's cards job uses, and the runner's DejaVu fonts,
+        # which they then must find.
+        env:
+          SHARE_CARDS_FONTS: /usr/share/fonts/truetype/dejavu
+        run: |
+          pin=$(sed -n 's/^  PILLOW: "\(.*\)"$/\1/p' .github/workflows/scan.yml)
+          uvx --python 3.14 --with "$pin" pytest@8.4.2 tests/test_share_cards.py
       - name: Check notes
         # Stdlib only; validates notes/*.toml against data/coverage.json.
         run: python3 scripts/check_notes.py

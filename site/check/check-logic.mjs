@@ -397,6 +397,16 @@ export function badgeMarkdown(repo, lockfile, defaultLock) {
   return `[![Check wheels](${BADGE_URL})](${CHECK_URL}?${q.toString().replace(/%2F/g, "/")})`;
 }
 
+// The Pythons (py=) and platforms (t=) a query names, less any this page doesn't know.
+function queryTargets(q) {
+  const known = new Set(PLATFORMS.map(([p]) => p));
+  const list = (k, ok) => (q.get(k) || "").split(",").filter((v) => ok(v));
+  return {
+    pythons: list("py", (v) => PYTHONS.includes(v) || /^3\.(1[0-9])t?$/.test(v)),
+    platforms: list("t", (v) => known.has(v)),
+  };
+}
+
 export function fromQuery(search) {
   const q = new URLSearchParams(search);
   const repoText = q.get("repo");
@@ -405,15 +415,26 @@ export function fromQuery(search) {
   if (!repo) return null;
   const ref = q.get("ref");
   if (ref && validRef(ref)) repo.ref = ref;
-  const known = new Set(PLATFORMS.map(([p]) => p));
-  const list = (k, ok) => (q.get(k) || "").split(",").filter((v) => ok(v));
   const lock = q.get("lock");
   return {
     repo,
     lockfile: lock && lock.split("/").every((p) => p && p !== "." && p !== "..") && lock.length < 300 ? lock : null,
-    pythons: list("py", (v) => PYTHONS.includes(v) || /^3\.(1[0-9])t?$/.test(v)),
-    platforms: list("t", (v) => known.has(v)),
+    ...queryTargets(q),
   };
+}
+
+// A link with targets and no repo, as from a platform page's box (?t=win-arm64, ?py=3.14t): the Pythons and platforms
+// to check as well as the ones the visitor's repo names, once they pick one. null if it names none this page knows.
+export function presetFromQuery(search) {
+  const q = new URLSearchParams(search);
+  if (q.get("repo")) return null;
+  const preset = queryTargets(q);
+  return preset.pythons.length || preset.platforms.length ? preset : null;
+}
+
+// The repo's own targets with a preset's added (each once, the repo's first).
+export function withPreset(own, extra) {
+  return [...new Set([...own, ...(extra || [])])];
 }
 
 // The Python versions in display order: 3.13, 3.14, 3.14t, 3.15, 3.15t.

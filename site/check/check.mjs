@@ -2,7 +2,8 @@
 // Everything shown from the repo or PyPI goes in with textContent, never as HTML.
 
 import {
-  PLATFORMS, PYTHONS, parseRepo, inputHint, pickRequestedFile, autoPick, toQuery, fromQuery, sortPythons, freeThreaded,
+  PLATFORMS, PYTHONS, parseRepo, inputHint, pickRequestedFile, autoPick, toQuery, fromQuery, presetFromQuery, withPreset,
+  sortPythons, freeThreaded,
   fixFor, rowsFor, headline, cliCommand, packageCliCommand, fixPrompt, verdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, privatePyprojectReason, tileText, missedText, privateText, badgeMarkdown, fixLinks,
   notCheckedTail, targetOutsideLock, environmentsText, nextSection, workflowYaml, NESTED_DEPTH,
@@ -79,7 +80,7 @@ const state = {
   repo: null, ref: null, root: null, plan: null, detected: null, projectName: null, lockfile: null, auto: false, fileNotice: null, pythons: [], platforms: [],
   pickContext: null, subfolderPick: null,
   result: null, fixes: null, gapWheels: null, fixesDone: false, python: null, platform: null, showAll: false, truncated: false, lab: {},
-  inputError: false,
+  inputError: false, preset: null,
 };
 
 function status(content, error = false) {
@@ -196,9 +197,13 @@ function onLoaded({ plan, detected, truncated, ref, root, fileInTree, projectNam
   state.subfolderPick = picked.why === "subfolder" ? picked.lock.path : null; // said in the verdict
   state.fileNotice = picked.notice;
   // Set before the no-lockfile answer too: its `uvx wheelgap --deps` command uses them, never the last repo's.
-  state.pythons = sortPythons(q?.pythons?.length ? q.pythons : detected.pythons);
-  state.platforms = q?.platforms?.length ? q.platforms : detected.platforms.filter((p) => NAMES[p]);
-  if (!state.platforms.length) state.platforms = ["linux-x86_64"];
+  // A preset (a platform page's link, ?t=win-arm64 with no repo) adds its targets to the repo's own; a result link's
+  // own py= and t= replace them.
+  const preset = q ? null : state.preset;
+  const platforms = detected.platforms.filter((p) => NAMES[p]);
+  state.pythons = sortPythons(q?.pythons?.length ? q.pythons : withPreset(detected.pythons, preset?.pythons));
+  state.platforms = q?.platforms?.length ? q.platforms : withPreset(platforms.length ? platforms : ["linux-x86_64"], preset?.platforms);
+  if (preset?.pythons.length) state.python = preset.pythons[0]; // the result opens on the Python the link was about
   if (!picked.lock && !picked.choose) {
     status("");
     $("go").disabled = false;
@@ -742,6 +747,7 @@ $("form").addEventListener("submit", (e) => {
 for (const b of document.querySelectorAll("[data-repo]")) b.addEventListener("click", () => start(parseRepo(b.dataset.repo)));
 
 const initial = fromQuery(location.search);
+state.preset = presetFromQuery(location.search);
 if (initial) start(initial.repo, initial);
 else {
   const rawRepo = new URLSearchParams(location.search).get("repo");

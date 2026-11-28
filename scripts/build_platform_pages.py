@@ -37,8 +37,10 @@ def _page(
     canonical: str,
     root: str,
     feeds: list[tuple[str, str]] | None = None,
+    card: dict | None = None,
 ) -> str:
-    """feeds: (title, href) of each Atom feed the page advertises to feed readers."""
+    """feeds: (title, href) of each Atom feed the page advertises to feed readers. card: the page's own link preview
+    (share_card()), when its image is in the site; otherwise the site's og.png."""
     e = html.escape
     feed = "".join(
         f'\n  <link rel="alternate" type="application/atom+xml" title="{e(feed_title)}" href="{e(feed_href)}">'
@@ -52,7 +54,7 @@ def _page(
   <meta http-equiv="Content-Security-Policy" content="{e(CSP, quote=True)}">
   <title>{e(title)}</title>
   <meta name="description" content="{e(lede, quote=True)}">
-{build_campaigns.og_tags(title, lede, canonical)}
+{build_campaigns.og_tags(title, lede, canonical, card)}
   <link rel="canonical" href="{e(canonical, quote=True)}">{feed}
   <link rel="stylesheet" href="{root}style.css">
   <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
@@ -69,6 +71,39 @@ def _page(
 {build_campaigns.FOOTER}
 </body></html>
 """
+
+
+def share_card(
+    url: str, eyebrow: str, headline: str, lines: list[str], colour: str, emphasis: str = "",
+    chart: dict | None = None,
+) -> dict:
+    """What a page's link preview card (og:image) says, as data: share_cards.py draws it and checks a drawn card
+    against it, and the page's og:image:alt says the same. url: the page's address; the card is its og.png. colour:
+    the --c-<colour> of the site's stylesheet the card is drawn in. emphasis: the start of the headline drawn in that
+    colour. chart: the history card's lines (build_platform_history.card())."""
+    alt = f"{eyebrow}: {headline}." + "".join(f" {line.replace(' · ', '; ')}." for line in lines)
+    if chart:
+        ends = ", ".join(f"{line['name']} {line['end']}" for line in chart["lines"])
+        alt = f"Line chart: {headline}. {chart['note']}, {chart['from']} to {chart['to']}: {ends}."
+    return {
+        "page": url.removeprefix(BASE).strip("/"), "image": f"{url}og.png", "address": url.removeprefix("https://"),
+        "eyebrow": eyebrow, "headline": headline, "emphasis": emphasis, "lines": lines, "colour": colour,
+        "chart": chart, "alt": alt,
+    }  # fmt: skip
+
+
+def check_box(root: str, query: str, what: str, command: str) -> str:
+    """The box at the top of a platform page that sends a reader to the repo checker (site/check/) with the page's
+    platform or Python already picked (`query`, read by check-logic.mjs's presetFromQuery()), and gives the command
+    that checks the same from a terminal."""
+    e = html.escape
+    return (
+        '<aside class="check-box" aria-label="Check your project">'
+        f'<p><strong>Is your project affected?</strong> <a href="{e(root)}check/?{e(query, quote=True)}">Paste a GitHub '
+        f"repo and see which of your dependencies lack a wheel for {e(what)}, in your browser "
+        '<span aria-hidden="true">→</span></a></p>'
+        f"<p>Or from a terminal: <code>{e(command)}</code></p></aside>"
+    )
 
 
 def _table(rows: list, caption: str) -> str:
