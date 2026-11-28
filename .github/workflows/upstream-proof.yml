@@ -109,7 +109,9 @@ jobs:
           python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5"
           cibw="$(python -c "import cibuildwheel; print(cibuildwheel.__version__)")"
           start=$SECONDS
-          python -m cibuildwheel "src/$SUBDIR" --platform windows --archs ARM64 --output-dir wheelhouse > build.log 2>&1
+          # Run from the project's own checkout: cibuildwheel's {project} placeholder (used in test-command) is the
+          # folder it's run from, so running it from ours would point the project's tests at the wrong place.
+          (cd src && python -m cibuildwheel "$SUBDIR" --platform windows --archs ARM64 --output-dir ../wheelhouse) > build.log 2>&1
           code=$?
           seconds=$((SECONDS - start))
           tail -n 60 build.log
@@ -150,7 +152,7 @@ jobs:
           retention-days: 30
 
   summary:
-    needs: prove
+    needs: [plan, prove]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
