@@ -3,6 +3,9 @@ the Windows on ARM page (build_windows_arm.py) and the free-threaded page (build
 
     python3 scripts/record_proofs.py RUN_ID [RUN_ID ...]
     python3 scripts/record_proofs.py --data data/upstream-proofs.json RUN_ID ...
+    python3 scripts/record_proofs.py --recent --keep-going        # what upstream-proof-record.yml runs
+    python3 scripts/record_proofs.py --pr-states plan.json        # mark proofs of closed and merged PRs
+    python3 scripts/record_proofs.py --check NEW.json --against data/upstream-proofs.json
 
 Uses the `gh` CLI (signed in, read access to wheelgap/tracker is enough). For each run it:
 
@@ -25,10 +28,25 @@ Uses the `gh` CLI (signed in, read access to wheelgap/tracker is enough). For ea
 Then it merges the records into the data file, keyed by repo and PR number (or repo and commit, for a default-branch
 commit), and for freethreaded prefixed `freethreaded:`, keeping only the newest run for each key. Anything unexpected stops the whole run with an error before the
 file is written (fail closed).
+
+For the scheduled recorder (.github/workflows/upstream-proof-record.yml):
+
+- `--recent` adds the completed workflow_dispatch runs of upstream-proof.yml on main created since the last
+  successful run of upstream-proof-record.yml, less RECENT_OVERLAP_DAYS for runs that were still queued or running
+  then (FIRST_DAYS when there's none, never more than MAX_DAYS: the proof artifacts are kept 30 days), leaving out
+  the run ids already recorded and runs that concluded otherwise than success or failure.
+- `--keep-going`: a run that is refused is named in a warning and left out, and the rest are recorded. Each run is
+  still checked in full, and the file is still checked before it's written.
+- `--pr-states FILE` reads plan_proofs.py --json's `pr_states` and sets `pr_state` ("closed" or "merged") on the
+  proofs of pull requests that are no longer open, or removes it from those of a reopened one. The pages then say
+  the PR was closed or merged instead of showing the proof as live.
+- `--check NEW --against OLD` checks a file's shape, and that it keeps every key of the committed one, for the
+  recorder's commit job.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import subprocess
@@ -84,6 +102,11 @@ WHEEL = re.compile(r"[A-Za-z0-9_.+-]{1,200}\.whl")
 VERSION = re.compile(r"[0-9][0-9A-Za-z.+-]{0,40}")
 RUN_URL = "https://github.com/wheelgap/tracker/actions/runs/{id}"
 MAX_BYTES = 1_000_000
+RECORDER = "upstream-proof-record.yml"
+RECENT_OVERLAP_DAYS = 2
+FIRST_DAYS = 8
+MAX_DAYS = 30
+PR_STATES = ("closed", "merged")  # pr_state, on a proof of a PR that is no longer open; absent while it's open
 
 
 class Refused(Exception):
@@ -114,6 +137,31 @@ class Gh:
 
     def download(self, run_id: int, name: str, into: Path) -> None:
         self._run("run", "download", str(run_id), "--repo", REPO, "-n", name, "-D", str(into))
+
+    def last_record(self) -> str | None:
+        """When the newest successful run of the recorder on main was created, or None (also before the workflow
+        exists, when GitHub answers 404: the window is then FIRST_DAYS, and recorded runs are left out anyway)."""
+        try:
+            answer = self._run(
+                "api", f"repos/{REPO}/actions/workflows/{RECORDER}/runs?status=success&branch=main&per_page=1"
+            )
+        except Refused:
+            return None
+        runs = json.loads(answer).get("workflow_runs") or []
+        return runs[0].get("created_at") if runs else None
+
+    def proof_runs(self, since: str) -> list[dict]:
+        """The completed workflow_dispatch runs of upstream-proof.yml on main created since `since` (YYYY-MM-DD)."""
+        runs: list[dict] = []
+        for page in range(1, 11):
+            batch = json.loads(self._run(
+                "api", f"repos/{REPO}/actions/workflows/upstream-proof.yml/runs?event=workflow_dispatch&branch=main"
+                f"&status=completed&created=%3E%3D{since}&per_page=100&page={page}"
+            )).get("workflow_runs") or []  # fmt: skip
+            runs += batch
+            if len(batch) < 100:
+                break
+        return runs
 
 
 def _is_int(value: object) -> bool:
@@ -396,8 +444,15 @@ def check(data: object) -> list[str]:
     keys = set()
     for i, proof in enumerate(data["proofs"]):
         fields = {**COMMON_FIELDS, **TARGET_FIELDS.get(proof.get("target"), {})} if isinstance(proof, dict) else {}
-        if not isinstance(proof, dict) or proof.get("target") not in TARGET_FIELDS or set(proof) != set(fields):
+        if (
+            not isinstance(proof, dict)
+            or proof.get("target") not in TARGET_FIELDS
+            or set(proof) - {"pr_state"} != set(fields)
+        ):
             problems.append(f"proofs[{i}] doesn't have exactly the expected fields")
+            continue
+        if "pr_state" in proof and (proof["pr_state"] not in PR_STATES or proof.get("pr") is None):
+            problems.append(f"proofs[{i}].pr_state isn't closed or merged on a PR's proof")
             continue
         for field, kind in fields.items():
             value = proof[field]
@@ -441,6 +496,68 @@ def merge(data: dict, records: list[dict]) -> dict:
     return {"schema": SCHEMA, "proofs": sorted(by_key.values(), key=lambda p: p["key"])}
 
 
+def recent_runs(gh: Gh, recorded: set[int], now: dt.datetime | None = None) -> list[int]:
+    """The run ids for --recent, oldest first."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    last = gh.last_record()
+    start = now - dt.timedelta(days=FIRST_DAYS)
+    if last:
+        try:
+            start = dt.datetime.fromisoformat(str(last).replace("Z", "+00:00"))
+            start -= dt.timedelta(days=RECENT_OVERLAP_DAYS)
+        except ValueError as error:
+            raise Refused(f"the recorder's last run has a bad created_at {str(last)[:40]!r}") from error
+    start = max(start, now - dt.timedelta(days=MAX_DAYS))
+    ids = set()
+    for run in gh.proof_runs(start.date().isoformat()):
+        run_id = run.get("id")
+        if _is_int(run_id) and run.get("conclusion") in ("success", "failure") and run_id not in recorded:
+            ids.add(run_id)
+    return sorted(ids)
+
+
+def apply_pr_states(data: dict, plan: object) -> list[str]:
+    """Set or clear pr_state from plan_proofs.py --json's pr_states; what changed, in words."""
+    states = plan.get("pr_states") if isinstance(plan, dict) else None
+    if not isinstance(states, list):
+        raise Refused("the plan has no pr_states list")
+    wanted: dict[tuple[str, int], str] = {}
+    for s in states:
+        if not (
+            isinstance(s, dict)
+            and isinstance(s.get("repo"), str)
+            and PROJECT.match(f"{s['repo']}@{'0' * 40}")
+            and _is_int(s.get("pr"))
+            and s.get("state") in ("open", *PR_STATES)
+        ):
+            raise Refused(f"the plan has a bad pr_states entry: {str(s)[:120]}")
+        wanted[(s["repo"].lower(), s["pr"])] = s["state"]
+    changed = []
+    for proof in data["proofs"]:
+        state = wanted.get((proof["repo"].lower(), proof["pr"])) if proof["pr"] is not None else None
+        if state is None or state == proof.get("pr_state", "open"):
+            continue
+        if state == "open":
+            proof.pop("pr_state", None)
+        else:
+            proof["pr_state"] = state
+        changed.append(f"{proof['key']}: PR {state}")
+    return changed
+
+
+def check_against(new_path: Path, old_path: Path) -> list[str]:
+    """--check: the new file's problems, and any key of the committed file it lost."""
+    if new_path.is_symlink() or new_path.stat().st_size > 5 * MAX_BYTES:
+        return [f"{new_path} is a link or too big"]
+    new = json.loads(new_path.read_text(encoding="utf-8"))
+    problems = check(new)
+    if problems or not old_path.exists():
+        return problems
+    old = {p["key"] for p in read(old_path)["proofs"]}
+    lost = sorted(old - {p["key"] for p in new["proofs"]})
+    return [f"it drops {len(lost)} recorded proofs ({', '.join(lost[:3])})"] if lost else []
+
+
 def read(path: Path) -> dict:
     if not path.exists():
         return {"schema": SCHEMA, "proofs": []}
@@ -451,24 +568,60 @@ def read(path: Path) -> dict:
     return data
 
 
+USAGE = (
+    "usage: record_proofs.py [--data FILE] [--recent] [--keep-going] [--pr-states PLAN_JSON] [RUN_ID ...]\n"
+    "       record_proofs.py --check NEW --against OLD"
+)
+
+
 def main(argv: list[str], gh: Gh | None = None) -> int:
     args = list(argv)
-    path = DEFAULT_DATA
-    if args[:1] == ["--data"] and len(args) >= 2:
-        path, args = Path(args[1]), args[2:]
-    if not args or not all(re.fullmatch(r"[0-9]{1,15}", a) for a in args):
-        print("usage: record_proofs.py [--data FILE] RUN_ID [RUN_ID ...]", file=sys.stderr)
+    if args[:1] == ["--check"]:
+        if len(args) != 4 or args[2] != "--against":
+            print(USAGE, file=sys.stderr)
+            return 2
+        try:
+            problems = check_against(Path(args[1]), Path(args[3]))
+        except (Refused, OSError, ValueError, KeyError, TypeError) as error:
+            problems = [str(error)]
+        for problem in problems[:10]:
+            print(f"record_proofs: {args[1]}: {problem}", file=sys.stderr)
+        return 1 if problems else 0
+    path, states_path, recent, keep_going = DEFAULT_DATA, None, False, False
+    while args and args[0].startswith("--"):
+        if args[0] == "--data" and len(args) >= 2:
+            path, args = Path(args[1]), args[2:]
+        elif args[0] == "--pr-states" and len(args) >= 2:
+            states_path, args = Path(args[1]), args[2:]
+        elif args[0] == "--recent":
+            recent, args = True, args[1:]
+        elif args[0] == "--keep-going":
+            keep_going, args = True, args[1:]
+        else:
+            break
+    if not all(re.fullmatch(r"[0-9]{1,15}", a) for a in args) or not (args or recent or states_path):
+        print(USAGE, file=sys.stderr)
         return 2
     gh = gh or Gh()
     try:
         data = read(path)
+        ids = [int(a) for a in args]
+        if recent:
+            found = recent_runs(gh, {p["run_id"] for p in data["proofs"]})
+            print(f"record_proofs: {len(found)} recent runs to check")
+            ids += [i for i in found if i not in ids]
         records = []
-        for a in args:
+        for run_id in ids:
             try:
-                records.append(prove_run(gh, int(a)))
+                records.append(prove_run(gh, run_id))
             except Skipped as why:
-                print(f"record_proofs: run {a} skipped: {why}")
+                print(f"record_proofs: run {run_id} skipped: {why}")
+            except Refused as why:
+                if not keep_going:
+                    raise
+                print(f"::warning::record_proofs: run {run_id} left out: {why}")
         merged = merge(data, records)
+        changed = apply_pr_states(merged, json.loads(states_path.read_text(encoding="utf-8"))) if states_path else []
         problems = check(merged)
         if problems:
             raise Refused("; ".join(problems[:5]))
@@ -479,6 +632,8 @@ def main(argv: list[str], gh: Gh | None = None) -> int:
     path.write_text(json.dumps(merged, indent=1) + "\n", encoding="utf-8")
     for record in records:
         print(f"record_proofs: run {record['run_id']}: {record['key']} {record['outcome']}")
+    for line in changed:
+        print(f"record_proofs: {line}")
     return 0
 
 

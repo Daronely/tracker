@@ -189,11 +189,12 @@ def open_prs(record: dict) -> list[int]:
 
 def proofs_for(record: dict, proofs: list[dict], target: str = "win_arm64") -> list[dict]:
     """The proof runs for this target that speak for this row: one per open PR linked from it, and the newest on its
-    default branch."""
+    default branch. A proof whose PR record_proofs.py has since marked closed or merged (`pr_state`) isn't live."""
     repo = str(record.get("repo") or "").lower()
     if not repo:
         return []
-    mine = [p for p in proofs if p["repo"].lower() == repo and p.get("target", "win_arm64") == target]
+    mine = [p for p in proofs if p["repo"].lower() == repo and p.get("target", "win_arm64") == target
+            and not p.get("pr_state")]  # fmt: skip
     out = [p for p in mine if p["pr"] in open_prs(record)]
     branch = sorted((p for p in mine if p["pr"] is None), key=lambda p: (p["date"], p["run_id"]))
     return sorted(out, key=lambda p: p["pr"]) + branch[-1:]
@@ -224,6 +225,21 @@ def proof_words(proof: dict) -> str:
     return "didn't build with its cibuildwheel settings alone"
 
 
+def ended_proof_lines(record: dict, proofs: list[dict], target: str = "win_arm64") -> list[str]:
+    """For a row's linked pull requests that record_proofs.py has marked closed or merged since their proof ran: one
+    line each saying so, in place of the proof's result, which no longer speaks for an open PR."""
+    repo = str(record.get("repo") or "").lower()
+    linked = {r.get("number") for r in record.get("related") or [] if r.get("kind") == "pull request"}
+    mine = [p for p in proofs if p["repo"].lower() == repo and p.get("target", "win_arm64") == target]
+    ended = sorted((p for p in mine if p.get("pr_state") in ("closed", "merged") and p["pr"] in linked),
+                   key=lambda p: p["pr"])  # fmt: skip
+    return [
+        f'<span class="lab-line">PR #{p["pr"]}: PR {html.escape(p["pr_state"])} since its proof '
+        f'({_link(p["run_url"], "run")}, {html.escape(p["date"][:10])})</span>'
+        for p in ended
+    ]
+
+
 def _proof_cell(record: dict, proofs: list[dict]) -> str:
     e = html.escape
     lines = []
@@ -233,7 +249,7 @@ def _proof_cell(record: dict, proofs: list[dict]) -> str:
             f'<span class="lab-line">{e(where)}: {e(proof_words(proof))} ({_link(proof["run_url"], "run")}, '
             f"{e(proof['date'][:10])})</span>"
         )
-    return "".join(lines) or "–"
+    return "".join(lines + ended_proof_lines(record, proofs)) or "–"
 
 
 def built_prs(records: list[dict], proofs: list[dict]) -> tuple[int, int, int]:
@@ -253,7 +269,7 @@ def verified_prs(records: list[dict], proofs: list[dict]) -> tuple[int, int]:
     open Windows on ARM pull requests linked on the page)."""
     linked = {(str(r.get("repo") or "").lower(), n) for r in records if r.get("repo") for n in open_prs(r)}
     passed = {(p["repo"].lower(), p["pr"]) for p in proofs if p["pr"] and p["outcome"] == "built" and p["tests_passed"]
-              and p.get("target", "win_arm64") == "win_arm64"}
+              and p.get("target", "win_arm64") == "win_arm64" and not p.get("pr_state")}
     return len(linked & passed), len(linked)
 
 

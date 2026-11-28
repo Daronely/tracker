@@ -1,0 +1,84 @@
+name: Upstream proofs, weekly
+
+# Weekly, after upstream-fixes.yml has refreshed the boards: dispatch an Upstream proof run (upstream-proof.yml) for
+# each open, counted pull request on the boards whose current head has no proof yet, one project a run (only
+# single-project runs are recorded). scripts/plan_proofs.py says which, and why the others aren't run (its skip list,
+# its cap of 25 a target, inputs already dispatched). upstream-proof-record.yml records the finished runs each night.
+#
+# Hardening: no job checks out or runs upstream code (that happens only in upstream-proof.yml's isolated prove job).
+# The plan job runs our script with a read-only token. The dispatch job runs no code of ours or anyone's, only `gh
+# api` with a token that can only start workflows, and checks every item again against the input format the proof
+# workflow accepts. Inputs reach run steps through env only. Every action is pinned to a commit.
+
+on:
+  schedule:
+    - cron: "37 10 * * 1" # Mondays, after upstream-fixes.yml (07:23, two targets of up to 40 minutes each)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: upstream-proof-weekly
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the proof workflow's recent runs, for inputs already dispatched
+    outputs:
+      queue: ${{ steps.plan.outputs.queue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # the boards upstream-fixes.yml just committed
+          persist-credentials: false
+      - name: Plan the proofs
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/plan_proofs.py --out "$RUNNER_TEMP/plan.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "queue=$(jq -c '.queue' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+
+  dispatch:
+    needs: plan
+    # Only from main: the proof runs are dispatched on main, and recorded only from there.
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.queue != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: write # to dispatch upstream-proof.yml, and nothing else
+    steps:
+      - name: Dispatch each proof on its own, paced
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          QUEUE: ${{ needs.plan.outputs.queue }}
+        run: |
+          set -euo pipefail
+          # The format upstream-proof.yml's plan accepts, with #PR required: every item is an open PR's head.
+          item='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}(:[A-Za-z0-9_][A-Za-z0-9_./-]*)?#[0-9]{1,7}$'
+          count=$(jq 'length' <<<"$QUEUE")
+          if (( count > 50 )); then
+            echo "::error::the plan has $count items, more than 2 targets x 25" >&2
+            exit 1
+          fi
+          status=0
+          while IFS=$'\t' read -r target projects; do
+            if [[ "$target" != win_arm64 && "$target" != freethreaded ]] || ! [[ "$projects" =~ $item ]] || [[ "$projects" == *..* ]]; then
+              echo "::error::not dispatched, not a single project or target: ${projects:0:120} ${target:0:20}" >&2
+              status=1
+              continue
+            fi
+            echo "dispatching $target $projects"
+            if ! gh api -X POST "repos/$GH_REPO/actions/workflows/upstream-proof.yml/dispatches" \
+                -f ref=main -f "inputs[projects]=$projects" -f "inputs[target]=$target"; then
+              status=1
+            fi
+            # Paced, so the runs start a little apart and the API isn't hit in a burst.
+            sleep 30
+          done < <(jq -r '.[] | [.target, .projects] | @tsv' <<<"$QUEUE")
+          exit "$status"

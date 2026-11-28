@@ -123,7 +123,7 @@ def _proof_cell(record: dict, proofs: list[dict]) -> str:
             f'<span class="lab-line">{e(where)}: {e(proof_words(proof))} '
             f'({build_windows_arm._link(proof["run_url"], "run")}, {e(proof["date"][:10])})</span>'
         )
-    return "".join(lines) or "–"
+    return "".join(lines + build_windows_arm.ended_proof_lines(record, proofs, TARGET)) or "–"
 
 
 def _table(records: list[dict], page_names: set[str], proofs: list[dict]) -> str:

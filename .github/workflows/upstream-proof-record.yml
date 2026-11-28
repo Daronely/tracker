@@ -1,0 +1,91 @@
+name: Upstream proofs, record
+
+# Nightly: record the Upstream proof runs (upstream-proof.yml) that finished since the last successful night, with
+# scripts/record_proofs.py --recent --keep-going, which checks each run in full (single project, on main, plan and
+# prove jobs, the runner's checkout lines, the result's schema) and leaves out, with a warning, any it refuses. Then
+# mark the proofs of pull requests that have since been closed or merged (plan_proofs.py reads each PR's state from
+# GitHub), so the pages say so instead of showing them as live, and commit data/upstream-proofs.json.
+#
+# It runs at 02:29, before scan.yml's nightly run (03:17), whose publish job builds the Windows on ARM and
+# free-threaded pages from main: that picks the new data up within the hour, so this workflow needs no permission to
+# start another one. (After running this by hand, run scan.yml with scan=false to publish at once.)
+#
+# Hardening: the record job reads untrusted data only (other projects' result.json and log lines, parsed by our
+# standard library code), with a read-only token, and checks out nothing but this repository. A separate job, which
+# runs no third-party code, checks the file's shape again (and that it keeps every recorded key) and commits only
+# data/upstream-proofs.json. Every action is pinned to a commit.
+
+on:
+  schedule:
+    - cron: "29 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: upstream-proof-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the proof runs: their metadata, jobs, logs and result artifacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Record the finished runs and the pull requests' states
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          cp data/upstream-proofs.json out/upstream-proofs.json
+          python3 scripts/record_proofs.py --data out/upstream-proofs.json --recent --keep-going
+          python3 scripts/plan_proofs.py --proofs out/upstream-proofs.json --out "$RUNNER_TEMP/plan.json"
+          python3 scripts/record_proofs.py --data out/upstream-proofs.json --pr-states "$RUNNER_TEMP/plan.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-proofs
+          path: out/upstream-proofs.json
+
+  commit:
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # The token isn't left in .git/config: only the push below gets it, from the step's env.
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upstream-proofs
+          path: new
+      - name: Commit only data/upstream-proofs.json, if it passes its checks, retrying if main moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Standard library check: the shape record_proofs.py writes, and every key of the committed file kept.
+          python3 scripts/record_proofs.py --check new/upstream-proofs.json --against data/upstream-proofs.json
+          cp new/upstream-proofs.json data/upstream-proofs.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/upstream-proofs.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Upstream proofs $(date -u +%Y-%m-%d)"
+          # The header actions/checkout would have stored, given to this one command only.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          for attempt in 1 2 3 4 5; do
+            if git -c "http.https://github.com/.extraheader=$auth" push origin HEAD:main; then exit 0; fi
+            sleep $((attempt * 10))
+            git pull --rebase origin main
+          done
+          echo "couldn't push the upstream proofs after 5 attempts" >&2
+          exit 1
