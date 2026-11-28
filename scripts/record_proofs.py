@@ -46,7 +46,14 @@ RESULT_KEYS = {
     "schema", "repo", "sha", "dir", "runner", "cibuildwheel", "exit_code", "seconds", "wheels", "arm64_wheels",
     "tests_ran", "tests_passed", "outcome",
 }  # fmt: skip
-OUTCOMES = ("built", "failed", "nothing selected")
+OUTCOMES = ("built", "failed")  # "nothing selected" runs aren't recorded
+OPTIONAL_KEYS = {"tests_summary"}  # added to upstream-proof.yml after its first runs
+SUMMARY_LINE = re.compile(r"=+ .*(passed|failed).* in [0-9.]+s( \([0-9:]+\))? =+")
+PLAIN = re.compile(r"[A-Za-z0-9 ,.:()=_-]{1,120}")
+# Why a failed run says nothing about the project: our harness couldn't build it as the project does.
+HARNESS_LIMITS = {
+    "subfolder": re.compile(r"Multiple top-level packages discovered in a flat-layout"),
+}
 WHEEL = re.compile(r"[A-Za-z0-9_.+-]{1,200}\.whl")
 VERSION = re.compile(r"[0-9][0-9A-Za-z.+-]{0,40}")
 RUN_URL = "https://github.com/wheelgap/tracker/actions/runs/{id}"
@@ -54,7 +61,11 @@ MAX_BYTES = 1_000_000
 
 
 class Refused(Exception):
-    """A run that can't be recorded."""
+    """A run that can't be recorded: stops the whole command (fail closed)."""
+
+
+class Skipped(Exception):
+    """A run that is fine but has nothing to record: its plan rejected the input, or nothing was selected."""
 
 
 class Gh:
@@ -113,7 +124,7 @@ def plan_row(projects: str) -> dict:
 
 def validate_result(result: object, row: dict) -> dict:
     """result.json, checked against the schema upstream-proof.yml writes and against the plan's row."""
-    if not isinstance(result, dict) or set(result) != RESULT_KEYS:
+    if not isinstance(result, dict) or not RESULT_KEYS <= set(result) <= RESULT_KEYS | OPTIONAL_KEYS:
         raise Refused("result.json doesn't have exactly the expected fields")
     if result["schema"] != SCHEMA:
         raise Refused(f"result.json schema {result['schema']!r}")
@@ -140,6 +151,13 @@ def validate_result(result: object, row: dict) -> dict:
         raise Refused("result.json's tests_ran or tests_passed isn't true or false")
     if result["tests_passed"] and not (result["tests_ran"] and result["exit_code"] == 0):
         raise Refused("result.json says the tests passed but they didn't run, or the build failed")
+    summary = result.get("tests_summary")
+    if summary is not None and not (
+        isinstance(summary, str) and PLAIN.fullmatch(summary) and SUMMARY_LINE.fullmatch(summary)
+    ):
+        raise Refused("result.json's tests_summary isn't a plain pytest summary line")
+    if result["outcome"] == "nothing selected":
+        raise Skipped("nothing was selected to build for ARM64")
     if result["outcome"] not in OUTCOMES:
         raise Refused(f"result.json has outcome {str(result['outcome'])[:40]!r}")
     if (result["outcome"] == "built") != (result["exit_code"] == 0 and arm64 > 0):
@@ -167,7 +185,11 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         raise Refused(f"run {run_id} isn't " + ", ".join(failed))
     jobs = gh.jobs(run_id)
     plan = [j for j in jobs if j.get("name") == "plan"]
-    if len(plan) != 1 or plan[0].get("conclusion") != "success":
+    if len(plan) != 1:
+        raise Refused(f"run {run_id} doesn't have one plan job")
+    if plan[0].get("conclusion") == "failure":
+        raise Skipped("its plan rejected the input")
+    if plan[0].get("conclusion") != "success":
         raise Refused(f"run {run_id}'s plan job didn't succeed")
     row = plan_row(projects_from_log(gh.log(run_id, plan[0]["id"])))
     prove = [j for j in jobs if j.get("name") not in ("plan", "summary")]
@@ -175,6 +197,9 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         raise Refused(f"run {run_id} doesn't have exactly one successful prove job for {row['repo']}")
     # The runner logs the checkout's inputs before the project's code runs: the job built what the plan says.
     log = [ANSI.sub("", line) for line in gh.log(run_id, prove[0]["id"]).splitlines()]
+    # Only the runner's lines before the project's code ran are trusted; the rest (the build log's tail) speaks only
+    # for this one project, like its result.json, and is read for its pytest summary and known harness limits.
+    content = [re.sub(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ?", "", line).strip() for line in log]
     for want in (f"repository: {row['repo']}", f"ref: {row['sha']}"):
         if not any(re.search(rf"Z\s+{re.escape(want)}$", line) for line in log):
             raise Refused(f"run {run_id}'s prove job log doesn't show the checkout's {want.split(':')[0]}")
@@ -188,6 +213,14 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         except ValueError as error:
             raise Refused(f"run {run_id}'s result.json isn't JSON") from error
     result = validate_result(result, row)
+    summary = result.get("tests_summary")
+    if summary is None and result["tests_ran"]:
+        lines = [line for line in content if SUMMARY_LINE.fullmatch(line)]
+        cleaned = re.sub(r"[^A-Za-z0-9 ,.:()=_-]", "", lines[-1])[:120] if lines else ""
+        summary = cleaned if cleaned and SUMMARY_LINE.fullmatch(cleaned) else None
+    note = None
+    if result["outcome"] == "failed":
+        note = next((why for why, pattern in HARNESS_LIMITS.items() if any(pattern.search(x) for x in content)), None)
     return {
         "key": key(row["repo"], row["pr"], row["sha"]),
         "repo": row["repo"],
@@ -203,6 +236,8 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         "tests_passed": result["tests_passed"],
         "seconds": result["seconds"],
         "cibuildwheel": result["cibuildwheel"],
+        "tests_summary": summary,
+        "note": note,
     }
 
 
@@ -213,7 +248,7 @@ def key(repo: str, pr: int | None, sha: str) -> str:
 PROOF_FIELDS = {
     "key": str, "repo": str, "pr": (int, type(None)), "sha": str, "dir": str, "run_id": int, "run_url": str,
     "date": str, "outcome": str, "arm64_wheels": int, "tests_ran": bool, "tests_passed": bool, "seconds": int,
-    "cibuildwheel": str,
+    "cibuildwheel": str, "tests_summary": (str, type(None)), "note": (str, type(None)),
 }  # fmt: skip
 
 
@@ -235,6 +270,12 @@ def check(data: object) -> list[str]:
             continue
         if not PROJECT.match(f"{proof['repo']}@{proof['sha']}") or proof["outcome"] not in OUTCOMES:
             problems.append(f"proofs[{i}] has a bad repo, sha or outcome")
+        if proof["tests_summary"] is not None and not (
+            PLAIN.fullmatch(proof["tests_summary"]) and SUMMARY_LINE.fullmatch(proof["tests_summary"])
+        ):
+            problems.append(f"proofs[{i}].tests_summary isn't a plain pytest summary line")
+        if proof["note"] not in (None, *HARNESS_LIMITS):
+            problems.append(f"proofs[{i}].note is unknown")
         if proof["run_url"] != RUN_URL.format(id=proof["run_id"]):
             problems.append(f"proofs[{i}].run_url isn't its run's URL")
         if proof["key"] != key(proof["repo"], proof["pr"], proof["sha"]) or proof["key"] in keys:
@@ -274,7 +315,12 @@ def main(argv: list[str], gh: Gh | None = None) -> int:
     gh = gh or Gh()
     try:
         data = read(path)
-        records = [prove_run(gh, int(a)) for a in args]
+        records = []
+        for a in args:
+            try:
+                records.append(prove_run(gh, int(a)))
+            except Skipped as why:
+                print(f"record_proofs: run {a} skipped: {why}")
         merged = merge(data, records)
         problems = check(merged)
         if problems:

@@ -137,6 +137,47 @@ class RecordTests(unittest.TestCase):
         self.assertEqual((proofs["dofuuz/python-soxr#36"]["run_id"], proofs["dofuuz/python-soxr#36"]["outcome"]),
                          (6, "built"))  # fmt: skip
 
+    def test_the_pytest_summary_comes_from_the_result_or_the_log(self):
+        gh = FakeGh()
+        prove = (FIXTURES / "prove.log").read_text(encoding="utf-8") + (
+            "dofuuz/python-soxr\tUNKNOWN STEP\t2026-11-28T17:12:00.0000000Z ===== 390 passed in 5.24s =====\n"
+        )
+        gh.add(20, prove=prove)
+        self.assertEqual(self.record(gh, 20), 0)
+        self.assertEqual(self.proofs()[0]["tests_summary"], "===== 390 passed in 5.24s =====")
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        gh.add(21, result=json.dumps({**result, "tests_summary": "== 7 passed in 1.00s =="}),
+               run={"run_started_at": "2026-11-29T00:00:00Z"})  # fmt: skip
+        self.assertEqual(self.record(gh, 21), 0)
+        self.assertEqual(self.proofs()[0]["tests_summary"], "== 7 passed in 1.00s ==")
+        gh.add(22, result=json.dumps({**result, "tests_summary": "<script>"}))
+        self.assertEqual(self.record(gh, 22), 1)
+
+    def test_rejected_or_empty_runs_are_skipped_not_recorded(self):
+        gh = FakeGh()
+        jobs = json.loads((FIXTURES / "jobs.json").read_text(encoding="utf-8"))
+        gh.add(30, jobs=[{**j, "conclusion": "failure"} if j["name"] == "plan" else j for j in jobs])
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        gh.add(31, result=json.dumps({**result, "exit_code": 1, "wheels": [], "arm64_wheels": 0, "tests_ran": False,
+                                      "tests_passed": False, "outcome": "nothing selected"}))  # fmt: skip
+        self.assertEqual(self.record(gh, 30, 31, RUN), 0)
+        self.assertEqual([p["run_id"] for p in self.proofs()], [RUN])
+
+    def test_a_harness_limit_is_noted(self):
+        gh = FakeGh()
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        prove = (FIXTURES / "prove.log").read_text(encoding="utf-8") + (
+            "x\ty\t2026-11-28T17:12:00.0000000Z error: Multiple top-level packages discovered in a flat-layout: "
+            "['a', 'b'].\n"
+        )
+        gh.add(40, prove=prove, result=json.dumps({**result, "exit_code": 1, "wheels": [], "arm64_wheels": 0,
+                                                   "tests_ran": False, "tests_passed": False, "outcome": "failed"}))  # fmt: skip
+        self.assertEqual(self.record(gh, 40), 0)
+        self.assertEqual(self.proofs()[0]["note"], "subfolder")
+        page = build_windows_arm.page(data(row(related=[])), {}, set(), [])
+        self.assertNotIn("subfolder", page)
+        self.assertEqual(build_windows_arm.proof_words(self.proofs()[0]), "not tested: the package is in a subfolder")
+
     def test_bad_run_ids_are_usage_errors(self):
         self.assertEqual(record_proofs.main(["--data", str(self.data), "12; rm"], gh=FakeGh()), 2)
 
@@ -146,7 +187,7 @@ def proof(**changes):
         "key": "", "repo": "owner/repo", "pr": 36, "sha": OTHER, "dir": ".", "run_id": 7,
         "run_url": "https://github.com/wheelgap/tracker/actions/runs/7", "date": "2026-11-28T17:00:00Z",
         "outcome": "built", "arm64_wheels": 1, "tests_ran": True, "tests_passed": True, "seconds": 100,
-        "cibuildwheel": "4.3.5",
+        "cibuildwheel": "4.3.5", "tests_summary": "=== 352 passed in 4.03s ===", "note": None,
     }  # fmt: skip
     base.update(changes)
     base["key"] = record_proofs.key(base["repo"], base["pr"], base["sha"])
@@ -185,11 +226,20 @@ class PageTests(unittest.TestCase):
             proof(repo="someone/else", pr=1),  # not linked from the page
         ]  # fmt: skip
         page = build_windows_arm.page(data(row()), {}, set(), proofs)
-        self.assertIn("PR #36: built, own tests passed (", page)
-        self.assertIn("PR #40: build failed (", page)
-        self.assertIn(f"default branch at {OTHER[:7]}: built, no tests configured", page)
+        self.assertIn("PR #36: built, and its own tests passed (352 passed) (", page)
+        self.assertIn("PR #40: didn&#x27;t build with its cibuildwheel config alone (", page)
+        self.assertNotIn("PR #40: build failed", page)
+        self.assertIn(f"default branch at {OTHER[:7]}: built (no test command configured)", page)
         self.assertIn('href="https://github.com/wheelgap/tracker/actions/runs/8"', page)
         self.assertIn("<strong>1 of the 2 open Windows on ARM pull requests</strong>", page)
+        self.assertIn("<title>Windows on ARM: where the top Python packages stand</title>", page)
+        self.assertIn(
+            "Of the top 1, 1 has an open pull request that adds it; 1 of those build on a real windows-11-arm runner "
+            "with the project&#x27;s own setup (1 with its own tests passing).",
+            page,
+        )
+        # Without proofs the lede says nothing about building.
+        self.assertNotIn("of those build", build_windows_arm.page(data(row()), {}, set(), []))
         self.assertIn('<h2 id="proofs">How a proof is run</h2>', page)
         self.assertIn("CPython 3.13 and 3.14 only", page)
         check_tables(page)
@@ -224,7 +274,7 @@ class PageTests(unittest.TestCase):
                                            ROOT / "data" / "coverage.json", Path(temp),
                                            ROOT / "data" / "upstream-proofs.json")  # fmt: skip
             page = path.read_text(encoding="utf-8")
-        self.assertIn("default branch at ec8649f: built, own tests passed", page)
+        self.assertIn("default branch at ec8649f: built, and its own tests passed (390 passed)", page)
         check_tables(page)
 
 

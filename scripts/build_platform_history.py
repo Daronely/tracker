@@ -431,7 +431,7 @@ def _missing_section(rows: list[dict], dropped: list[dict], page_names: set[str]
         "wheel</th></tr></thead>"
         f"<tbody>{body}</tbody></table></div>{lost}"
         + (
-            f'<p><a href="{ROOT}platforms/windows-arm/">Windows on ARM: the ready-made fixes</a>: for the top packages '
+            f'<p><a href="{ROOT}platforms/windows-arm/">Windows on ARM: where the top Python packages stand</a>: for the top packages '
             "that already ship Windows x64 wheels, how each builds them and the change that adds win_arm64.</p>"
             if fixes
             else ""

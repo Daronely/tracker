@@ -278,7 +278,7 @@ def _history_link(out: Path) -> str:
         )
     if (out / "windows-arm" / "index.html").is_file():
         links += (
-            '<p><a href="windows-arm/">Windows on ARM: the ready-made fixes</a>: top packages that ship Windows x64 '
+            '<p><a href="windows-arm/">Windows on ARM: where the top Python packages stand</a>: top packages that ship Windows x64 '
             "wheels but not ARM64 ones, how each builds them, and the change that adds win_arm64.</p>"
         )
     return links

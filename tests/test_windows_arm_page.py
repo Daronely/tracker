@@ -269,7 +269,7 @@ class PageTests(unittest.TestCase):
 
     def test_page_shell_and_no_external_resources(self):
         site, page = self.build(data(record(), record("other", rank=9, change="manual")))
-        self.assertIn("<title>Windows on ARM: the ready-made fixes</title>", page)
+        self.assertIn("<title>Windows on ARM: where the top Python packages stand</title>", page)
         self.assertIn(f'http-equiv="Content-Security-Policy" content="{html.escape(build_campaigns.CSP)}"', page)
         self.assertIn('<link rel="canonical" href="https://wheelgap.github.io/tracker/platforms/windows-arm/">', page)
         self.assertIn('<a href="../../platforms/" aria-current="true">Platforms</a>', page)

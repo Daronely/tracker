@@ -1,4 +1,4 @@
-"""Windows on ARM, the ready-made fixes: for each top package whose latest release ships a Windows x64 (win_amd64)
+"""Windows on ARM, where the top Python packages stand: for each top package whose latest release ships a Windows x64 (win_amd64)
 wheel but no Windows on ARM (win_arm64) one, find how its maintainers build wheels and, where it's unambiguous, the
 exact change to their release workflow that adds win_arm64. Writes data/upstream-fixes.json for the page
 build_windows_arm.py publishes.

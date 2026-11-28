@@ -1,4 +1,4 @@
-"""Publish the "Windows on ARM: the ready-made fixes" page from data/upstream-fixes.json (build_upstream_fixes.py,
+"""Publish the "Windows on ARM: where the top Python packages stand" page from data/upstream-fixes.json (build_upstream_fixes.py,
 refreshed weekly by upstream-fixes.yml) and the build lab's data/builds.json.
 
     python3 scripts/build_windows_arm.py data/upstream-fixes.json data/builds.json data/coverage.json _site
@@ -31,7 +31,7 @@ else:
 BASE = build_pages.BASE_URL
 URL = f"{BASE}platforms/windows-arm/"
 ROOT = "../../"
-TITLE = "Windows on ARM: the ready-made fixes"
+TITLE = "Windows on ARM: where the top Python packages stand"
 STATUSES = build_upstream_fixes.STATUSES
 # The badge colour of each status, from the site's result colours.
 BADGES = {
@@ -199,14 +199,16 @@ def proofs_for(record: dict, proofs: list[dict]) -> list[dict]:
 
 
 def proof_words(proof: dict) -> str:
-    """What a proof run found, in a few words."""
+    """What a proof run found, in a few words. A failed build is evidence about running the project's cibuildwheel
+    config on its own (its workflow may set things up first), so it never says the PR or project fails."""
+    if proof.get("note") == "subfolder":
+        return "not tested: the package is in a subfolder"
     if proof["outcome"] == "built":
         if proof["tests_passed"]:
-            return "built, own tests passed"
-        return "built, own tests failed" if proof["tests_ran"] else "built, no tests configured"
-    if proof["outcome"] == "nothing selected":
-        return "nothing to build: its build selection leaves out ARM64"
-    return "build or own tests failed" if proof["tests_ran"] else "build failed"
+            count = re.search(r"(\d+) passed", proof.get("tests_summary") or "")
+            return "built, and its own tests passed" + (f" ({count.group(1)} passed)" if count else "")
+        return "built, but its own tests failed" if proof["tests_ran"] else "built (no test command configured)"
+    return "didn't build with its cibuildwheel config alone"
 
 
 def _proof_cell(record: dict, proofs: list[dict]) -> str:
@@ -219,6 +221,18 @@ def _proof_cell(record: dict, proofs: list[dict]) -> str:
             f"{e(proof['date'][:10])})</span>"
         )
     return "".join(lines) or "–"
+
+
+def built_prs(records: list[dict], proofs: list[dict]) -> tuple[int, int, int]:
+    """For the packages whose status is "open PR upstream": (how many, how many have a linked open PR whose proof
+    built, how many have one whose proof built and passed the project's own tests)."""
+    proposed = [r for r in records if r["status"] == "proposed"]
+    built = passed = 0
+    for record in proposed:
+        mine = [p for p in proofs_for(record, proofs) if p["pr"] and p["outcome"] == "built"]
+        built += bool(mine)
+        passed += any(p["tests_passed"] for p in mine)
+    return len(proposed), built, passed
 
 
 def verified_prs(records: list[dict], proofs: list[dict]) -> tuple[int, int]:
@@ -369,11 +383,18 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
     records = [build_upstream_fixes.add_lab(dict(r), lab) for r in data["packages"]]
     counts = build_upstream_fixes.counts(records)
     diffs = sum(r["change"] == "diff" for r in records)
+    proposed, built, passed = built_prs(records, proofs)
+    lead = ""
+    if proposed:
+        lead = f"{proposed:,} {'has' if proposed == 1 else 'have'} an open pull request that adds it"
+        if built:
+            lead += (f"; {built:,} of those build on a real windows-11-arm runner with the project's own setup "
+                     f"({passed:,} with its own tests passing)")  # fmt: skip
+        lead += ". "
     lede = (
         f"{data['candidates']:,} compiled packages in PyPI's top 5,000 ship a Windows x64 wheel but no Windows on ARM "
-        f"one. For the top {len(records):,}: how each builds its wheels, the change that adds win_arm64, and whether "
-        f"it builds on GitHub's windows-11-arm runner. {diffs:,} {'has' if diffs == 1 else 'have'} a diff, "
-        f"and {counts['proposed']:,} already {'has' if counts['proposed'] == 1 else 'have'} an open pull request for it."
+        f"one. Of the top {len(records):,}, {lead}For each: how it builds its wheels, the change that adds win_arm64 "
+        f"({diffs:,} {'has' if diffs == 1 else 'have'} a diff), and the build evidence from windows-11-arm."
     )
     fetched = str(data.get("fetched") or data["generated"])[:10]
     meta = (f'<p class="meta">From the maintainers\' repos as of {e(fetched)} and the build lab\'s results as of '
