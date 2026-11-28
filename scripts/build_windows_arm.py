@@ -210,13 +210,13 @@ def proof_words(proof: dict) -> str:
     if proof.get("note") == "subfolder":
         return "not tested: the package is in a subfolder"
     if proof["outcome"] == "tests failed":
-        return "built, but its own tests failed on ARM64"
+        return "built, but its test step failed on ARM64"
     if proof["outcome"] == "built":
         if proof["tests_passed"]:
             count = re.search(r"(\d+) passed", proof.get("tests_summary") or "")
             return "built, and its own tests passed" + (f" ({count.group(1)} passed)" if count else "")
         if proof["tests_ran"]:
-            return "built, but its own tests failed on ARM64"
+            return "built, but its test step failed on ARM64"
         if any(name.startswith("CIBW_TEST") for name in proof.get("skipped_env") or []):
             return "built; tests not run (its test-command uses a workflow expression we can't evaluate)"
         return "built; tests not run (no test-command found in its pyproject, cibuildwheel.toml or workflow)"
@@ -267,13 +267,16 @@ def _table(records: list[dict], page_names: set[str], proofs: list[dict] | None 
             f'<td>{_name(r["name"], page_names)} <span class="ver">{e(r["version"])}</span></td>'
             f"<td>{repo}</td><td>{_builder(r)}</td>"
             f'<td><span class="status {BADGES[r["status"]]}">{e(STATUSES[r["status"]])}</span></td>'
-            f"<td>{_lab_cell(r)}</td><td>{_proof_cell(r, proofs or [])}</td><td>{_change_cell(r)}</td></tr>"
+            f"<td>{_lab_cell(r)}</td>"
+            + (f"<td>{_proof_cell(r, proofs)}</td>" if proofs else "")
+            + f"<td>{_change_cell(r)}</td></tr>"
         )
     return (
         f"{build_campaigns.table_open('Packages with a Windows x64 wheel and no Windows on ARM wheel', 'caption-fixes', 'matrix fixes')}"
         '<thead><tr><th scope="col">Rank</th><th scope="col">Package</th><th scope="col">Repo</th>'
         '<th scope="col">Builder</th><th scope="col">Status</th><th scope="col">Build lab on windows-11-arm</th>'
-        '<th scope="col">Proof on windows-11-arm</th><th scope="col">The change</th></tr></thead>'
+        + ('<th scope="col">Proof on windows-11-arm</th>' if proofs else "")
+        + '<th scope="col">The change</th></tr></thead>'
         "<tbody>" + "".join(body) + "</tbody></table></div>"
     )
 
@@ -380,7 +383,7 @@ def _method(data: dict) -> str:
 
 def _verified_note(records: list[dict], proofs: list[dict]) -> str:
     verified, linked = verified_prs(records, proofs)
-    if not linked:
+    if not linked or not proofs:
         return ""
     return (
         f'<p class="note"><strong>{verified:,} of the {linked:,} open Windows on ARM pull requests</strong> linked '
@@ -400,8 +403,9 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
     if proposed:
         lead = f"{proposed:,} {'has' if proposed == 1 else 'have'} an open pull request that adds it"
         if built:
-            lead += (f"; {built:,} of those build on a real windows-11-arm runner with {SETTINGS}, and "
-                     f"{passed:,} of those pass their own tests there, as the run reported")  # fmt: skip
+            lead += (f"; {built:,} of those {'builds' if built == 1 else 'build'} on a real windows-11-arm runner "
+                     f"with {SETTINGS}, and {passed:,} of those {'passes its' if passed == 1 else 'pass their'} own "
+                     "tests there, as the run reported")  # fmt: skip
         lead += ". "
     lede = (
         f"{data['candidates']:,} compiled packages in PyPI's top 5,000 ship a Windows x64 wheel but no Windows on ARM "

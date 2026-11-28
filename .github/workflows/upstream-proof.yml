@@ -165,6 +165,13 @@ jobs:
               return found
 
 
+          def is_windows_job(match):
+              """Whether a (file, id, workflow, job, step) match's runs-on or matrix mentions windows."""
+              job = match[3]
+              strategy = job.get("strategy") if isinstance(job.get("strategy"), dict) else {}
+              return "windows" in json.dumps([job.get("runs-on"), strategy.get("matrix")], default=str).lower()
+
+
           def find_job(root):
               """(file, job id, workflow, job, step) of the one job that runs cibuildwheel, or None, and why not."""
               import yaml
@@ -185,16 +192,15 @@ jobs:
                       if step is not None:
                           matches.append((path.name, str(job_id), data, job, step))
               if len(matches) > 1:
-                  def where(m):
-                      strategy = m[3].get("strategy") if isinstance(m[3].get("strategy"), dict) else {}
-                      return json.dumps([m[3].get("runs-on"), strategy.get("matrix")], default=str).lower()
-                  windows = [m for m in matches if "windows" in where(m)]
+                  windows = [m for m in matches if is_windows_job(m)]
                   if len(windows) == 1:
                       return windows[0], None
                   names = ", ".join(f"{m[0]}:{m[1]}" for m in matches[:5])
                   return None, f"several jobs run cibuildwheel ({names}), so none of their settings were applied"
               if not matches:
                   return None, "no workflow job runs cibuildwheel"
+              if not is_windows_job(matches[0]):
+                  return None, "the only cibuildwheel job isn't a Windows job, so its settings weren't applied"
               return matches[0], None
 
 

@@ -77,6 +77,13 @@ class EnvTests(unittest.TestCase):
         self.assertEqual(match[:2], ("a.yml", "wheels"))
         self.assertEqual(harness.collect(*match[2:])[0], {"CIBW_TEST_COMMAND": "pytest"})
 
+    def test_a_single_job_that_isnt_windows_applies_nothing(self):
+        project = self.project("one_windows")
+        (project / ".github" / "workflows" / "a.yml").unlink()
+        match, note = harness.find_job(project)
+        self.assertIsNone(match)
+        self.assertIn("the only cibuildwheel job isn't a Windows job", note)
+
     def test_no_workflows(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

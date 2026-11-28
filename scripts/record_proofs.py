@@ -164,8 +164,10 @@ def validate_result(result: object, row: dict) -> dict:
     ):
         raise Refused("result.json's tests_summary isn't a plain pytest summary line")
     present = WORKFLOW_KEYS & set(result)
-    if present and present != WORKFLOW_KEYS:
-        raise Refused("result.json has only some of the workflow settings fields")
+    if present != WORKFLOW_KEYS:
+        # A run from before the harness applied the workflow's CIBW_ settings (harness 1): the page's wording
+        # describes harness 2, so it's never recorded.
+        raise Refused("result.json is from the old harness (no workflow settings fields); re-run the project")
     if present:
         job, note = result["workflow_job"], result["workflow_note"]
         if job is not None and not (isinstance(job, str) and JOB_REF.fullmatch(job)):
@@ -269,8 +271,8 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         "cibuildwheel": result["cibuildwheel"],
         "tests_summary": summary,
         "note": note,
-        # 1: before the harness applied the project's workflow-level CIBW_ settings; 2: with them.
-        "harness": 2 if "workflow_job" in result else 1,
+        # 2: the harness applies the project's workflow-level CIBW_ settings (harness 1 runs are refused).
+        "harness": 2,
         "workflow_job": result.get("workflow_job"),
         "workflow_env_applied": result.get("workflow_env_applied") or [],
         "skipped_env": result.get("skipped_env") or [],
@@ -313,7 +315,7 @@ def check(data: object) -> list[str]:
             PLAIN.fullmatch(proof["tests_summary"]) and SUMMARY_LINE.fullmatch(proof["tests_summary"])
         ):
             problems.append(f"proofs[{i}].tests_summary isn't a plain pytest summary line")
-        if proof["harness"] not in (1, 2) or not all(
+        if proof["harness"] != 2 or not all(
             isinstance(n, str) and CIBW_NAME.fullmatch(n) for n in proof["workflow_env_applied"] + proof["skipped_env"]
         ):
             problems.append(f"proofs[{i}] has a bad harness or CIBW_ name list")

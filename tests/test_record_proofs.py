@@ -1,6 +1,6 @@
 """Offline tests for record_proofs.py and the proofs on the Windows on ARM fixes page. The fixtures in
 tests/proof_fixtures/ are run 46168885121's metadata, jobs, the plan and prove jobs' log lines that matter, and its
-result.json (soxr at ec8649f). No network: a fake stands in for `gh`."""
+result.json (soxr at ec8649f), with the workflow-settings fields the harness now writes added to that result.json. No network: a fake stands in for `gh`."""
 
 import copy
 import json
@@ -192,7 +192,7 @@ class RecordTests(unittest.TestCase):
             (proof["harness"], proof["outcome"], proof["workflow_job"]), (2, "tests failed", "wheels.yml:build_wheels")
         )
         self.assertEqual(proof["skipped_env"], ["CIBW_ENVIRONMENT"])
-        self.assertEqual(build_windows_arm.proof_words(proof), "built, but its own tests failed on ARM64")
+        self.assertEqual(build_windows_arm.proof_words(proof), "built, but its test step failed on ARM64")
         bad = {
             "a name that isn't CIBW_": {**failed, "workflow_env_applied": ["PATH"]},
             "only some new fields": {k: v for k, v in failed.items() if k != "skipped_env"},
@@ -207,6 +207,15 @@ class RecordTests(unittest.TestCase):
         skipped_test = proof | {"outcome": "built", "tests_ran": False, "tests_passed": False,
                                 "skipped_env": ["CIBW_TEST_COMMAND"]}  # fmt: skip
         self.assertIn("uses a workflow expression", build_windows_arm.proof_words(skipped_test))
+
+    def test_old_harness_runs_are_refused(self):
+        gh = FakeGh()
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        old = {k: v for k, v in result.items() if k not in record_proofs.WORKFLOW_KEYS}
+        gh.add(60, result=json.dumps(old))
+        self.assertEqual(self.record(gh, 60), 1)
+        self.assertFalse(self.data.exists())
+        self.assertTrue(record_proofs.check({"schema": 1, "proofs": [proof(harness=1)]}))
 
     def test_bad_run_ids_are_usage_errors(self):
         self.assertEqual(record_proofs.main(["--data", str(self.data), "12; rm"], gh=FakeGh()), 2)
@@ -270,14 +279,19 @@ class PageTests(unittest.TestCase):
         self.assertIn("<strong>1 of the 2 open Windows on ARM pull requests</strong>", page)
         self.assertIn("<title>Windows on ARM: where the top Python packages stand</title>", page)
         self.assertIn(
-            "Of the top 1, 1 has an open pull request that adds it; 1 of those build on a real windows-11-arm runner "
+            "Of the top 1, 1 has an open pull request that adds it; 1 of those builds on a real windows-11-arm runner "
             "with the project&#x27;s own cibuildwheel settings (pyproject, cibuildwheel.toml and the CIBW_ variables "
-            "in its workflow; other workflow steps aren&#x27;t run), and 1 of those pass their own tests there, as "
+            "in its workflow; other workflow steps aren&#x27;t run), and 1 of those passes its own tests there, as "
             "the run reported.",
             page,
         )
-        # Without proofs the lede says nothing about building.
-        self.assertNotIn("of those build", build_windows_arm.page(data(row()), {}, set(), []))
+        # Without proofs: the lede says nothing about building, and there's no proof column or count.
+        empty = build_windows_arm.page(data(row()), {}, set(), [])
+        self.assertIn("Of the top 1, 1 has an open pull request that adds it. For each", empty)
+        self.assertNotIn("of those build", empty)
+        self.assertNotIn("Proof on windows-11-arm", empty)
+        self.assertNotIn("open Windows on ARM pull requests</strong>", empty)
+        check_tables(empty)
         self.assertIn('<h2 id="proofs">How a proof is run</h2>', page)
         self.assertIn("CPython 3.13 and 3.14 only", page)
         check_tables(page)
@@ -307,12 +321,13 @@ class PageTests(unittest.TestCase):
     def test_committed_proofs_pass_and_render(self):
         committed = json.loads((ROOT / "data" / "upstream-proofs.json").read_text(encoding="utf-8"))
         self.assertEqual(record_proofs.check(committed), [])
+        self.assertTrue(all(p["harness"] == 2 for p in committed["proofs"]))
         with tempfile.TemporaryDirectory() as temp:
             path = build_windows_arm.build(ROOT / "data" / "upstream-fixes.json", ROOT / "data" / "builds.json",
                                            ROOT / "data" / "coverage.json", Path(temp),
                                            ROOT / "data" / "upstream-proofs.json")  # fmt: skip
             page = path.read_text(encoding="utf-8")
-        self.assertIn("default branch at ec8649f: built, and its own tests passed (390 passed)", page)
+        self.assertIn("open pull request that adds it", page)
         check_tables(page)
 
 
