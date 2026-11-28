@@ -37,9 +37,15 @@ jobs:
         id: plan
         env:
           PROJECTS: ${{ inputs.projects }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'EOF'
-          import json, os, re
+          import json, os, re, urllib.request
+          def api(path):
+              req = urllib.request.Request("https://api.github.com/" + path, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
           item = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})(?::([A-Za-z0-9_][A-Za-z0-9_./-]*))?$")
           rows = []
           for raw in os.environ["PROJECTS"].split(","):
@@ -54,6 +60,13 @@ jobs:
               raise SystemExit("give 1 to 20 projects")
           if len({(r["repo"], r["dir"]) for r in rows}) != len(rows):
               raise SystemExit("a project is given twice")
+          for i, r in enumerate(rows):
+              r["index"] = i
+              # The commit must be in the project's own history: a fork's commit is reachable by SHA too.
+              default = api(f"repos/{r['repo']}")["default_branch"]
+              status = api(f"repos/{r['repo']}/compare/{default}...{r['sha']}")["status"]
+              if status not in ("identical", "behind"):
+                  raise SystemExit(f"{r['repo']}@{r['sha']} isn't on its default branch ({default}): {status}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write("matrix=" + json.dumps({"include": rows}) + "\n")
           EOF
@@ -94,7 +107,7 @@ jobs:
         run: |
           set +e
           python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5"
-          cibw="$(python -m cibuildwheel --version 2>&1 | tail -n 1)"
+          cibw="$(python -c "import cibuildwheel; print(cibuildwheel.__version__)")"
           start=$SECONDS
           python -m cibuildwheel "src/$SUBDIR" --platform windows --archs ARM64 --output-dir wheelhouse > build.log 2>&1
           code=$?
@@ -118,7 +131,12 @@ jobs:
               "arm64_wheels": sum(1 for w in wheels if w.endswith("win_arm64.whl")),
               # cibuildwheel prints this once per wheel when the project sets a test-command.
               "tests_ran": "Testing wheel" in log,
-              "outcome": "built" if code == 0 and any(w.endswith("win_arm64.whl") for w in wheels) else "failed",
+              "tests_passed": code == 0 and "Testing wheel" in log,
+              "outcome": (
+                  "built" if code == 0 and any(w.endswith("win_arm64.whl") for w in wheels)
+                  else "nothing selected" if "no build identifiers selected" in log.lower()
+                  else "failed"
+              ),
           }
           pathlib.Path("result.json").write_text(json.dumps(result))
           print(json.dumps(result, indent=1))
@@ -126,7 +144,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: proof-${{ strategy.job-index }}
+          name: proof-${{ matrix.index }}
           path: result.json
           if-no-files-found: ignore
           retention-days: 30
@@ -142,18 +160,28 @@ jobs:
           path: results
           pattern: proof-*
       - name: Summarise (results are untrusted data)
+        # Each result must match the plan's row for its job index, or it's ignored. Upstream code shares its job with
+        # the upload step, so within one run a project could still forge another's result: evidence we publish comes
+        # from runs given a single project.
+        env:
+          MATRIX: ${{ needs.plan.outputs.matrix }}
         run: |
           python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
-          import json, pathlib, re
+          import json, os, pathlib, re
+          rows = json.loads(os.environ["MATRIX"])["include"]
           print("### Upstream proof on windows-11-arm\n")
-          print("| project | commit | outcome | ARM64 wheels | own tests ran | seconds |")
+          print("| project | commit | outcome | ARM64 wheels | own tests passed | seconds |")
           print("|---|---|---|---|---|---|")
           plain = lambda s, n=80: re.sub(r"[^A-Za-z0-9_./@:+ -]", "", str(s))[:n]
-          for f in sorted(pathlib.Path("results").glob("*/result.json")):
+          for row in rows:
+              f = pathlib.Path("results") / f"proof-{row['index']}" / "result.json"
               try:
                   r = json.loads(f.read_text())
-                  print(f"| {plain(r['repo'])} | {plain(r['sha'], 12)} | {plain(r['outcome'])} | {int(r['arm64_wheels'])} | "
-                        f"{'yes' if r['tests_ran'] is True else 'no'} | {int(r['seconds'])} |")
+                  if (r["repo"], r["sha"], r["dir"]) != (row["repo"], row["sha"], row["dir"]):
+                      raise ValueError("result for another project")
+                  passed = "yes" if r["tests_passed"] is True else ("no tests" if r["tests_ran"] is not True else "no")
+                  print(f"| {plain(row['repo'])} | {row['sha'][:12]} | {plain(r['outcome'])} | {int(r['arm64_wheels'])} | "
+                        f"{passed} | {int(r['seconds'])} |")
               except Exception as e:
-                  print(f"| (unreadable result {plain(f.parent.name)}) | | | | | |")
+                  print(f"| {plain(row['repo'])} | {row['sha'][:12]} | no valid result ({plain(type(e).__name__)}) | | | |")
           EOF
