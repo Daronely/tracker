@@ -103,7 +103,8 @@ METHOD = (
     "CPython ABI (cp3XX, cp3XXt, abi3, abi3t), that is, Python extension packages; freethreaded counts the "
     "extension packages that ship a free-threaded build (a cp3XXt or abi3t ABI), so its share is of extensions, "
     "not of compiled. The package set is today's top packages, so it leaves out projects that fell out of the top "
-    "or stopped existing (survivorship bias)."
+    "or stopped existing (survivorship bias). one_config_away.win_arm64 lists every compiled package whose latest "
+    "release has a win_amd64 wheel and no win_arm64 wheel: it already ships for Windows, just not for its ARM64 build."
 )
 
 
@@ -379,7 +380,7 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
         })  # fmt: skip
 
     since = months_back(now, GAINED_MONTHS)
-    dropped, dropped_arm, gained, missing = [], [], [], []
+    dropped, dropped_arm, gained, missing, one_away = [], [], [], [], []
     for name, history in histories.items():
         latest = at(history, now)
         if not latest or "compiled" not in latest[1]:
@@ -425,6 +426,8 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
                 first, version = uploads[0]
                 gained.append({"name": name, "rank": rank, "first_version": version, "month": f"{first:%Y-%m}"})
         else:
+            if "win_amd64" in flags:
+                one_away.append({"name": name, "rank": rank, "latest_version": release["version"]})
             missing.append({
                 "name": name,
                 "rank": rank,
@@ -443,6 +446,7 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
         "dropped": {"intel_mac": by_rank(dropped), "win_arm64": by_rank(dropped_arm)},
         "gained": {"since": f"{since:%Y-%m-%d}", "win_arm64": by_rank(gained)},
         "missing": {"win_arm64": by_rank(missing)[:MISSING_SHOWN]},
+        "one_config_away": {"win_arm64": by_rank(one_away)},
     }
 
 
@@ -546,6 +550,13 @@ def check(timeline: object) -> list[str]:
                                    "has_win_amd64": bool, "last_win_arm64": (str, type(None))}
     ):  # fmt: skip
         problems.append("missing.win_arm64 has another shape")
+    # Added after the first timelines: optional, so a file from before it still passes.
+    if "one_config_away" in timeline:
+        away = timeline["one_config_away"]
+        if not isinstance(away, dict) or not _rows(
+            away.get("win_arm64"), {"name": str, "rank": int, "latest_version": str}
+        ):
+            problems.append("one_config_away.win_arm64 has another shape")
     return problems
 
 

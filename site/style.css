@@ -236,3 +236,26 @@ footer { margin: 56px auto 40px; color: var(--muted); font-size: 0.85rem; }
 .history-chart .end-sub { fill: var(--muted); font-weight: 400; font-size: 11px; }
 .history-table summary { cursor: pointer; color: var(--muted); font-size: 0.94rem; }
 .history-table[open] summary { margin-bottom: 8px; }
+
+/* Windows on ARM fixes (platforms/windows-arm/): one row per package, its diff folded in a <details>. */
+.fixes td { vertical-align: top; }
+.fixes td p { margin: 0 0 4px; }
+.fixes td:last-child { min-width: 16em; max-width: 36em; }
+.fixes details { margin-top: 4px; }
+.fixes summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+.fixes ul { margin: 4px 0; padding-left: 18px; font-size: 0.85rem; }
+.fixes li code { overflow-wrap: anywhere; }
+.fixes .lab-line { display: block; font-size: 0.85rem; }
+.fixes .lab-line + .lab-line { margin-top: 4px; color: var(--muted); }
+.fixes .fix-file { font: 0.8rem var(--mono); overflow-wrap: anywhere; }
+.rel-state { color: var(--muted); }
+pre.diff { margin: 6px 0 0; padding: 8px 10px; font-size: 0.78rem; line-height: 1.45; max-width: min(36em, 78vw); }
+.diff .d-add { color: var(--wheel); }
+.diff .d-del { color: var(--missing); }
+.diff .d-hunk, .diff .d-file { color: var(--muted); }
+.fix-ready, .fix-done-upstream { --c: var(--wheel); }
+.fix-ready-untested { --c: var(--bundled); }
+.fix-lab-failed { --c: var(--missing); }
+.fix-manual { --c: var(--source); }
+.fix-proposed { --c: var(--accent); }
+.s-proposed { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }

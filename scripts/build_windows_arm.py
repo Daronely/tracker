@@ -1,0 +1,331 @@
+"""Publish the "Windows on ARM: the ready-made fixes" page from data/upstream-fixes.json (build_upstream_fixes.py,
+refreshed weekly by upstream-fixes.yml) and the build lab's data/builds.json.
+
+    python3 scripts/build_windows_arm.py data/upstream-fixes.json data/builds.json data/coverage.json _site
+
+Writes <site>/platforms/windows-arm/index.html and adds it to <site>/sitemap.xml, so run it after build_pages.py,
+which writes the sitemap, and before build_platform_history.py and build_platform_pages.py, which link the page once
+it exists. The lab evidence, and so each package's status, is read from builds.json now, not from when the fixes
+were found, so a lab run shows on the next publish. Plain HTML, no JavaScript, under the site's usual CSP; every
+value from the file (upstream text included) is escaped. A file of another shape stops with an error, so the publish
+step can warn and leave the page out.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+if __package__:  # imported as scripts.build_windows_arm (the tests)
+    from . import build_campaigns, build_pages, build_platform_pages, build_upstream_fixes
+else:
+    import build_campaigns
+    import build_pages
+    import build_platform_pages
+    import build_upstream_fixes
+
+BASE = build_pages.BASE_URL
+URL = f"{BASE}platforms/windows-arm/"
+ROOT = "../../"
+TITLE = "Windows on ARM: the ready-made fixes"
+STATUSES = build_upstream_fixes.STATUSES
+# The badge colour of each status, from the site's result colours.
+BADGES = {
+    "ready": "s-wheel",
+    "ready-untested": "s-bundled",
+    "lab-failed": "s-missing",
+    "proposed": "s-proposed",
+    "done-upstream": "s-wheel",
+    "manual": "s-source",
+    "custom": "s-unknown",
+    "no-repo": "s-unknown",
+    "blocked": "s-unknown",
+    "not-checked": "s-unknown",
+}
+EXPLAIN = {
+    "ready": "a one-line diff, and the lab built and imported it on windows-11-arm",
+    "ready-untested": "a one-line diff; no lab result for it yet",
+    "lab-failed": "a one-line diff, but the lab's build on windows-11-arm failed",
+    "proposed": "an open pull request upstream already proposes Windows on ARM: review or help that one",
+    "done-upstream": "windows-11-arm or ARM64 is already in the build, not released yet",
+    "manual": "the change isn't a clean insertion: described in words",
+    "custom": "wheels aren't built with cibuildwheel or maturin-action",
+    "no-repo": "no unambiguous public GitHub repo",
+    "blocked": "nvidia-* CUDA packages (no CUDA on Windows on ARM) and archived repos",
+    "not-checked": "the repo couldn't be read this time",
+}
+
+
+def _link(url: object, text: str) -> str:
+    e = html.escape
+    if isinstance(url, str) and build_upstream_fixes.SAFE_LINK.fullmatch(url):
+        return f'<a href="{e(url, quote=True)}">{e(text)}</a>'
+    return e(text)
+
+
+def _doc(key: str, text: str) -> str:
+    """A link to one of build_upstream_fixes.SOURCES, the docs this page's method cites (constants, not data)."""
+    return f'<a href="{html.escape(build_upstream_fixes.SOURCES[key], quote=True)}">{html.escape(text)}</a>'
+
+
+def _name(name: str, page_names: set[str]) -> str:
+    e = html.escape
+    slug = build_pages.canonical(name)
+    if build_pages.SAFE_NAME.fullmatch(slug) and slug in page_names:
+        return f'<a href="{ROOT}p/{e(slug)}/">{e(name)}</a>'
+    return e(name)
+
+
+def diff_html(diff: str) -> str:
+    """A unified diff in a <pre>, escaped, with added and removed lines marked."""
+    e = html.escape
+    out = []
+    for line in diff.rstrip("\n").split("\n"):
+        if line.startswith(("+++", "---")):
+            out.append(f'<span class="d-file">{e(line)}</span>')
+        elif line.startswith("+"):
+            out.append(f'<span class="d-add">{e(line)}</span>')
+        elif line.startswith("-"):
+            out.append(f'<span class="d-del">{e(line)}</span>')
+        elif line.startswith("@@"):
+            out.append(f'<span class="d-hunk">{e(line)}</span>')
+        else:
+            out.append(e(line))
+    return '<pre class="diff"><code>' + "\n".join(out) + "</code></pre>"
+
+
+def _lab_cell(record: dict) -> str:
+    e = html.escape
+    parts = []
+    for target in build_upstream_fixes.LAB_TARGETS:
+        lab = record["lab"].get(target)
+        python = target.split()[0]
+        if lab is None:
+            parts.append(f'<span class="lab-line">{e(python)}: no result yet</span>')
+            continue
+        version = "" if lab["version"] == record["version"] else f" ({e(str(lab['version']))})"
+        log = f" · {_link(lab['log'], 'log')}" if lab.get("log") else ""
+        parts.append(f'<span class="lab-line">{e(python)}{version}: {e(lab["verdict"])}{log}</span>')
+    return "".join(parts)
+
+
+def prose(text: str) -> str:
+    """Escaped text with its `backquoted` parts as <code> (the quotes and what's in them are escaped first)."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+
+
+def _change_cell(record: dict) -> str:
+    e = html.escape
+    parts = [f"<p>{prose(record['summary'])}</p>"] if record["summary"] else []
+    if record.get("workflow") and record.get("workflow_url"):
+        parts.append(f'<p class="fix-file">{_link(record["workflow_url"], record["workflow"])}</p>')
+    if record.get("diff"):
+        parts.append(f"<details><summary>The diff</summary>{diff_html(record['diff'])}</details>")
+    if record.get("evidence"):
+        items = "".join(
+            f"<li>{_link(item['url'], str(item.get('path', '')) + ':' + str(item.get('line', '')))}: "
+            f"<code>{e(str(item.get('text', '')))}</code></li>"
+            for item in record["evidence"][:5]
+        )
+        parts.append(f"<details><summary>Where</summary><ul>{items}</ul></details>")
+    notes = [str(n) for n in record.get("notes") or []]
+    if notes:
+        parts.append(
+            "<details><summary>Check</summary><ul>" + "".join(f"<li>{prose(n)}</li>" for n in notes) + "</ul></details>"
+        )
+    related = record.get("related") or []
+    if related:
+        items = "".join(
+            f'<li>{_link(r["url"], r["title"])} <span class="rel-state">({e(str(r.get("kind", "")))}, '
+            f"{e(str(r.get('state', '')))})</span></li>"
+            for r in related
+        )
+        parts.append(f'<details{" open" if any(r.get("state") == "open" for r in related) else ""}>'
+                     f"<summary>Upstream issues and pull requests</summary><ul>{items}</ul></details>")  # fmt: skip
+    return "".join(parts)
+
+
+def _builder(record: dict) -> str:
+    e = html.escape
+    builder = record.get("builder")
+    if not builder:
+        return "–"
+    version = record.get("builder_version")
+    text = e(builder)
+    if version:
+        text += f' <span class="ver">{e(str(version))}</span>'
+    if record.get("needs_builder"):
+        text += f'<span class="bver">needs ≥ {e(str(record["needs_builder"]))}</span>'
+    return text
+
+
+def _table(records: list[dict], page_names: set[str]) -> str:
+    e = html.escape
+    order = list(STATUSES)
+    rows = sorted(records, key=lambda r: (order.index(r["status"]), r["rank"]))
+    body = []
+    for r in rows:
+        repo = _link(r["repo_url"], r["repo"]) if r.get("repo") else "–"
+        body.append(
+            f'<tr id="{e(build_pages.canonical(r["name"]))}"><td>{r["rank"]:,}</td>'
+            f'<td>{_name(r["name"], page_names)} <span class="ver">{e(r["version"])}</span></td>'
+            f"<td>{repo}</td><td>{_builder(r)}</td>"
+            f'<td><span class="status {BADGES[r["status"]]}">{e(STATUSES[r["status"]])}</span></td>'
+            f"<td>{_lab_cell(r)}</td><td>{_change_cell(r)}</td></tr>"
+        )
+    return (
+        f"{build_campaigns.table_open('Packages with a Windows x64 wheel and no Windows on ARM wheel', 'caption-fixes', 'matrix fixes')}"
+        '<thead><tr><th scope="col">Rank</th><th scope="col">Package</th><th scope="col">Repo</th>'
+        '<th scope="col">Builder</th><th scope="col">Status</th><th scope="col">Build lab on windows-11-arm</th>'
+        '<th scope="col">The change</th></tr></thead>'
+        "<tbody>" + "".join(body) + "</tbody></table></div>"
+    )
+
+
+def _stats(counts: dict[str, int]) -> str:
+    e = html.escape
+    cards = "".join(
+        f'<li class="fix-{e(key)}"><span class="stat-value">{counts[key]:,}</span>'
+        f'<span class="stat-label">{e(STATUSES[key])}</span><span class="stat-sub">{e(EXPLAIN[key])}</span></li>'
+        for key in STATUSES
+        if counts.get(key)
+    )
+    return f'<ul class="stats">{cards}</ul>'
+
+
+def _maintainers() -> str:
+    return (
+        '<section aria-labelledby="maintainers"><h2 id="maintainers">For maintainers</h2>'
+        "<p>Your package already ships Windows wheels, so adding Windows on ARM is usually a change to the job that "
+        "builds them: run it once more on GitHub's <code>windows-11-arm</code> runner, which is an ARM64 machine, "
+        "so the wheels are built and tested natively. With cibuildwheel, add <code>windows-11-arm</code> next to "
+        "<code>windows-latest</code> in the job's runner list; its default archs (<code>auto</code>) build ARM64 "
+        "there and stay AMD64 (and x86) on the x64 runner. With maturin-action, add a matrix entry with "
+        "<code>runner: windows-11-arm</code> and <code>target: aarch64</code> next to your x64 one, as "
+        "<code>maturin generate-ci github</code> now writes. Your release job then uploads the new "
+        "<code>win_arm64</code> wheels with the rest.</p>"
+        "<p>A diff here is a suggestion made by reading your workflow, not by running it: check it against your "
+        "own release process (tests, native dependencies, signing, upload) before you merge it. If something here "
+        'is wrong, please <a href="https://github.com/wheelgap/tracker/issues">open an issue</a>.</p></section>'
+    )
+
+
+def _method(data: dict) -> str:
+    e = html.escape
+    fetched = str(data.get("fetched") or data["generated"])[:10]
+    return (
+        '<section aria-labelledby="method"><h2 id="method">How this is worked out, and its limits</h2><ul>'
+        f"<li>The packages: the {data['candidates']:,} compiled packages in PyPI's top 5,000 whose latest release "
+        f"has a win_amd64 wheel and no win_arm64 one, from the weekly "
+        f'<a href="{ROOT}platforms/history/">platform history</a> data; this page covers the top '
+        f"{data['top']:,} by downloads. nvidia-* CUDA packages are blocked, since there is no CUDA for Windows on ARM, "
+        "and so are archived repos, which take no changes.</li>"
+        "<li>Each repo's issues and pull requests are searched by title for Windows on ARM. If one of its pull "
+        "requests is open, the status is &ldquo;open PR upstream&rdquo; whatever else was found: review or help that "
+        "one rather than open another. Closed and merged ones are listed too, and named under Check.</li>"
+        "<li>The repo is the GitHub repo the package's PyPI project URLs (Source, Repository, Code, Homepage) point "
+        "at, only when they all name the same one. Its workflows, pyproject.toml and cibuildwheel.toml are read at "
+        f"the default branch's latest commit (read {e(fetched)}; each diff names the file at that commit). They are "
+        "parsed as YAML and TOML, never run.</li>"
+        "<li>A diff is given only when it's a clean insertion into a literal list, and the edited file still parses "
+        "and loads to the original plus that one item. It isn't given when cibuildwheel's Windows archs or build "
+        "selection leave out ARM64, a Windows setting or step names x64, a step runs only on the x64 runner, both "
+        "Windows jobs would upload an artifact of the same name, or the Windows build is a separate job or a matrix "
+        "include entry: those are described in words instead.</li>"
+        f"<li>cibuildwheel: on a Windows ARM64 runner, <code>archs</code> <code>auto</code>, <code>auto64</code> and "
+        f"<code>native</code> all mean ARM64, and on an Intel 64-bit Windows runner <code>auto</code> is AMD64 and x86 "
+        f"and <code>auto64</code> is AMD64 ({_doc('cibuildwheel_archs', 'options: archs')}). ARM64 wheels can be "
+        f"cross-compiled on an x64 runner, but only a native ARM64 runner tests them "
+        f"({_doc('cibuildwheel_platforms', 'platforms: Windows ARM64 builds')}), and the docs still call Windows "
+        f"arm64 support experimental ({_doc('cibuildwheel_build_identifiers', 'build identifiers')}). Building "
+        f"on a Windows ARM64 machine has been supported since v2.3.0 ({_doc('cibuildwheel_changelog', 'changelog')}"
+        f"), and the docs' GitHub Actions example lists <code>windows-11-arm</code> from v3.0.1 "
+        f"({_doc('cibuildwheel_docs_pr', 'pypa/cibuildwheel#2468')}, "
+        f"{_doc('cibuildwheel_example', 'the example')}), so a pin older than 3.0.1 is marked "
+        "&ldquo;needs ≥ 3.0.1&rdquo;.</li>"
+        f"<li>maturin-action: its README has no Windows on ARM example, so the entry follows "
+        f"{_doc('maturin_generate_ci', 'the workflow maturin generate-ci writes')}: <code>runner: "
+        "windows-11-arm</code>, <code>target: aarch64</code> and, where the entries set setup-python's "
+        "architecture, <code>python_arch: arm64</code>.</li>"
+        "<li><strong>The lab evidence is the wheelgap build lab building the package's sdist</strong> with pip on "
+        "GitHub's windows-11-arm runner and importing it (Python 3.14, and free-threaded 3.14t), not a run of the "
+        "project's own workflow or cibuildwheel config: a package can build there and still fail in its own release "
+        "job, or the other way round. Its version may be older than the latest; it's named when it differs. The "
+        f'results are <a href="{ROOT}data/builds.json">data/builds.json</a>, read when this page is published.</li>'
+        "<li><strong>A diff is a suggestion</strong>: it changes your release workflow, so check it against your "
+        "own release process. An already-done entry means the default branch builds Windows on ARM and the latest "
+        "release on PyPI doesn't have it yet.</li>"
+        f'<li>The data is <a href="{ROOT}data/upstream-fixes.json">data/upstream-fixes.json</a> '
+        '(<code>"schema": 1</code>): per package its <code>repo</code>, the commit <code>sha</code>, '
+        "<code>workflow</code>, <code>builder</code>, <code>change</code> (the upstream finding), <code>status</code>, "
+        "<code>summary</code>, <code>diff</code>, <code>evidence</code> and <code>related</code> links, and "
+        "<code>lab</code>; <code>method</code> repeats these rules. It's refreshed weekly by "
+        '<a href="https://github.com/wheelgap/tracker/blob/main/scripts/build_upstream_fixes.py">'
+        "scripts/build_upstream_fixes.py</a>, and it's CC0.</li>"
+        "</ul></section>"
+    )
+
+
+def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str]) -> str:
+    e = html.escape
+    records = [build_upstream_fixes.add_lab(dict(r), lab) for r in data["packages"]]
+    counts = build_upstream_fixes.counts(records)
+    diffs = sum(r["change"] == "diff" for r in records)
+    lede = (
+        f"{data['candidates']:,} compiled packages in PyPI's top 5,000 ship a Windows x64 wheel but no Windows on ARM "
+        f"one. For the top {len(records):,}: how each builds its wheels, the change that adds win_arm64, and whether "
+        f"it builds on GitHub's windows-11-arm runner. {diffs:,} {'has' if diffs == 1 else 'have'} a one-line diff, "
+        f"and {counts['proposed']:,} already {'has' if counts['proposed'] == 1 else 'have'} an open pull request for it."
+    )
+    fetched = str(data.get("fetched") or data["generated"])[:10]
+    meta = (f'<p class="meta">From the maintainers\' repos as of {e(fetched)} and the build lab\'s results as of '
+            f"{e(str(lab_updated(lab)) or '–')}.</p>")  # fmt: skip
+    content = (
+        '<section aria-labelledby="headline"><h2 id="headline">Where they stand</h2>'
+        + _stats(counts)
+        + '<p class="note">Out of the top '
+        + f"{len(records):,} by downloads. Each row says what to change: a diff where the change is a clean "
+        + "insertion, otherwise in words, with the upstream pull requests to look at first.</p></section>"
+        + _maintainers()
+        + '<section aria-labelledby="packages"><h2 id="packages">The packages</h2>'
+        + _table(records, page_names)
+        + "</section>"
+        + _method(data)
+        + f'<p><a href="{ROOT}platforms/win-arm64/">Windows ARM64 today</a>, from the nightly scan · '
+        + f'<a href="{ROOT}platforms/">Wheel coverage by platform</a></p>'
+    )
+    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT)
+
+
+def lab_updated(lab: dict[str, dict[str, dict]]) -> str:
+    dates = [str(r.get("date")) for targets in lab.values() for r in targets.values() if r.get("date")]
+    return max(dates) if dates else ""
+
+
+def build(fixes_path: Path, builds_path: Path, coverage_path: Path, site: Path) -> Path:
+    data = build_upstream_fixes.read_json(fixes_path)
+    problems = build_upstream_fixes.check(data) if data is not None else ["not a readable JSON file"]
+    if problems:
+        sys.exit(f"build_windows_arm: {fixes_path}: " + "; ".join(problems[:5]))
+    builds = build_upstream_fixes.read_json(builds_path) if builds_path.is_file() else None
+    if builds_path.is_file() and builds is None:
+        print(f"::warning::build_windows_arm: can't read {builds_path.name}, so the page has no lab results")
+    lab = build_upstream_fixes.lab_results(builds)
+    scan = json.loads(coverage_path.read_text(encoding="utf-8"))
+    page_names = {build_pages.canonical(p["name"]) for p in scan.get("packages", []) if isinstance(p.get("name"), str)}
+    out = site / "platforms" / "windows-arm"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "index.html"
+    path.write_text(page(data, lab, page_names), encoding="utf-8")
+    build_campaigns.add_to_sitemap(site, [URL])
+    return path
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 5:
+        sys.exit("usage: build_windows_arm.py UPSTREAM_FIXES BUILDS COVERAGE SITE")
+    written = build(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
+    print(f"windows on arm fixes: wrote {written}")

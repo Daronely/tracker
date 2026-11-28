@@ -4,7 +4,8 @@ month since 2019, from data/timeline.json (scripts/build_timeline.py, refreshed 
     python3 scripts/build_platform_history.py data/timeline.json data/coverage.json _site
 
 Writes <site>/platforms/history/index.html and adds it to <site>/sitemap.xml, so run it after build_pages.py, which
-writes the sitemap, and before build_platform_pages.py, whose index links the page once it exists. Every number on the
+writes the sitemap, and before build_platform_pages.py, whose index links the page once it exists. Run after
+build_windows_arm.py too: its Windows on ARM section links that page only once it exists. Every number on the
 page comes from the timeline; the chart is an inline SVG drawn here. A package links to its page on this site while
 it's in the current scan (coverage.json). Plain HTML, no JavaScript, under the site's usual CSP. The JSON is published
 as data/timeline.json with the rest of data/. A timeline of another shape stops with an error, so the publish step
@@ -397,7 +398,8 @@ def _gained_section(gained: dict, page_names: set[str]) -> str:
     )
 
 
-def _missing_section(rows: list[dict], dropped: list[dict], page_names: set[str]) -> str:
+def _missing_section(rows: list[dict], dropped: list[dict], page_names: set[str], fixes: bool = False) -> str:
+    """fixes: link the Windows on ARM fixes page (build_windows_arm.py), which the publish step builds first."""
     e = html.escape
     yes_no = {True: "yes", False: "no"}
     heading = '<section aria-labelledby="missing"><h2 id="missing">No Windows on ARM wheel in the latest release</h2>'
@@ -428,7 +430,13 @@ def _missing_section(rows: list[dict], dropped: list[dict], page_names: set[str]
         '<th scope="col">Windows x64 wheel</th><th scope="col">sdist</th><th scope="col">Earlier Windows on ARM '
         "wheel</th></tr></thead>"
         f"<tbody>{body}</tbody></table></div>{lost}"
-        f'<p><a href="{ROOT}platforms/win-arm64/">Windows ARM64 today</a>, from the nightly scan.</p></section>'
+        + (
+            f'<p><a href="{ROOT}platforms/windows-arm/">Windows on ARM: the ready-made fixes</a>: for the top packages '
+            "that already ship Windows x64 wheels, how each builds them and the change that adds win_arm64.</p>"
+            if fixes
+            else ""
+        )
+        + f'<p><a href="{ROOT}platforms/win-arm64/">Windows ARM64 today</a>, from the nightly scan.</p></section>'
     )
 
 
@@ -468,7 +476,7 @@ def _method_section(timeline: dict, top: int) -> str:
     )
 
 
-def page(timeline: dict, page_names: set[str], top: int) -> str:
+def page(timeline: dict, page_names: set[str], top: int, fixes: bool = False) -> str:
     e = html.escape
     series = timeline["series"]
     rows = valued(series)
@@ -498,7 +506,7 @@ def page(timeline: dict, page_names: set[str], top: int) -> str:
         + f'<details class="history-table"><summary>The chart as a table</summary>{_yearly_table(series)}</details></section>'
         + _dropped_section(timeline["dropped"]["intel_mac"], page_names)
         + _gained_section(timeline["gained"], page_names)
-        + _missing_section(timeline["missing"]["win_arm64"], timeline["dropped"]["win_arm64"], page_names)
+        + _missing_section(timeline["missing"]["win_arm64"], timeline["dropped"]["win_arm64"], page_names, fixes)
         + _method_section(timeline, top)
         + f'<p><a href="{ROOT}platforms/">Wheel coverage by platform today</a></p>'
     )
@@ -519,7 +527,9 @@ def build(timeline_path: Path, coverage_path: Path, site: Path) -> Path:
     # The size of the download ranking the scan took, counting names PyPI no longer has (drop_missing_names.py).
     dropped = scan.get("dropped_names") or {}
     top = len(packages) + (dropped.get("count", 0) if isinstance(dropped.get("count"), int) else 0)
-    path.write_text(page(timeline, page_names, top), encoding="utf-8")
+    # The Windows on ARM fixes page is linked only if build_windows_arm.py, run before this, wrote it.
+    fixes = (site / "platforms" / "windows-arm" / "index.html").is_file()
+    path.write_text(page(timeline, page_names, top, fixes), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 

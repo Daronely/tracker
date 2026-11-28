@@ -1,0 +1,91 @@
+name: Upstream fixes
+
+# Weekly: rebuild data/upstream-fixes.json, the data behind the Windows on ARM fixes page (platforms/windows-arm/),
+# from the top candidates' own repos, and commit it. The nightly publish in scan.yml builds the page from the
+# committed file (and the lab's data/builds.json) and never fetches.
+#
+# Hardening, as in timeline.yml: the build job reads other projects' workflow files, which are untrusted text: they
+# are parsed with yaml.safe_load and tomllib, never run. Fetching is standard library only and the only step that
+# gets the token, which is this run's read-only GITHUB_TOKEN; the analysis (PyYAML, from PyPI) runs without it. A
+# separate job, which runs no third-party code, checks the file's shape with the standard library and commits only
+# data/upstream-fixes.json. Every action is pinned to a commit.
+
+on:
+  schedule:
+    - cron: "23 7 * * 1" # Mondays, after timeline.yml has refreshed data/timeline.json's candidate list
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-fixes
+  cancel-in-progress: false
+
+env:
+  # YAML parsing for build_upstream_fixes.py analyze. Bump it by hand, like the actions.
+  PYYAML: "pyyaml==6.0.3"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # About 120 packages: one PyPI request, 3 GitHub API calls, the workflow files and one issue search (spaced
+    # 2.5 s apart for the search API's 30 a minute) each. Ten minutes or so.
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # the latest timeline and lab results
+          persist-credentials: false
+      - name: Fetch the repos' workflows
+        # Into an empty directory, so every response is fresh. Fails if more than 10% of the packages couldn't be fetched.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/build_upstream_fixes.py fetch data/timeline.json "$RUNNER_TEMP/upstream"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # No cache: the build lab runs package code on main and could write entries this restores.
+          enable-cache: false
+      - name: Find the changes
+        run: |
+          mkdir -p fixes
+          uv run --no-project --with "$PYYAML" python scripts/build_upstream_fixes.py analyze data/timeline.json data/builds.json data/coverage.json "$RUNNER_TEMP/upstream" fixes/upstream-fixes.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-fixes
+          path: fixes/upstream-fixes.json
+
+  commit:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upstream-fixes
+          path: fixes
+      - name: Commit only data/upstream-fixes.json, retrying if main moved
+        run: |
+          # The artifact comes from a job that read untrusted files and ran third-party code: commit it only if it
+          # has the shape build_upstream_fixes.py writes (standard library check, size cap, GitHub-only links) and
+          # is plausible next to the committed one (few packages unchecked, no big drop). Otherwise the committed one
+          # stays.
+          python3 scripts/build_upstream_fixes.py check fixes/upstream-fixes.json --against data/upstream-fixes.json
+          cp fixes/upstream-fixes.json data/upstream-fixes.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/upstream-fixes.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Upstream fixes $(date -u +%Y-%m-%d)"
+          for attempt in 1 2 3 4 5; do
+            if git push; then exit 0; fi
+            sleep $((attempt * 10))
+            git pull --rebase origin main
+          done
+          echo "couldn't push the upstream fixes after 5 attempts" >&2
+          exit 1

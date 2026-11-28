@@ -1,0 +1,18 @@
+name: "</pre><script>alert('wf')</script>"
+on: [push]
+jobs:
+  build:
+    name: "<img src=x onerror=alert(1)>"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: "</code></pre></details><script>alert(2)</script>"
+        uses: pypa/cibuildwheel@v3.2.1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "w-${{ matrix.os }}-<b>&amp;"
+          path: wheelhouse
+      - uses: pypa/gh-action-pypi-publish@release/v1

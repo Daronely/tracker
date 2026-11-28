@@ -267,14 +267,21 @@ def _index_table(rows: list) -> str:
 
 
 def _history_link(out: Path) -> str:
-    """The index's link to the Platform history page (build_platform_history.py, which the publish step runs first),
-    only once that page exists, so a failed build of it can't leave a dead link."""
-    if not (out / "history" / "index.html").is_file():
-        return ""
-    return (
-        '<p><a href="history/">Python\'s platform shifts since 2019</a>: how many compiled packages shipped a wheel '
-        "for Intel and Apple Silicon Macs, Windows and Linux on ARM, and free-threaded Python, month by month.</p>"
-    )
+    """The index's links to the Platform history page (build_platform_history.py) and the Windows on ARM fixes page
+    (build_windows_arm.py), which the publish step runs first, each only once it exists, so a failed build of one
+    can't leave a dead link."""
+    links = ""
+    if (out / "history" / "index.html").is_file():
+        links += (
+            '<p><a href="history/">Python\'s platform shifts since 2019</a>: how many compiled packages shipped a wheel '
+            "for Intel and Apple Silicon Macs, Windows and Linux on ARM, and free-threaded Python, month by month.</p>"
+        )
+    if (out / "windows-arm" / "index.html").is_file():
+        links += (
+            '<p><a href="windows-arm/">Windows on ARM: the ready-made fixes</a>: top packages that ship Windows x64 '
+            "wheels but not ARM64 ones, how each builds them, and the change that adds win_arm64.</p>"
+        )
+    return links
 
 
 def build(

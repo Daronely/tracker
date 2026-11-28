@@ -270,6 +270,12 @@ jobs:
           if ! python3 scripts/build_blockers.py data/coverage.json _site/data/blockers.json; then
             echo "::warning::build_blockers failed, so the home page's blocking-the-most-installs card and the platform pages' section are empty this time"
           fi
+          # Extra page, from the committed data/upstream-fixes.json (upstream-fixes.yml refreshes it weekly; this never
+          # fetches) and the lab's data/builds.json. Before the history and platform pages, which link it only if it was
+          # built: a malformed file warns and leaves it out.
+          if ! python3 scripts/build_windows_arm.py data/upstream-fixes.json data/builds.json data/coverage.json _site; then
+            echo "::warning::build_windows_arm failed, so the Windows on ARM fixes page isn't published this time"
+          fi
           # Extra page, from the committed data/timeline.json (timeline.yml refreshes it weekly; this never fetches). Before the
           # platform pages, whose index links it only if it was built: a malformed timeline warns and leaves it out.
           if ! python3 scripts/build_platform_history.py data/timeline.json data/coverage.json _site; then
