@@ -221,9 +221,115 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(record_proofs.main(["--data", str(self.data), "12; rm"], gh=FakeGh()), 2)
 
 
+FT_WHEEL = "pkg-1.0-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+
+
+def ft_run(gh, run_id, **result_changes):
+    """A free-threaded run: the plan's TARGET line, a prove job on ubuntu-24.04, and a result with the GIL fields."""
+    result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+    del result["arm64_wheels"]
+    result.update({"target": "freethreaded", "runner": "ubuntu-24.04", "wheels": [FT_WHEEL], "cp314t_wheels": 1,
+                   "import_check": "ok", "gil_enabled_after_import": False, "gil_module": None, **result_changes})  # fmt: skip
+    plan = (FIXTURES / "plan.log").read_text(encoding="utf-8")
+    line = next(x for x in plan.splitlines() if "  PROJECTS: " in x)
+    plan = plan.replace(line, line + "\n" + line.split("  PROJECTS: ")[0] + "  TARGET: freethreaded")
+    jobs = json.loads((FIXTURES / "jobs.json").read_text(encoding="utf-8"))
+    for job in jobs:
+        if job["name"] not in ("plan", "summary"):
+            job["labels"] = ["ubuntu-24.04"]
+    return gh.add(run_id, plan=plan, jobs=jobs, result=json.dumps(result))
+
+
+class FreeThreadedRecordTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.data = Path(temp.name) / "upstream-proofs.json"
+
+    def record(self, gh, *ids):
+        return record_proofs.main(["--data", str(self.data), *map(str, ids)], gh=gh)
+
+    def test_a_free_threaded_run_is_recorded_apart_from_windows(self):
+        gh = FakeGh()
+        ft_run(gh, 70)
+        self.assertEqual(self.record(gh, RUN, 70), 0)
+        proofs = {p["key"]: p for p in json.loads(self.data.read_text(encoding="utf-8"))["proofs"]}
+        self.assertEqual(set(proofs), {f"dofuuz/python-soxr@{SHA}", f"freethreaded:dofuuz/python-soxr@{SHA}"})
+        ft = proofs[f"freethreaded:dofuuz/python-soxr@{SHA}"]
+        self.assertEqual((ft["target"], ft["cp314t_wheels"], ft["gil_enabled_after_import"]), ("freethreaded", 1, False))
+        self.assertNotIn("arm64_wheels", ft)
+        self.assertEqual(proofs[f"dofuuz/python-soxr@{SHA}"]["target"], "win_arm64")
+        from scripts import build_free_threaded
+
+        self.assertEqual(build_free_threaded.proof_words(ft),
+                         "builds for 3.14t, its own tests pass, and importing it keeps the GIL off")  # fmt: skip
+        on = ft | {"gil_enabled_after_import": True, "gil_module": "soxr.cysoxr"}
+        self.assertEqual(build_free_threaded.proof_words(on), "builds for 3.14t, its own tests pass, but importing it "
+                         "turns the GIL back on (module soxr.cysoxr)")  # fmt: skip
+        # Each page shows only its own target's proofs.
+        record = row(related=[])
+        self.assertEqual([p["target"] for p in build_windows_arm.proofs_for(record | {"repo": "dofuuz/python-soxr"},
+                                                                          list(proofs.values()))], ["win_arm64"])  # fmt: skip
+
+    def test_the_gil_fields_are_validated(self):
+        bad = {
+            "a module while the GIL stayed off": {"gil_module": "pkg.mod"},
+            "a GIL answer without a good import": {"import_check": "install failed"},
+            "no import check after a build": {"import_check": None, "gil_enabled_after_import": None},
+            "a module name with markup": {"gil_enabled_after_import": True, "gil_module": "<b>"},
+            "an unknown import check": {"import_check": "maybe", "gil_enabled_after_import": None},
+            "the wrong runner": {"runner": "windows-11-arm"},
+            "a Windows count": {"arm64_wheels": 0},
+            "a count that doesn't match": {"cp314t_wheels": 2},
+            "the wrong target": {"target": "win_arm64"},
+        }
+        for i, (why, changes) in enumerate(bad.items(), start=80):
+            with self.subTest(why):
+                gh = FakeGh()
+                ft_run(gh, i, **changes)
+                self.assertEqual(self.record(gh, i), 1)
+        self.assertFalse(self.data.exists())
+
+    def test_the_prove_job_must_run_on_ubuntu(self):
+        gh = FakeGh()
+        entry = ft_run(gh, 90)
+        for job in entry["jobs"]:
+            if job["name"] not in ("plan", "summary"):
+                job["labels"] = ["windows-11-arm"]
+        self.assertEqual(self.record(gh, 90), 1)
+        del next(j for j in entry["jobs"] if j["name"] not in ("plan", "summary"))["labels"]
+        self.assertEqual(self.record(gh, 90), 1)  # a free-threaded run needs the labels
+
+    def test_a_windows_result_with_the_new_fields(self):
+        gh = FakeGh()
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        new = {**result, "target": "win_arm64", "import_check": None, "gil_enabled_after_import": None, "gil_module": None}
+        gh.add(91, result=json.dumps(new))
+        self.assertEqual(self.record(gh, 91), 0)
+        gh.add(92, result=json.dumps({**new, "gil_enabled_after_import": False}))
+        self.assertEqual(self.record(gh, 92), 1)
+        entry = ft_run(gh, 93)
+        gh.add(94, plan=entry["plan"].replace("TARGET: freethreaded", "TARGET: riscv"))
+        self.assertEqual(self.record(gh, 94), 1)  # an unknown target
+        gh.add(95, plan=entry["plan"].replace("TARGET: freethreaded", "TARGET: win_arm64"))
+        self.assertEqual(self.record(gh, 95), 0)  # the Windows result, with its target named
+        self.assertEqual(json.loads(self.data.read_text(encoding="utf-8"))["proofs"][0]["target"], "win_arm64")
+
+    def test_a_failed_ft_build_has_no_import_check(self):
+        gh = FakeGh()
+        ft_run(gh, 96, exit_code=1, wheels=[], cp314t_wheels=0, tests_passed=False, outcome="failed",
+               import_check=None, gil_enabled_after_import=None)  # fmt: skip
+        self.assertEqual(self.record(gh, 96), 0)
+        (proof,) = json.loads(self.data.read_text(encoding="utf-8"))["proofs"]
+        from scripts import build_free_threaded
+
+        self.assertEqual(build_free_threaded.proof_words(proof),
+                         "didn't build for 3.14t with its cibuildwheel settings alone")  # fmt: skip
+
+
 def proof(**changes):
     base = {
-        "key": "", "repo": "owner/repo", "pr": 36, "sha": OTHER, "dir": ".", "run_id": 7,
+        "key": "", "target": "win_arm64", "repo": "owner/repo", "pr": 36, "sha": OTHER, "dir": ".", "run_id": 7,
         "run_url": "https://github.com/wheelgap/tracker/actions/runs/7", "date": "2026-11-28T17:00:00Z",
         "outcome": "built", "arm64_wheels": 1, "tests_ran": True, "tests_passed": True, "seconds": 100,
         "cibuildwheel": "4.3.5", "tests_summary": "=== 352 passed in 4.03s ===", "note": None, "harness": 2,
@@ -231,7 +337,7 @@ def proof(**changes):
         "workflow_note": None,
     }  # fmt: skip
     base.update(changes)
-    base["key"] = record_proofs.key(base["repo"], base["pr"], base["sha"])
+    base["key"] = record_proofs.key(base["repo"], base["pr"], base["sha"], base["target"])
     return base
 
 

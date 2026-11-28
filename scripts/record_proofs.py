@@ -1,5 +1,5 @@
 """Record the results of Upstream proof runs (.github/workflows/upstream-proof.yml) in data/upstream-proofs.json, for
-the Windows on ARM fixes page (build_windows_arm.py).
+the Windows on ARM page (build_windows_arm.py) and the free-threaded page (build_free_threaded.py).
 
     python3 scripts/record_proofs.py RUN_ID [RUN_ID ...]
     python3 scripts/record_proofs.py --data data/upstream-proofs.json RUN_ID ...
@@ -12,15 +12,18 @@ Uses the `gh` CLI (signed in, read access to wheelgap/tracker is enough). For ea
 2. reads the dispatch input from the plan job's log, where the runner echoes the step's env (`PROJECTS: ...`) before
    any code runs. The plan job runs only our code, and must have succeeded, which means it checked the input: that
    the commit is on the project's default branch, or is the head of the open pull request given with #N;
+   The runner echoes the target the same way (`TARGET: ...`): win_arm64 or freethreaded, and win_arm64 for runs from
+   before the workflow had targets. Each record keeps its target, so the two pages keep separate proofs;
 3. accepts only runs given exactly ONE project. Upstream code shares its job with the upload of its result, so in a
    run with several projects one could forge another's result; with one, a project can only speak for itself;
-4. checks that the one prove job succeeded, and that its log (written by the runner, before the project's code
+4. checks that the one prove job succeeded, ran on the target's runner (its labels, from GitHub), and that its log (written by the runner, before the project's code
    ran) shows the checkout of that repository at that commit;
-5. downloads the artifact proof-0 and validates result.json strictly against the plan (repo, sha, dir) and the
-   schema the workflow writes.
+5. downloads the artifact proof-0 and validates result.json strictly against the plan (repo, sha, dir, target) and the
+   schema the workflow writes; for freethreaded, that includes the import check's fields (import_check,
+   gil_enabled_after_import, gil_module).
 
 Then it merges the records into the data file, keyed by repo and PR number (or repo and commit, for a default-branch
-commit), keeping only the newest run for each key. Anything unexpected stops the whole run with an error before the
+commit), and for freethreaded prefixed `freethreaded:`, keeping only the newest run for each key. Anything unexpected stops the whole run with an error before the
 file is written (fail closed).
 """
 
@@ -41,11 +44,24 @@ PROJECT = re.compile(
     r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})(?::([A-Za-z0-9_][A-Za-z0-9_./-]*))?(?:#([0-9]{1,7}))?$"
 )
 PROJECTS_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z\s+PROJECTS: (.*)$")
+TARGET_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z\s+TARGET: ?(.*)$")
+RUNNERS = {"win_arm64": "windows-11-arm", "freethreaded": "ubuntu-24.04"}
+# Per target: the result's count of wheels for it, and which wheel names count.
+COUNT_KEY = {"win_arm64": "arm64_wheels", "freethreaded": "cp314t_wheels"}
+TARGET_WHEEL = {
+    "win_arm64": re.compile(r"win_arm64\.whl$"),
+    "freethreaded": re.compile(r"-cp314t-[A-Za-z0-9_.]*linux[A-Za-z0-9_.]*_x86_64\.whl$"),
+}
+IMPORT_CHECKS = ("ok", "failed", "install failed", "nothing to import")
+GIL_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,9}", re.ASCII)
 ANSI = re.compile(r"\x1b\[[0-9;]*m|\^\[\[[0-9;]*m")
-RESULT_KEYS = {
-    "schema", "repo", "sha", "dir", "runner", "cibuildwheel", "exit_code", "seconds", "wheels", "arm64_wheels",
-    "tests_ran", "tests_passed", "outcome",
+BASE_KEYS = {
+    "schema", "repo", "sha", "dir", "runner", "cibuildwheel", "exit_code", "seconds", "wheels", "tests_ran",
+    "tests_passed", "outcome",
 }  # fmt: skip
+RESULT_KEYS = BASE_KEYS | {"arm64_wheels"}  # win_arm64; freethreaded has cp314t_wheels instead
+# Added with targets: optional for win_arm64 results from before (all four or none), required for freethreaded.
+TARGET_KEYS = {"target", "import_check", "gil_enabled_after_import", "gil_module"}
 OUTCOMES = ("built", "tests failed", "failed")  # "nothing selected" runs aren't recorded
 # Added to upstream-proof.yml after its first runs: the pytest summary, and (harness 2) the project's workflow-level
 # cibuildwheel settings the run applied.
@@ -60,6 +76,8 @@ PLAIN = re.compile(r"[A-Za-z0-9 ,.:()=_-]{1,120}")
 # Why a failed run says nothing about the project: our harness couldn't build it as the project does.
 HARNESS_LIMITS = {
     "subfolder": re.compile(r"Multiple top-level packages discovered in a flat-layout"),
+    # The project's TOML enables cpython-freethreading, which the proof's cibuildwheel (4.x) no longer accepts.
+    "enable": re.compile(r"Unknown enable group: cpython-freethreading"),
 }
 WHEEL = re.compile(r"[A-Za-z0-9_.+-]{1,200}\.whl")
 VERSION = re.compile(r"[0-9][0-9A-Za-z.+-]{0,40}")
@@ -113,6 +131,22 @@ def projects_from_log(log: str) -> str:
     return found[0]
 
 
+def target_from_log(log: str) -> str:
+    """The target the runner echoed in the plan job's log (`TARGET: ...`), or win_arm64 for a run from before targets
+    (no such line). An empty value is the workflow's default."""
+    found = []
+    for line in log.splitlines():
+        match = TARGET_LINE.search(ANSI.sub("", line))
+        if match:
+            found.append(match.group(1).strip())
+    if len(found) > 1:
+        raise Refused(f"the plan job's log has {len(found)} TARGET lines, expected at most 1")
+    target = (found[0] if found else "") or "win_arm64"
+    if target not in RUNNERS:
+        raise Refused(f"the run's target {target[:40]!r} isn't win_arm64 or freethreaded")
+    return target
+
+
 def plan_row(projects: str) -> dict:
     """The one project of the input as {repo, sha, dir, pr}; refuses inputs with more than one project."""
     items = [item.strip() for item in projects.split(",") if item.strip()]
@@ -130,16 +164,23 @@ def plan_row(projects: str) -> dict:
 
 
 def validate_result(result: object, row: dict) -> dict:
-    """result.json, checked against the schema upstream-proof.yml writes and against the plan's row."""
-    if not isinstance(result, dict) or not RESULT_KEYS <= set(result) <= RESULT_KEYS | OPTIONAL_KEYS:
+    """result.json, checked against the schema upstream-proof.yml writes and against the plan's row (with its
+    `target`, win_arm64 when it has none)."""
+    target = row.get("target", "win_arm64")
+    required = BASE_KEYS | {COUNT_KEY[target]} | (TARGET_KEYS | WORKFLOW_KEYS if target == "freethreaded" else set())
+    if not isinstance(result, dict) or not required <= set(result) <= required | OPTIONAL_KEYS | TARGET_KEYS:
         raise Refused("result.json doesn't have exactly the expected fields")
+    if TARGET_KEYS & set(result) and not TARGET_KEYS <= set(result):
+        raise Refused("result.json has some of the target fields but not all")
+    if result.get("target", "win_arm64") != target:
+        raise Refused(f"result.json is for target {str(result.get('target'))[:40]!r}, the run was for {target!r}")
     if result["schema"] != SCHEMA:
         raise Refused(f"result.json schema {result['schema']!r}")
     for field in ("repo", "sha", "dir"):
         if result[field] != row[field]:
             raise Refused(f"result.json is for {field} {str(result[field])[:80]!r}, the run was for {row[field]!r}")
-    if result["runner"] != "windows-11-arm":
-        raise Refused("result.json isn't from windows-11-arm")
+    if result["runner"] != RUNNERS[target]:
+        raise Refused(f"result.json isn't from {RUNNERS[target]}")
     if not isinstance(result["cibuildwheel"], str) or not VERSION.fullmatch(result["cibuildwheel"]):
         raise Refused("result.json has a bad cibuildwheel version")
     if not _is_int(result["exit_code"]) or not _is_int(result["seconds"]) or not 0 <= result["seconds"] <= 86_400:
@@ -151,9 +192,9 @@ def validate_result(result: object, row: dict) -> dict:
         or not all(isinstance(w, str) and WHEEL.fullmatch(w) for w in wheels)
     ):
         raise Refused("result.json has a bad wheels list")
-    arm64 = sum(1 for w in wheels if w.endswith("win_arm64.whl"))
-    if not _is_int(result["arm64_wheels"]) or result["arm64_wheels"] != arm64:
-        raise Refused("result.json's arm64_wheels doesn't match its wheels")
+    arm64 = sum(1 for w in wheels if TARGET_WHEEL[target].search(w))
+    if not _is_int(result[COUNT_KEY[target]]) or result[COUNT_KEY[target]] != arm64:
+        raise Refused(f"result.json's {COUNT_KEY[target]} doesn't match its wheels")
     if not isinstance(result["tests_ran"], bool) or not isinstance(result["tests_passed"], bool):
         raise Refused("result.json's tests_ran or tests_passed isn't true or false")
     if result["tests_passed"] and not (result["tests_ran"] and result["exit_code"] == 0):
@@ -195,6 +236,17 @@ def validate_result(result: object, row: dict) -> dict:
         raise Refused("result.json's outcome doesn't match its exit code and wheels")
     if result["outcome"] == "tests failed" and not (result["tests_ran"] and result["exit_code"] != 0):
         raise Refused("result.json says the tests failed, but they didn't run or the run succeeded")
+    checked, gil, module = (result.get(k) for k in ("import_check", "gil_enabled_after_import", "gil_module"))
+    if target == "win_arm64" and (checked, gil, module) != (None, None, None):
+        raise Refused("result.json has import check fields for win_arm64")
+    if target == "freethreaded":
+        # The import check runs exactly when the cp314t wheel built; the GIL is known only after a good import.
+        if (checked is not None) != (result["outcome"] == "built") or checked not in (None, *IMPORT_CHECKS):
+            raise Refused("result.json's import_check doesn't match its outcome")
+        if gil is not None and (not isinstance(gil, bool) or checked != "ok"):
+            raise Refused("result.json's gil_enabled_after_import isn't true, false or null after a good import")
+        if module is not None and not (gil is True and isinstance(module, str) and GIL_MODULE.fullmatch(module)):
+            raise Refused("result.json's gil_module isn't a module name, or the GIL stayed off")
     return result
 
 
@@ -224,10 +276,15 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         raise Skipped("its plan rejected the input")
     if plan[0].get("conclusion") != "success":
         raise Refused(f"run {run_id}'s plan job didn't succeed")
-    row = plan_row(projects_from_log(gh.log(run_id, plan[0]["id"])))
+    plan_log = gh.log(run_id, plan[0]["id"])
+    row = plan_row(projects_from_log(plan_log))
+    row["target"] = target_from_log(plan_log)
     prove = [j for j in jobs if j.get("name") not in ("plan", "summary")]
     if len(prove) != 1 or prove[0].get("name") != row["repo"] or prove[0].get("conclusion") != "success":
         raise Refused(f"run {run_id} doesn't have exactly one successful prove job for {row['repo']}")
+    labels = prove[0].get("labels")
+    if (labels is not None or row["target"] != "win_arm64") and labels != [RUNNERS[row["target"]]]:
+        raise Refused(f"run {run_id}'s prove job didn't run on {RUNNERS[row['target']]}")
     # The runner logs the checkout's inputs before the project's code runs: the job built what the plan says.
     log = [ANSI.sub("", line) for line in gh.log(run_id, prove[0]["id"]).splitlines()]
     # Only the runner's lines before the project's code ran are trusted; the rest (the build log's tail) speaks only
@@ -254,8 +311,20 @@ def prove_run(gh: Gh, run_id: int) -> dict:
     note = None
     if result["outcome"] == "failed":
         note = next((why for why, pattern in HARNESS_LIMITS.items() if any(pattern.search(x) for x in content)), None)
+    target = row["target"]
+    extra = (
+        {"arm64_wheels": result["arm64_wheels"]}
+        if target == "win_arm64"
+        else {
+            "cp314t_wheels": result["cp314t_wheels"],
+            "import_check": result["import_check"],
+            "gil_enabled_after_import": result["gil_enabled_after_import"],
+            "gil_module": result["gil_module"],
+        }
+    )
     return {
-        "key": key(row["repo"], row["pr"], row["sha"]),
+        "key": key(row["repo"], row["pr"], row["sha"], target),
+        "target": target,
         "repo": row["repo"],
         "pr": row["pr"],
         "sha": row["sha"],
@@ -264,7 +333,7 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         "run_url": RUN_URL.format(id=run_id),
         "date": str(run.get("run_started_at") or run.get("created_at") or "")[:20],
         "outcome": result["outcome"],
-        "arm64_wheels": result["arm64_wheels"],
+        **extra,
         "tests_ran": result["tests_ran"],
         "tests_passed": result["tests_passed"],
         "seconds": result["seconds"],
@@ -280,17 +349,24 @@ def prove_run(gh: Gh, run_id: int) -> dict:
     }
 
 
-def key(repo: str, pr: int | None, sha: str) -> str:
-    return f"{repo.lower()}#{pr}" if pr else f"{repo.lower()}@{sha}"
+def key(repo: str, pr: int | None, sha: str, target: str = "win_arm64") -> str:
+    base = f"{repo.lower()}#{pr}" if pr else f"{repo.lower()}@{sha}"
+    return base if target == "win_arm64" else f"{target}:{base}"
 
 
-PROOF_FIELDS = {
-    "key": str, "repo": str, "pr": (int, type(None)), "sha": str, "dir": str, "run_id": int, "run_url": str,
-    "date": str, "outcome": str, "arm64_wheels": int, "tests_ran": bool, "tests_passed": bool, "seconds": int,
+COMMON_FIELDS = {
+    "key": str, "target": str, "repo": str, "pr": (int, type(None)), "sha": str, "dir": str, "run_id": int,
+    "run_url": str, "date": str, "outcome": str, "tests_ran": bool, "tests_passed": bool, "seconds": int,
     "cibuildwheel": str, "tests_summary": (str, type(None)), "note": (str, type(None)), "harness": int,
     "workflow_job": (str, type(None)), "workflow_env_applied": list, "skipped_env": list,
     "workflow_note": (str, type(None)),
 }  # fmt: skip
+TARGET_FIELDS = {
+    "win_arm64": {"arm64_wheels": int},
+    "freethreaded": {"cp314t_wheels": int, "import_check": (str, type(None)),
+                     "gil_enabled_after_import": (bool, type(None)), "gil_module": (str, type(None))},
+}  # fmt: skip
+PROOF_FIELDS = {**COMMON_FIELDS, **TARGET_FIELDS["win_arm64"]}  # a Windows on ARM record
 
 
 def check(data: object) -> list[str]:
@@ -300,10 +376,11 @@ def check(data: object) -> list[str]:
     problems = []
     keys = set()
     for i, proof in enumerate(data["proofs"]):
-        if not isinstance(proof, dict) or set(proof) != set(PROOF_FIELDS):
+        fields = {**COMMON_FIELDS, **TARGET_FIELDS.get(proof.get("target"), {})} if isinstance(proof, dict) else {}
+        if not isinstance(proof, dict) or proof.get("target") not in TARGET_FIELDS or set(proof) != set(fields):
             problems.append(f"proofs[{i}] doesn't have exactly the expected fields")
             continue
-        for field, kind in PROOF_FIELDS.items():
+        for field, kind in fields.items():
             value = proof[field]
             if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
                 problems.append(f"proofs[{i}].{field} has the wrong type")
@@ -327,7 +404,15 @@ def check(data: object) -> list[str]:
             problems.append(f"proofs[{i}].note is unknown")
         if proof["run_url"] != RUN_URL.format(id=proof["run_id"]):
             problems.append(f"proofs[{i}].run_url isn't its run's URL")
-        if proof["key"] != key(proof["repo"], proof["pr"], proof["sha"]) or proof["key"] in keys:
+        if proof["target"] == "freethreaded" and (
+            proof["import_check"] not in (None, *IMPORT_CHECKS)
+            or (proof["import_check"] is not None) != (proof["outcome"] == "built")
+            or (proof["gil_enabled_after_import"] is not None and proof["import_check"] != "ok")
+            or (proof["gil_module"] is not None and not (proof["gil_enabled_after_import"] is True
+                                                         and GIL_MODULE.fullmatch(proof["gil_module"])))
+        ):  # fmt: skip
+            problems.append(f"proofs[{i}] has inconsistent import check fields")
+        if proof["key"] != key(proof["repo"], proof["pr"], proof["sha"], proof["target"]) or proof["key"] in keys:
             problems.append(f"proofs[{i}] has a bad or repeated key")
         keys.add(proof["key"])
     return problems

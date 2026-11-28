@@ -267,9 +267,9 @@ def _index_table(rows: list) -> str:
 
 
 def _history_link(out: Path) -> str:
-    """The index's links to the Platform history page (build_platform_history.py) and the Windows on ARM fixes page
-    (build_windows_arm.py), which the publish step runs first, each only once it exists, so a failed build of one
-    can't leave a dead link."""
+    """The index's links to the Platform history page (build_platform_history.py), the Windows on ARM fixes page
+    (build_windows_arm.py) and the free-threaded page (build_free_threaded.py), which the publish step runs first,
+    each only once it exists, so a failed build of one can't leave a dead link."""
     links = ""
     if (out / "history" / "index.html").is_file():
         links += (
@@ -280,6 +280,12 @@ def _history_link(out: Path) -> str:
         links += (
             '<p><a href="windows-arm/">Windows on ARM: where the top Python packages stand</a>: top packages that ship Windows x64 '
             "wheels but not ARM64 ones, how each builds them, and the change that adds win_arm64.</p>"
+        )
+    if (out / "free-threaded" / "index.html").is_file():
+        links += (
+            '<p><a href="free-threaded/">Free-threaded Python: where the top packages stand</a>: top packages that ship '
+            "CPython 3.14 wheels but not free-threaded 3.14t ones, how each builds them, the change that adds cp314t, "
+            "and whether importing it keeps the GIL off.</p>"
         )
     return links
 

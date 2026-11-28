@@ -1,13 +1,21 @@
 name: Upstream proof
 
-# On demand: does a project's own cibuildwheel setup build, and pass its own tests, on Windows on ARM? The commit is
-# on the project's default branch, or is the head of an open pull request to it (to check a proposed ARM64 change).
+# On demand: does a project's own cibuildwheel setup build, and pass its own tests, for a target platform? The commit
+# is on the project's default branch, or is the head of an open pull request to it (to check a proposed change).
 #
-# For each project given (owner/repo at a full commit SHA), this checks the repository out at that commit on GitHub's
-# windows-11-arm runner and runs cibuildwheel there with `--archs ARM64`, using the project's own configuration
-# ([tool.cibuildwheel] or cibuildwheel.toml, including its test-command), for CPython 3.13 and 3.14 only. The result
-# says whether the wheels built and whether the project's own tests ran and passed. It is the evidence behind a
-# suggested change on /platforms/windows-arm/: "your own release build works on this runner".
+# Two targets (the `target` input):
+# - win_arm64 (the default): for each project given (owner/repo at a full commit SHA), check the repository out at
+#   that commit on GitHub's windows-11-arm runner and run cibuildwheel there with `--archs ARM64`, using the project's
+#   own configuration ([tool.cibuildwheel] or cibuildwheel.toml, including its test-command), for CPython 3.13 and
+#   3.14 only. The evidence behind /platforms/windows-arm/.
+# - freethreaded: the same on ubuntu-24.04 with `--platform linux --archs x86_64`, for free-threaded CPython 3.14
+#   only (CIBW_BUILD=cp314t-*). cibuildwheel 4 builds 3.14t by default and refuses the old `cpython-freethreading`
+#   enable group, so that one word is left out of the project's CIBW_ENABLE and the rest is kept. Then, in the same
+#   job, the cp314t wheel is installed into a free-threaded 3.14t interpreter with PYTHON_GIL unset, its modules are
+#   imported as the build lab does, and the result records whether the GIL was enabled after the import (and which
+#   module CPython's warning names). The evidence behind /platforms/free-threaded/.
+#
+# The result says whether the wheels built and whether the project's own tests ran and passed.
 #
 # The project's build and test code runs in the prove job, so that job has no secrets and only a read-only token, and
 # checks out nothing of ours. Nothing it builds is kept or published: only a small JSON result is uploaded, and the
@@ -19,6 +27,12 @@ on:
       projects:
         description: "owner/repo@<40-hex sha>[:subdir][#PR], comma-separated (at most 20); #PR when the commit is an open PR's head"
         required: true
+      target:
+        description: "win_arm64 (Windows on ARM, windows-11-arm) or freethreaded (free-threaded CPython 3.14, Linux x86-64)"
+        type: choice
+        options: [win_arm64, freethreaded]
+        default: win_arm64
+        required: false
 
 permissions:
   contents: read
@@ -38,6 +52,7 @@ jobs:
         id: plan
         env:
           PROJECTS: ${{ inputs.projects }}
+          TARGET: ${{ inputs.target }}
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'EOF'
@@ -60,10 +75,16 @@ jobs:
                            "want_pr": int(m.group(4)) if m.group(4) else None})
           if not rows or len(rows) > 20:
               raise SystemExit("give 1 to 20 projects")
+          # The target picks the runner, from this fixed list only.
+          runners = {"win_arm64": "windows-11-arm", "freethreaded": "ubuntu-24.04"}
+          target = os.environ.get("TARGET") or "win_arm64"
+          if target not in runners:
+              raise SystemExit(f"unknown target {target[:40]!r}")
           if len({(r["repo"], r["dir"]) for r in rows}) != len(rows):
               raise SystemExit("a project is given twice")
           for i, r in enumerate(rows):
               r["index"] = i
+              r["target"], r["runner"] = target, runners[target]
               # The commit must be in the project's own history: a fork's commit is reachable by SHA too.
               default = api(f"repos/{r['repo']}")["default_branch"]
               status = api(f"repos/{r['repo']}/compare/{urllib.parse.quote(default, safe='')}...{r['sha']}")["status"]
@@ -85,7 +106,7 @@ jobs:
 
   prove:
     needs: plan
-    runs-on: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -105,32 +126,53 @@ jobs:
           path: src
           submodules: recursive
           persist-credentials: false
+      # Free-threaded: the 3.14t interpreter the built wheel is imported in, set up first so the next step's Python
+      # is the one on PATH that runs cibuildwheel.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.target == 'freethreaded'
+        id: ft
+        with:
+          python-version: "3.14t"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.target == 'freethreaded'
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.target == 'win_arm64'
         with:
           python-version: "3.13"
           architecture: arm64
-      - name: Build with the project's cibuildwheel setup for ARM64
+      - name: Build with the project's cibuildwheel setup for the target
         env:
           REPO: ${{ matrix.repo }}
           SHA: ${{ matrix.sha }}
           SUBDIR: ${{ matrix.dir }}
+          TARGET: ${{ matrix.target }}
+          # The free-threaded interpreter for the import check (empty for win_arm64).
+          FT_PYTHON: ${{ steps.ft.outputs.python-path }}
           PYYAML: "pyyaml==6.0.3"
-          # Only these two CPythons, to keep the run short; everything else comes from the project's own config.
-          CIBW_BUILD: "cp313-* cp314-*"
+          # The harness sets CIBW_BUILD itself: cp313-* cp314-* for win_arm64, cp314t-* for freethreaded, to keep the
+          # run short; everything else comes from the project's own config.
         run: |
           set +e
           python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5" "$PYYAML"
           # The harness is ours, written here from this file: the job checks out nothing of ours. It reads the
-          # project's workflows with yaml.safe_load before any project code runs, then runs cibuildwheel.
+          # project's workflows with yaml.safe_load before any project code runs, then runs cibuildwheel (and, for
+          # freethreaded, the import check).
           cat > "$RUNNER_TEMP/proof_harness.py" <<'PYEOF'
           """The proof harness, run in upstream-proof.yml's prove job from the job's workspace (the project is in ./src).
 
           1. Before any of the project's code runs, read its workflow files (yaml.safe_load only) to find the one job that runs
-             cibuildwheel, and that job's CIBW_* settings: workflow env, job env and the cibuildwheel step's env, in that order.
-             A value with a workflow expression can't be evaluated here: it's skipped and named. CIBW_BUILD (cp313 and cp314)
-             and CIBW_ARCHS* (ARM64) stay ours. The action's package-dir and config-file inputs are used too.
-          2. Run cibuildwheel for ARM64 with those settings in a copy of this process's environment, never the job's.
-          3. Write result.json.
+             cibuildwheel for the target's platform (Windows for win_arm64, Linux for freethreaded), and that job's CIBW_*
+             settings: workflow env, job env and the cibuildwheel step's env, in that order. A value with a workflow expression
+             can't be evaluated here: it's skipped and named. CIBW_BUILD and CIBW_ARCHS* stay ours (the target's). The
+             action's package-dir and config-file inputs are used too. For freethreaded, `cpython-freethreading` is left out
+             of the project's CIBW_ENABLE (cibuildwheel 4 builds 3.14t by default and refuses that group); the rest is kept.
+          2. Run cibuildwheel for the target with those settings in a copy of this process's environment, never the job's.
+          3. For freethreaded, install the cp314t wheel it built into a fresh venv of the free-threaded 3.14t interpreter
+             (FT_PYTHON), with PYTHON_GIL unset, and import its modules as the wheelgap build lab does (the same IMPORT_CHECK),
+             recording whether the GIL was enabled after the imports and which module CPython's warning names.
+          4. Write result.json.
           """
           import json
           import os
@@ -138,7 +180,10 @@ jobs:
           import re
           import subprocess
           import sys
+          import tempfile
           import time
+          import zipfile
+          from pathlib import Path
 
           NAME = re.compile(r"^CIBW_[A-Z0-9_]+$")
           OURS = re.compile(r"^CIBW_(BUILD|ARCHS(_[A-Z]+)?|PLATFORM|OUTPUT_DIR)$")
@@ -147,6 +192,16 @@ jobs:
           INPUT = re.compile(r"[A-Za-z0-9_.{}][A-Za-z0-9_./{}-]{0,200}")
           EXPR = "$" + "{" + "{"  # a workflow expression; written so the workflow file doesn't contain one here
           SUMMARY = re.compile(r"=+ .*(passed|failed).* in [0-9.]+s( \([0-9:]+\))? =+")
+          TARGETS = {
+              "win_arm64": {"platform": "windows", "archs": "ARM64", "build": "cp313-* cp314-*", "runner": "windows-11-arm",
+                            "os": "windows", "wheel": re.compile(r"win_arm64\.whl$")},
+              "freethreaded": {"platform": "linux", "archs": "x86_64", "build": "cp314t-*", "runner": "ubuntu-24.04",
+                               "os": "linux", "wheel": re.compile(r"-cp314t-[A-Za-z0-9_.]*linux[A-Za-z0-9_.]*_x86_64\.whl$")},
+          }
+          OS_WORDS = {"windows": ("windows",), "linux": ("ubuntu", "linux")}
+          OS_NAMES = {"windows": "Windows", "linux": "Linux"}
+          INSTALL_TIMEOUT = 900
+          IMPORT_TIMEOUT = 300
 
 
           def cibw_step(job):
@@ -165,14 +220,19 @@ jobs:
               return found
 
 
-          def is_windows_job(match):
-              """Whether a (file, id, workflow, job, step) match's runs-on or matrix mentions windows."""
+          def is_os_job(match, os_name="windows"):
+              """Whether a (file, id, workflow, job, step) match's runs-on or matrix mentions the OS (windows; ubuntu or linux)."""
               job = match[3]
               strategy = job.get("strategy") if isinstance(job.get("strategy"), dict) else {}
-              return "windows" in json.dumps([job.get("runs-on"), strategy.get("matrix")], default=str).lower()
+              text = json.dumps([job.get("runs-on"), strategy.get("matrix")], default=str).lower()
+              return any(word in text for word in OS_WORDS[os_name])
 
 
-          def find_job(root):
+          def is_windows_job(match):
+              return is_os_job(match, "windows")
+
+
+          def find_job(root, os_name="windows"):
               """(file, job id, workflow, job, step) of the one job that runs cibuildwheel, or None, and why not."""
               import yaml
 
@@ -192,19 +252,19 @@ jobs:
                       if step is not None:
                           matches.append((path.name, str(job_id), data, job, step))
               if len(matches) > 1:
-                  windows = [m for m in matches if is_windows_job(m)]
-                  if len(windows) == 1:
-                      return windows[0], None
+                  chosen = [m for m in matches if is_os_job(m, os_name)]
+                  if len(chosen) == 1:
+                      return chosen[0], None
                   names = ", ".join(f"{m[0]}:{m[1]}" for m in matches[:5])
                   return None, f"several jobs run cibuildwheel ({names}), so none of their settings were applied"
               if not matches:
                   return None, "no workflow job runs cibuildwheel"
-              if not is_windows_job(matches[0]):
-                  return None, "the only cibuildwheel job isn't a Windows job, so its settings weren't applied"
+              if not is_os_job(matches[0], os_name):
+                  return None, f"the only cibuildwheel job isn't a {OS_NAMES[os_name]} job, so its settings weren't applied"
               return matches[0], None
 
 
-          def collect(workflow, job, step):
+          def collect(workflow, job, step, target="win_arm64"):
               """(env to apply, names applied, names skipped for a workflow expression, action inputs) for one job."""
               env, skipped = {}, set()
               for scope in (workflow.get("env"), job.get("env"), step.get("env")):
@@ -224,6 +284,12 @@ jobs:
                           continue
                       env[key] = value
                       skipped.discard(key)
+              if target == "freethreaded" and "CIBW_ENABLE" in env:
+                  kept = [w for w in env["CIBW_ENABLE"].split() if w != "cpython-freethreading"]
+                  if kept:
+                      env["CIBW_ENABLE"] = " ".join(kept)
+                  else:
+                      del env["CIBW_ENABLE"]
               inputs = {}
               given = step.get("with") if isinstance(step.get("with"), dict) else {}
               for name in ("package-dir", "config-file"):
@@ -233,10 +299,10 @@ jobs:
               return env, sorted(env), sorted(skipped), inputs
 
 
-          def outcome(code, log, wheels):
+          def outcome(code, log, wheels, target="win_arm64"):
               """built, tests failed (cibuildwheel failed after its last "Testing wheel" with no later build), nothing selected,
               or failed."""
-              if code == 0 and any(w.endswith("win_arm64.whl") for w in wheels):
+              if code == 0 and any(TARGETS[target]["wheel"].search(w) for w in wheels):
                   return "built"
               if "no build identifiers selected" in log.lower():
                   return "nothing selected"
@@ -248,21 +314,196 @@ jobs:
               return "failed"
 
 
+          # From scripts/build_lab.py, unchanged (tests/test_proof_harness.py checks they're the same): what to import from a
+          # wheel, and the import check the lab runs in a fresh interpreter.
+          MAX_EXTENSIONS = 200
+
+
+          def wheel_modules(wheel: Path) -> tuple[list[str], list[str], int]:
+              """What to import from a wheel: its shallowest packages and modules (namespace packages included, tests left out),
+              its extension modules by dotted name (test helpers left out), and how many extension modules there are."""
+              with zipfile.ZipFile(wheel) as z:
+                  entries = [e for e in z.namelist() if not e.split("/", 1)[0].endswith((".dist-info", ".data"))]
+              dotted = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*", re.ASCII)
+              extensions = []
+              for e in entries:
+                  tagged = re.search(r"\.(cpython-[^/]+|abi3t?|cp3\d+t?-[^/]+)\.so$", e) is not None
+                  if e.endswith(".pyd") or tagged:  # a plain .so is a shared library (llvmlite's, via ctypes), not a module
+                      parts = e.split("/")
+                      name = ".".join([*parts[:-1], parts[-1].split(".", 1)[0]])
+                      if dotted.fullmatch(name):
+                          extensions.append(name)
+              shipped = [e for e in extensions if not any(p in ("tests", "test") for p in e.split("."))]  # not test helpers
+              modules = set(shipped)
+              for e in entries:
+                  if not e.endswith(".py"):
+                      continue
+                  parts = e[:-3].split("/")
+                  if parts[-1] == "__init__":
+                      parts = parts[:-1]
+                  name = ".".join(parts)
+                  if parts and dotted.fullmatch(name) and not any(p in ("tests", "test") for p in parts):
+                      modules.add(name)
+              shallow = sorted(modules, key=lambda m: (m.count("."), m))
+              return shallow[:3], sorted(set(shipped))[:MAX_EXTENSIONS], len(set(extensions))
+
+
+          def wheel_names(wheel: Path) -> dict[str, list[str]]:
+              """Every module a wheel installs, and its regular packages (those with an __init__), by dotted name: a missing
+              module is the wheel's own if it's one of the modules or inside one of the packages, and otherwise a dependency."""
+              with zipfile.ZipFile(wheel) as z:
+                  entries = [e for e in z.namelist() if not e.split("/", 1)[0].endswith((".dist-info", ".data"))]
+              dotted = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*", re.ASCII)
+              modules, packages = set(), set()
+              for e in entries:
+                  parts = e.split("/")
+                  if not parts[-1].endswith((".py", ".pyd", ".so")):
+                      continue
+                  last = parts[-1].split(".", 1)[0]
+                  if last == "__init__":
+                      packages.add(".".join(parts[:-1]))
+                  else:
+                      modules.add(".".join([*parts[:-1], last]))
+              return {"modules": sorted(n for n in modules if dotted.fullmatch(n)),
+                      "packages": sorted(n for n in packages if dotted.fullmatch(n))}  # fmt: skip
+
+
+          IMPORT_CHECK = """
+          import importlib, json, os, re, sys, sysconfig, warnings
+          mode, names = sys.argv[1], sys.argv[3:]
+          with open(sys.argv[2], encoding="utf-8") as f:
+              wheel = json.load(f)
+          modules, packages = set(wheel["modules"]), set(wheel["packages"])
+          paths = sysconfig.get_paths()
+          real = lambda p: os.path.normcase(os.path.realpath(p))
+          installed = [real(paths[k]) for k in ("purelib", "platlib")]
+
+          def own(name):
+              parts = name.split(".")
+              return name in modules or any(".".join(parts[:i]) in packages for i in range(1, len(parts) + 1))
+
+          def interpreters_own(e):
+              # Somewhere in the chain, one of the interpreter's own modules failed to load (_tkinter without libtk): an
+              # ImportError named for a stdlib module, from outside site-packages. Named, not by path: on Windows the stdlib's
+              # extension modules are in DLLs, not Lib.
+              seen = set()
+              while e is not None and id(e) not in seen:
+                  seen.add(id(e))
+                  if isinstance(e, ImportError) and e.name and e.name.split(".")[0] in sys.stdlib_module_names:
+                      where = real(e.path) if e.path else ""
+                      if not any(where.startswith(d + os.sep) for d in installed):
+                          return True
+                  e = e.__cause__ or e.__context__
+              return False
+
+          def excused(e):
+              if isinstance(e, ModuleNotFoundError) and e.name:
+                  if e.name.split(".")[0] in sys.stdlib_module_names:
+                      return mode == "extensions"
+                  return not own(e.name)
+              if mode != "extensions":
+                  return False
+              text = str(e)
+              if isinstance(e, ImportError) and "does not define module export function" in text:
+                  return True  # a ctypes library named like an extension module
+              if isinstance(e, SystemError) and "failed without raising an exception" in text:
+                  return True  # the same, on Windows
+              return interpreters_own(e)
+
+          module = None
+          loaded = []
+          gil = getattr(sys, "_is_gil_enabled", None)
+          with warnings.catch_warnings(record=True) as caught:
+              warnings.simplefilter("always")
+              for m in names:
+                  try:
+                      importlib.import_module(m)
+                  except Exception as e:
+                      if not excused(e):
+                          raise
+                      continue
+                  loaded.append(m)
+          for w in caught:
+              found = re.search(r"has been enabled to load module '([A-Za-z0-9_.]{1,100})'", str(w.message))
+              if found and module is None:
+                  module = found.group(1)
+          print("WHEELGAP-LAB " + json.dumps({"gil_enabled": gil() if gil else None, "module": module, "loaded": loaded}))
+          """
+          GIL_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,9}", re.ASCII)
+
+
+          def gil_check(wheels, ft_python, work):
+              """(import_check, gil_enabled_after_import, gil_module) for the cp314t wheel: install it with its dependencies
+              into a fresh venv of the free-threaded interpreter, with PYTHON_GIL unset, then import its shallowest modules and
+              its extension modules (each in a fresh interpreter), as the build lab does. import_check is "ok", "failed",
+              "install failed" or "nothing to import"; the GIL fields are null unless it's "ok" and the wheel has an
+              extension module."""
+              env = {k: v for k, v in os.environ.items() if k != "PYTHON_GIL"}
+              env.update(PIP_DISABLE_PIP_VERSION_CHECK="1", PIP_NO_INPUT="1")
+              ours = sorted((w for w in wheels if TARGETS["freethreaded"]["wheel"].search(w.name)),
+                            key=lambda w: ("musllinux" in w.name, w.name))
+              venv = work / "ft-venv"
+              subprocess.run([ft_python, "-m", "venv", str(venv)], check=True, env=env, timeout=300)
+              python = str(venv / "bin" / "python")
+              probe = subprocess.run([python, "-c", "import sysconfig; print(sysconfig.get_config_var('Py_GIL_DISABLED'))"],
+                                     capture_output=True, text=True, env=env, timeout=60)
+              if probe.stdout.strip() != "1":
+                  raise SystemExit("FT_PYTHON isn't a free-threaded interpreter")
+              try:
+                  done = subprocess.run([python, "-m", "pip", "install", "--no-cache-dir", str(ours[0])], capture_output=True,
+                                        text=True, errors="replace", env=env, timeout=INSTALL_TIMEOUT)
+              except subprocess.TimeoutExpired:
+                  return "install failed", None, None
+              print((done.stdout + done.stderr)[-3000:])
+              if done.returncode != 0:
+                  return "install failed", None, None
+              modules, extension_modules, extensions = wheel_modules(ours[0])
+              if not modules:
+                  return "nothing to import", None, None
+              names = work / "wheel-modules.json"
+              names.write_text(json.dumps(wheel_names(ours[0])), encoding="utf-8")
+              answers = []
+              for mode, wanted in (("top", modules), ("extensions", extension_modules)):
+                  if mode == "extensions" and not extensions:
+                      break
+                  try:
+                      c = subprocess.run([python, "-c", IMPORT_CHECK, mode, str(names), *wanted], capture_output=True, text=True,
+                                         errors="replace", env=env, timeout=IMPORT_TIMEOUT, cwd=work)
+                  except subprocess.TimeoutExpired:
+                      return "failed", None, None
+                  line = next((ln for ln in reversed(c.stdout.splitlines()) if ln.startswith("WHEELGAP-LAB ")), None)
+                  print((c.stdout + c.stderr)[-3000:])
+                  try:
+                      answer = json.loads(line.removeprefix("WHEELGAP-LAB ")) if line else None
+                  except ValueError:
+                      answer = None
+                  if c.returncode != 0 or not isinstance(answer, dict) or not answer.get("loaded"):
+                      return "failed", None, None
+                  answers.append(answer)
+              if not extensions:
+                  return "ok", None, None
+              on = [a for a in answers if a.get("gil_enabled")]
+              module = next((a["module"] for a in on if isinstance(a.get("module"), str)), None)
+              return "ok", bool(on), module if on and module and GIL_MODULE.fullmatch(module) else None
+
+
           def main():
               subdir = os.environ["SUBDIR"]
-              match, note = find_job("src")
+              target = os.environ["TARGET"]
+              spec = TARGETS[target]
+              match, note = find_job("src", spec["os"])
               env, applied, skipped, inputs, job = {}, [], [], {}, None
               if match:
                   file, job_id, workflow, job_data, step = match
-                  env, applied, skipped, inputs = collect(workflow, job_data, step)
+                  env, applied, skipped, inputs = collect(workflow, job_data, step, target)
                   job = f"{file}:{job_id}"
                   if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}\.ya?ml:[A-Za-z0-9_.-]{1,100}", job):
                       job, note = None, "the cibuildwheel job's file or id has unusual characters"
               package = subdir if subdir != "." else inputs.get("package-dir", ".")
               run_env = dict(os.environ)
               run_env.update(env)
-              run_env["CIBW_BUILD"] = os.environ["CIBW_BUILD"]  # ours, whatever the project sets
-              command = [sys.executable, "-m", "cibuildwheel", package, "--platform", "windows", "--archs", "ARM64",
+              run_env["CIBW_BUILD"] = spec["build"]  # ours, whatever the project sets
+              command = [sys.executable, "-m", "cibuildwheel", package, "--platform", spec["platform"], "--archs", spec["archs"],
                          "--output-dir", "../wheelhouse"]
               if "config-file" in inputs:
                   command += ["--config-file", inputs["config-file"]]
@@ -275,31 +516,42 @@ jobs:
                   code = subprocess.run(command, cwd="src", env=run_env, stdout=log_file, stderr=subprocess.STDOUT).returncode
               seconds = int(time.monotonic() - start)
               log = pathlib.Path("build.log").read_text(errors="replace")
-              wheels = sorted(p.name for p in pathlib.Path("wheelhouse").glob("*.whl")) if pathlib.Path("wheelhouse").is_dir() else []
+              found = sorted(pathlib.Path("wheelhouse").glob("*.whl")) if pathlib.Path("wheelhouse").is_dir() else []
+              wheels = [p.name for p in found]
               plain = [re.sub(r"\x1b\[[0-9;]*m", "", line).strip() for line in log.splitlines()]
               summaries = [line for line in plain if SUMMARY.fullmatch(line)]
+              built = outcome(code, log, wheels, target)
+              count = sum(1 for w in wheels if spec["wheel"].search(w))
+              checked, gil, gil_module = None, None, None
+              if target == "freethreaded" and built == "built":
+                  work = Path(tempfile.mkdtemp(prefix="gil-check-"))
+                  checked, gil, gil_module = gil_check([p.resolve() for p in found], os.environ["FT_PYTHON"], work)
               result = {
                   "schema": 1,
+                  "target": target,
                   "repo": os.environ["REPO"],
                   "sha": os.environ["SHA"],
                   "dir": subdir,
-                  "runner": "windows-11-arm",
+                  "runner": spec["runner"],
                   "cibuildwheel": str(cibuildwheel.__version__)[:80],
                   "exit_code": code,
                   "seconds": seconds,
                   "wheels": wheels[:20],
-                  "arm64_wheels": sum(1 for w in wheels if w.endswith("win_arm64.whl")),
+                  ("arm64_wheels" if target == "win_arm64" else "cp314t_wheels"): count,
                   # cibuildwheel prints this once per wheel when the project sets a test-command.
                   "tests_ran": "Testing wheel" in log,
                   "tests_passed": code == 0 and "Testing wheel" in log,
                   # The last pytest summary line ("==== 352 passed in 41.2s ===="), as plain text only, or null.
                   "tests_summary": re.sub(r"[^A-Za-z0-9 ,.:()=_-]", "", summaries[-1])[:120] if summaries else None,
-                  "outcome": outcome(code, log, wheels),
+                  "outcome": built,
                   "workflow_job": job,
                   "workflow_env_applied": applied,
                   "skipped_env": skipped,
                   "workflow_inputs": sorted(inputs),
                   "workflow_note": re.sub(r"[^A-Za-z0-9 ,.:()_/-]", "", note)[:300] if note else None,
+                  "import_check": checked,
+                  "gil_enabled_after_import": gil,
+                  "gil_module": gil_module,
               }
               pathlib.Path("result.json").write_text(json.dumps(result))
               print(json.dumps(result, indent=1))
@@ -338,20 +590,22 @@ jobs:
           python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           import json, os, pathlib, re
           rows = json.loads(os.environ["MATRIX"])["include"]
-          print("### Upstream proof on windows-11-arm\n")
-          print("| project | commit | PR | outcome | ARM64 wheels | own tests passed | seconds |")
-          print("|---|---|---|---|---|---|---|")
+          print("### Upstream proof\n")
+          print("| project | target | runner | commit | PR | outcome | wheels for the target | own tests passed | GIL after import | seconds |")
+          print("|---|---|---|---|---|---|---|---|---|---|")
           plain = lambda s, n=80: re.sub(r"[^A-Za-z0-9_./@:+ -]", "", str(s))[:n]
           for row in rows:
               f = pathlib.Path("results") / f"proof-{row['index']}" / "result.json"
               try:
                   r = json.loads(f.read_text())
-                  if (r["repo"], r["sha"], r["dir"]) != (row["repo"], row["sha"], row["dir"]):
+                  if (r["repo"], r["sha"], r["dir"], r.get("target")) != (row["repo"], row["sha"], row["dir"], row["target"]):
                       raise ValueError("result for another project")
                   passed = "yes" if r["tests_passed"] is True else ("no tests" if r["tests_ran"] is not True else "no")
                   pr = f"#{int(row['pr'])}" if row.get("pr") else ""
-                  print(f"| {plain(row['repo'])} | {row['sha'][:12]} | {pr} | {plain(r['outcome'])} | {int(r['arm64_wheels'])} | "
-                        f"{passed} | {int(r['seconds'])} |")
+                  count = int(r["cp314t_wheels"] if row["target"] == "freethreaded" else r["arm64_wheels"])
+                  gil = {True: "on", False: "off"}.get(r.get("gil_enabled_after_import"), "not checked")
+                  print(f"| {plain(row['repo'])} | {plain(row['target'])} | {plain(row['runner'])} | {row['sha'][:12]} | {pr} | "
+                        f"{plain(r['outcome'])} | {count} | {passed} | {gil} | {int(r['seconds'])} |")
               except Exception as e:
-                  print(f"| {plain(row['repo'])} | {row['sha'][:12]} | | no valid result ({plain(type(e).__name__)}) | | | |")
+                  print(f"| {plain(row['repo'])} | {plain(row['target'])} | | {row['sha'][:12]} | | no valid result ({plain(type(e).__name__)}) | | | | |")
           EOF

@@ -28,6 +28,20 @@ that it is plausible next to the committed one.
 
 Build-lab evidence comes from data/builds.json (targets "3.14 win-arm64" and "3.14t win-arm64"). `analyze` reads it,
 and build_windows_arm.py reads it again at publish time, so new lab results show without waiting for a refresh.
+
+`--target freethreaded` (before the command) does the same for free-threaded CPython 3.14, for build_free_threaded.py:
+
+    GITHUB_TOKEN=... python3 scripts/build_upstream_fixes.py --target freethreaded fetch data/timeline.json CACHE_DIR
+    uv run --no-project --with pyyaml==6.0.3 python scripts/build_upstream_fixes.py --target freethreaded analyze \\
+        data/timeline.json data/builds.json data/coverage.json CACHE_DIR data/upstream-fixes-freethreaded.json
+    python3 scripts/build_upstream_fixes.py --target freethreaded check NEW [--against COMMITTED]
+
+The candidates are `one_config_away.freethreaded`; the repo, files, archived/moved/unmaintained rules and statuses are
+shared. What differs: the fetch also reads Cargo.toml (PyO3's version), the issue search looks for pull requests that
+mention free-threading in their title or body (two searches, since GitHub allows five ORs a query), and the analysis
+(the "free-threaded" section below) reads cibuildwheel's build/skip selection and version, or maturin-action's
+interpreters and PyO3. Its file has `"target": "freethreaded"`, and one more status, gil-on. The default target,
+win_arm64, writes exactly what it did before targets existed (tests/upstream_fixtures/windows_records.json).
 """
 
 from __future__ import annotations
@@ -186,11 +200,11 @@ def write_atomic(path: Path, text: str) -> None:
     Path(out.name).replace(path)
 
 
-def candidates(timeline: dict, top: int = TOP) -> list[dict]:
-    """The top `top` of one_config_away.win_arm64 by rank, as {rank, name, version}."""
-    rows = (timeline.get("one_config_away") or {}).get("win_arm64")
+def candidates(timeline: dict, top: int = TOP, target: str = "win_arm64") -> list[dict]:
+    """The top `top` of one_config_away.<target> by rank, as {rank, name, version}."""
+    rows = (timeline.get("one_config_away") or {}).get(target)
     if not isinstance(rows, list):
-        sys.exit("build_upstream_fixes: data/timeline.json has no one_config_away.win_arm64 (rebuild it)")
+        sys.exit(f"build_upstream_fixes: data/timeline.json has no one_config_away.{target} (rebuild it)")
     out = []
     for row in sorted(rows, key=lambda r: (r["rank"], r["name"])):
         if isinstance(row.get("name"), str) and SAFE_NAME.fullmatch(row["name"]):
@@ -201,13 +215,15 @@ def candidates(timeline: dict, top: int = TOP) -> list[dict]:
 PROPRIETARY = re.compile(r"(?i)proprietary")
 
 
-def vendor_block(pypi: dict) -> str | None:
+def vendor_block(pypi: dict, target: str = "win_arm64") -> str | None:
     """Why a package with no source repo is blocked, from its PyPI data (fetch_one's `pypi`), or None.
 
-    A CUDA 12 package (NAME-cu12) whose CUDA 13 counterpart (NAME-cu13 or NAME) ships a win_arm64 wheel: NVIDIA builds
-    Windows on ARM for CUDA 13 only. Otherwise, a proprietary licence: a closed-source vendor build."""
+    For Windows on ARM, a CUDA 12 package (NAME-cu12) whose CUDA 13 counterpart (NAME-cu13 or NAME) ships a win_arm64
+    wheel: NVIDIA builds Windows on ARM for CUDA 13 only. Otherwise, a proprietary licence: a closed-source vendor
+    build."""
     counterpart = pypi.get("cuda13") or {}
-    if counterpart.get("win_arm64"):
+    wheel = TARGET_WHEEL[target]
+    if target == "win_arm64" and counterpart.get("win_arm64"):
         return (f"CUDA 12 has no Windows on ARM build; the CUDA 13 packages do ({counterpart['name']} "
                 f"{counterpart['version']} ships win_arm64)")  # fmt: skip
     who = str(pypi.get("author") or pypi.get("maintainer") or "the publisher").strip()[:60]
@@ -216,10 +232,10 @@ def vendor_block(pypi: dict) -> str | None:
     marked = [c for c in classifiers if PROPRIETARY.search(c)]
     # Proprietary only when the licence says so: its text, or (with no text) every licence classifier.
     if PROPRIETARY.search(text) or (not text and classifiers and len(marked) == len(classifiers)):
-        return f"closed-source vendor build (proprietary licence); only {who} can add a win_arm64 wheel"
+        return f"closed-source vendor build (proprietary licence); only {who} can add a {wheel} wheel"
     # A licence that is partly proprietary, with no source on PyPI and no repo linked: binaries only.
     if (marked or re.search(r"LicenseRef-", text)) and pypi.get("has_sdist") is False and not pypi.get("repo_linked"):
-        return f"binaries only (no sdist on PyPI, no source repo linked); only {who} can add a win_arm64 wheel"
+        return f"binaries only (no sdist on PyPI, no source repo linked); only {who} can add a {wheel} wheel"
     return None
 
 
@@ -227,14 +243,14 @@ def _version_key(version: str) -> tuple:
     return tuple(int(p) if p.isdigit() else 0 for p in re.split(r"[.+-]", version)[:4])
 
 
-def lab_results(builds: object) -> dict[str, dict[str, dict]]:
-    """{canonical name: {target: result}} for the Windows on ARM lab targets: per package and target, the result for
-    the newest version the lab built, the latest-dated one for that version."""
+def lab_results(builds: object, targets: tuple[str, ...] = LAB_TARGETS) -> dict[str, dict[str, dict]]:
+    """{canonical name: {target: result}} for these lab targets (the Windows on ARM ones by default): per package and
+    target, the result for the newest version the lab built, the latest-dated one for that version."""
     out: dict[str, dict[str, dict]] = {}
     if not isinstance(builds, dict) or not isinstance(builds.get("results"), list):
         return out
     for r in builds["results"]:
-        if not isinstance(r, dict) or r.get("target") not in LAB_TARGETS or not isinstance(r.get("name"), str):
+        if not isinstance(r, dict) or r.get("target") not in targets or not isinstance(r.get("name"), str):
             continue
         if not isinstance(r.get("version"), str):
             continue
@@ -284,9 +300,10 @@ def open_pull_requests(related: list[dict] | None) -> list[dict]:
     ]  # fmt: skip
 
 
-def final_status(change: str, lab: dict | None, related: list[dict] | None = None) -> str:
-    """The page's status: the upstream finding; an open pull request about Windows on ARM in the repo, which a new
-    one would duplicate; and for a diff, what the lab saw on windows-11-arm (Python 3.14)."""
+def final_status(change: str, lab: dict | None, related: list[dict] | None = None, target: str = "win_arm64") -> str:
+    """The page's status: the upstream finding; an open pull request about the platform in the repo, which a new
+    one would duplicate; and for a diff, what the lab saw (Windows on ARM: windows-11-arm, Python 3.14; free-threaded:
+    3.14t on Linux x86-64, where a build whose import turns the GIL back on is "gil-on")."""
     if change in PROPOSED_OVER and open_pull_requests(related):
         return "proposed"
     if change != "diff":
@@ -295,6 +312,8 @@ def final_status(change: str, lab: dict | None, related: list[dict] | None = Non
         return "ready-untested"
     if lab["kind"] == "works":
         return "ready"
+    if target == "freethreaded" and lab["kind"] == "gil":
+        return "gil-on"
     if lab["kind"] in ("pure", "partial"):  # built, but with no compiled module: no evidence the compiled part works
         return "ready-untested"
     return "lab-failed"
@@ -417,6 +436,28 @@ GITHUB_TREE = re.compile(
 )
 ANY_URL = re.compile(r"https?://[^\s)>\]]+")
 WHEEL_FILE = re.compile(r"([A-Za-z0-9_.]+)-([0-9][^-]*)-[^-]+-[^-]+-win_arm64\.whl")
+# Per target: the wheel a package is missing, and how its file is named on another index.
+TARGET_WHEEL = {"win_arm64": "win_arm64", "freethreaded": "cp314t"}
+ELSEWHERE_WHEEL = {
+    "win_arm64": WHEEL_FILE,
+    "freethreaded": re.compile(r"([A-Za-z0-9_.]+)-([0-9][^-]*)-cp314t-cp314t-[A-Za-z0-9_.]+\.whl"),
+}
+TARGET_NOUN = {"win_arm64": "Windows on ARM", "freethreaded": "free-threading"}
+CARGO_PATH = re.compile(r"(?:--manifest-path[ =]|manifest-path\s*=\s*)['\"]?([A-Za-z0-9._/-]{1,200}Cargo\.toml)")
+
+
+def cargo_paths(files: dict[str, str]) -> list[str]:
+    """The Cargo.toml files the workflows (maturin --manifest-path) and pyproject.toml ([tool.maturin] manifest-path)
+    name, as literal paths inside the repo."""
+    out = []
+    for path, text in files.items():
+        base = path.rpartition("/")[0] if path.endswith("pyproject.toml") else ""
+        for value in CARGO_PATH.findall(text):
+            value = value.strip("/").removeprefix("./")
+            full = f"{base}/{value}" if base and not path.startswith(".github/") else value
+            if SAFE_PATH.fullmatch(full) and ".." not in full.split("/") and full not in out:
+                out.append(full)
+    return out[:5]
 
 
 def pytorch_projects() -> set[str]:
@@ -474,8 +515,11 @@ def moved_to(meta: dict, readme: str) -> str | None:
     return None
 
 
-def fetch_one(fetcher: Fetcher, row: dict, search: bool = True, pytorch: set[str] | None = None) -> dict:
-    """One package's bundle: what analyze() reads."""
+def fetch_one(
+    fetcher: Fetcher, row: dict, search: bool = True, pytorch: set[str] | None = None, target: str = "win_arm64"
+) -> dict:
+    """One package's bundle: what analyze() reads. For the free-threaded target it also reads the Cargo.toml files a
+    maturin build names (PyO3's version), and searches for free-threading issues and pull requests instead."""
     bundle = {
         "name": row["name"],
         "rank": row["rank"],
@@ -509,7 +553,7 @@ def fetch_one(fetcher: Fetcher, row: dict, search: bool = True, pytorch: set[str
             index = f"{PYTORCH_INDEX}{canonical(row['name'])}/"
             status, body = fetcher.get(index, accept="text/html")
             if status == 200:
-                found = sorted({m.group(0) for m in WHEEL_FILE.finditer(urllib.parse.unquote(body))})
+                found = sorted({m.group(0) for m in ELSEWHERE_WHEEL[target].finditer(urllib.parse.unquote(body))})
                 bundle["pytorch"] = {"url": index, "files": found[:300]}
         repo, seen = pick_repo(info)
         bundle["repos_seen"] = seen
@@ -593,8 +637,13 @@ def fetch_one(fetcher: Fetcher, row: dict, search: bool = True, pytorch: set[str
         for path in [*configs, *extra_paths(list(bundle["files"].values()))]:
             if path not in bundle["files"] and path not in bundle["absent"]:
                 raw(path)
+        if target == "freethreaded":
+            cargo = ["Cargo.toml"] + ([f"{subdir}/Cargo.toml"] if subdir != "." else [])
+            for path in [*cargo, *cargo_paths(bundle["files"])]:
+                if path not in bundle["files"] and path not in bundle["absent"]:
+                    raw(path)
         if search:
-            bundle["related"] = related(fetcher, full)
+            bundle["related"] = related(fetcher, full, target)
         pushed = str(meta.get("pushed_at") or "")[:10]
         today = dt.date.today()
         if pushed and (today - dt.date.fromisoformat(pushed)).days > STALE_DAYS:
@@ -607,35 +656,72 @@ def fetch_one(fetcher: Fetcher, row: dict, search: bool = True, pytorch: set[str
 
 RELATED_TITLE = re.compile(r"(?i)\bwin(dows)?\b|win[_-]?arm|winarm")
 ARM_TITLE = re.compile(r"(?i)arm64|aarch64|\barm\b|windows-11-arm")
+# Free-threading in a title or body: the words, nogil, 3.13t/3.14t, cp313t/cp314t, or Py_GIL_DISABLED.
+FT_TEXT = re.compile(
+    r"(?i)free[- ]?thread(ed|ing)?|\bnogil\b|(?<![\w.])3\.1[3-9]t\b|\bcp31[3-9]t\b|\bPy_GIL_DISABLED\b|gil_used|"
+    r"\bthreaded (wheels?|builds?|python)\b"
+)
+# GitHub's search allows five AND/OR/NOT operators a query, so the free-threading terms take two searches.
+FT_QUERIES = (
+    'is:pr in:title,body free-threaded OR free-threading OR freethreading OR "free threading" OR nogil',
+    "is:pr in:title,body 3.13t OR 3.14t OR cp313t OR cp314t OR Py_GIL_DISABLED",
+)
+MAX_OPEN_FT = 8  # open free-threading pull requests whose files are read (a busy repo has several)
 
 
-def related(fetcher: Fetcher, full: str) -> list[dict]:
-    """Up to MAX_RELATED issues and pull requests whose title is about Windows on ARM, open ones first."""
-    query = f'repo:{full} in:title arm64 OR aarch64 OR win_arm64 OR "windows on arm" OR "windows arm"'
-    status, body = fetcher.get(f"{API}/search/issues?" + urllib.parse.urlencode({"q": query, "per_page": 30}))
-    if status != 200:
-        return []
+def related(fetcher: Fetcher, full: str, target: str = "win_arm64") -> list[dict]:
+    """Up to MAX_RELATED issues and pull requests whose title is about Windows on ARM, open ones first. For the
+    free-threaded target: pull requests whose title or body mentions free-threading, every open one up to
+    MAX_OPEN_FT, then closed and merged ones up to MAX_RELATED in all."""
+    if target == "freethreaded":
+        queries = [f"repo:{full} {q}" for q in FT_QUERIES]
+    else:
+        queries = [f'repo:{full} in:title arm64 OR aarch64 OR win_arm64 OR "windows on arm" OR "windows arm"']
+    items, seen = [], set()
+    for query in queries:
+        status, body = fetcher.get(f"{API}/search/issues?" + urllib.parse.urlencode({"q": query, "per_page": 30}))
+        if status != 200:
+            if target == "freethreaded":
+                raise OSError(f"the issue search for {full} failed (HTTP {status})")
+            return []
+        for item in json.loads(body).get("items") or []:
+            if isinstance(item, dict) and item.get("html_url") not in seen:
+                seen.add(item.get("html_url"))
+                items.append(item)
     out = []
-    for item in json.loads(body).get("items") or []:
+    for item in items:
         title, url, state = item.get("title"), item.get("html_url"), item.get("state")
         if not (isinstance(title, str) and isinstance(url, str) and state in ("open", "closed")):
             continue
-        if not (RELATED_TITLE.search(title) and ARM_TITLE.search(title)):
+        if target == "freethreaded":
+            if not (FT_TEXT.search(title) or FT_TEXT.search(str(item.get("body") or "")[:20_000])):
+                continue
+        elif not (RELATED_TITLE.search(title) and ARM_TITLE.search(title)):
             continue
         if not re.fullmatch(rf"https://github\.com/{re.escape(full)}/(issues|pull)/\d+", url, re.IGNORECASE):
             continue
         merged = bool((item.get("pull_request") or {}).get("merged_at"))
         user = item.get("user") if isinstance(item.get("user"), dict) else {}
+        bot = user.get("type") == "Bot" or str(user.get("login") or "").endswith("[bot]")
+        if target == "freethreaded":
+            # Bots that post as users (pyup-bot, pre-commit-ci): their release-note bodies mention free-threading.
+            bot = bot or bool(re.search(r"(?i)(-bot|^pre-commit-ci)$", str(user.get("login") or "")))
+            if (merged or state == "closed") and (bot or not FT_TEXT.search(title)):
+                continue  # a closed or merged one is listed only when it's about free-threading by its title
         out.append({
             "title": title[:200],
             "url": url,
             "state": "merged" if merged else state,
             "kind": "pull request" if item.get("pull_request") else "issue",
             "number": int(item.get("number") or 0),
-            "bot": user.get("type") == "Bot" or str(user.get("login") or "").endswith("[bot]"),
+            "bot": bot,
         })  # fmt: skip
     out.sort(key=lambda r: (r["state"] != "open", -r["number"]))
-    out = out[:MAX_RELATED]
+    if target == "freethreaded":
+        opened = [r for r in out if r["state"] == "open"][:MAX_OPEN_FT]
+        out = opened + [r for r in out if r["state"] != "open"][: max(0, MAX_RELATED - len(opened))]
+    else:
+        out = out[:MAX_RELATED]
     for r in out:  # which files an open pull request changes: does it touch the wheel build?
         if r["kind"] == "pull request" and r["state"] == "open" and not r["bot"]:
             status, body = fetcher.get(f"{API}/repos/{full}/pulls/{r['number']}/files?per_page=100")
@@ -663,8 +749,8 @@ def maintainer_activity(fetcher: Fetcher, full: str, since: str) -> str | None:
     return max(dates) if dates else None
 
 
-def fetch(timeline_path: Path, cache: Path, top: int = TOP) -> int:
-    rows = candidates(json.loads(timeline_path.read_text(encoding="utf-8")), top)
+def fetch(timeline_path: Path, cache: Path, top: int = TOP, target: str = "win_arm64") -> int:
+    rows = candidates(json.loads(timeline_path.read_text(encoding="utf-8")), top, target)
     token = os.environ.get("GITHUB_TOKEN") or None
     fetcher = Fetcher(cache, token)
     pytorch = pytorch_projects()
@@ -672,7 +758,7 @@ def fetch(timeline_path: Path, cache: Path, top: int = TOP) -> int:
     bundles.mkdir(parents=True, exist_ok=True)
     # Files in parallel would be quicker, but searches must be spaced out anyway; 4 workers keeps under the limits.
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(lambda row: fetch_one(fetcher, row, pytorch=pytorch), rows))
+        results = list(pool.map(lambda row: fetch_one(fetcher, row, pytorch=pytorch, target=target), rows))
     failed = [b for b in results if b["error"] and b["error"].startswith("fetch failed")]
     for bundle in results:
         write_atomic(bundles / f"{bundle['name']}.json", json.dumps(bundle))
@@ -1432,6 +1518,33 @@ def unified(path: str, old: str, new: str) -> str:
     return "\n".join(diff) + "\n"
 
 
+def cibw_uses_line(job: Job) -> int | None:
+    """The 0-based line of the job's `pypa/cibuildwheel@` reference, or None."""
+    first, last = job.workflow.job_lines(job.id)
+    for i, line in enumerate(job.workflow.lines):
+        if "pypa/cibuildwheel@" in line.lower() and first <= i <= last:
+            return i
+    return None
+
+
+def job_cibw_version(job: Job) -> str | None:
+    """The cibuildwheel version a job's build step names: the action's ref or its `# vX.Y.Z` comment, or a pin in a
+    run step (`pip install cibuildwheel==X`, in that step or another of the job)."""
+    step = job.cibw_step or {}
+    version = None
+    if isinstance(step.get("uses"), str):
+        at = cibw_uses_line(job)
+        version = cibw_version(job.workflow.lines[at] if at is not None else step["uses"])
+    elif isinstance(step.get("run"), str):
+        version = cibw_version("", step["run"])
+        if version is None:
+            # Installed in another step of the job: pip install cibuildwheel==X.
+            for other in job.steps:
+                if isinstance(other.get("run"), str) and CIBW_PIN.search(other["run"]):
+                    version = cibw_version("", other["run"])
+    return version
+
+
 def cibw_change(job: Job, files: dict[str, str], scan: dict[str, dict] | None = None) -> dict:
     """The diff (or Manual) for a cibuildwheel job."""
     workflow = job.workflow
@@ -1491,25 +1604,7 @@ def cibw_change(job: Job, files: dict[str, str], scan: dict[str, dict] | None = 
     verify(
         workflow.text, new_text, lambda d: d["jobs"][job.id]["strategy"]["matrix"][key].insert(after + 1, ARM_RUNNER)
     )
-    step = job.cibw_step or {}
-    version = None
-    if isinstance(step.get("uses"), str):
-        node = None
-        for i, line in enumerate(workflow.lines):
-            if (
-                "pypa/cibuildwheel@" in line.lower()
-                and job.workflow.job_lines(job.id)[0] <= i <= job.workflow.job_lines(job.id)[1]
-            ):
-                node = line
-                break
-        version = cibw_version(node or step["uses"])
-    elif isinstance(step.get("run"), str):
-        version = cibw_version("", step["run"])
-        if version is None:
-            # Installed in another step of the job: pip install cibuildwheel==X.
-            for other in job.steps:
-                if isinstance(other.get("run"), str) and CIBW_PIN.search(other["run"]):
-                    version = cibw_version("", other["run"])
+    version = job_cibw_version(job)
     summary = f"add {ARM_RUNNER} to matrix.{key} of job `{job.id}`"
     needs = None
     parsed = version_tuple(version) if version else None
@@ -1682,16 +1777,16 @@ def release_key(version: str) -> tuple[int, ...]:
     return tuple(int(p) for p in match.group(0).split(".")) if match else ()
 
 
-def released_elsewhere(bundle: dict) -> dict | None:
-    """The newest win_arm64 wheel on download.pytorch.org from the latest release's series (same major.minor, not
-    newer), as {url, version, file}, or None."""
+def released_elsewhere(bundle: dict, target: str = "win_arm64") -> dict | None:
+    """The newest wheel for the target (win_arm64, or cp314t) on download.pytorch.org from the latest release's series
+    (same major.minor, not newer), as {url, version, file}, or None."""
     index = bundle.get("pytorch") or {}
     latest = release_key(bundle["version"])
     if len(latest) < 2 or not isinstance(index.get("url"), str) or not SAFE_LINK.fullmatch(index["url"]):
         return None
     best = None
     for name in index.get("files") or []:
-        match = WHEEL_FILE.fullmatch(name)
+        match = ELSEWHERE_WHEEL[target].fullmatch(name)
         if not match or canonical(match.group(1)) != canonical(bundle["name"]):
             continue
         key = release_key(match.group(2))
@@ -1705,9 +1800,10 @@ def mentions_package(text: str, subdir: str, name: str) -> bool:
     return any(n and n in text for n in names)
 
 
-def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
+def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None, target: str = "win_arm64") -> dict:
     """One package's record (without lab evidence and status, which analyze() adds). `scan` is {canonical name:
-    {result, compiled, blockers} on 3.14 win-arm64} from the scan (scan_results())."""
+    {result, compiled, blockers} on 3.14 win-arm64} from the scan (scan_results()), for Windows on ARM only."""
+    noun = TARGET_NOUN[target]
     record = {
         "rank": bundle["rank"],
         "name": bundle["name"],
@@ -1734,15 +1830,15 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
     }
     if bundle.get("error"):
         return {**record, "change": "not-checked", "summary": one_line(str(bundle["error"]))}
-    elsewhere = released_elsewhere(bundle)
+    elsewhere = released_elsewhere(bundle, target)
     if elsewhere:
         return {**record, "change": "released-elsewhere",
                 "evidence": [{"text": elsewhere["file"], "url": elsewhere["url"], "path": elsewhere["url"], "line": None}],
-                "summary": f"win_arm64 wheels for {elsewhere['version']} are on download.pytorch.org "
+                "summary": f"{TARGET_WHEEL[target]} wheels for {elsewhere['version']} are on download.pytorch.org "
                            f"({elsewhere['url']}), not on PyPI"
                            + ("" if release_key(elsewhere["version"]) == release_key(bundle["version"])
                               else f" (PyPI's latest is {bundle['version']})")}  # fmt: skip
-    why = vendor_block(bundle.get("pypi") or {})
+    why = vendor_block(bundle.get("pypi") or {}, target)
     if why:  # a closed-source or CUDA 12 build, whatever repo PyPI links (NVIDIA/cutlass's DSL libraries)
         return {**record, "change": "blocked", "summary": f"blocked: {why}"}
     repo = bundle.get("repo")
@@ -1776,18 +1872,27 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
         if r.get("kind") == "pull request" and r.get("state") == "open":
             r["relevant"] = relevant_pr(r, read, record["subdir"])
             r.pop("files", None)
-            if not r["relevant"]:
+            # Free-threaded: found by its title or body, but counted only when its title is about it.
+            off_topic = target == "freethreaded" and not FT_TEXT.search(str(r.get("title") or ""))
+            if r["relevant"] and off_topic:
+                r["relevant"] = False
+                record["notes"].append(f"open pull request #{r.get('number')} isn't counted: only its description "
+                                       "mentions free-threading")  # fmt: skip
+            elif not r["relevant"]:
                 why = "a bot's sync" if r.get("bot") else "it doesn't change the wheel build"
                 record["notes"].append(f"open pull request #{r.get('number')} isn't counted: {why}")
         r.pop("bot", None)
     for r in record["related"]:
         if r.get("kind") == "pull request" and r.get("state") == "closed":
-            record["notes"].append(f"a pull request about Windows on ARM was closed without merging (#{r.get('number')}): "
+            record["notes"].append(f"a pull request about {noun} was closed without merging (#{r.get('number')}): "
                                    "find out why before proposing another")  # fmt: skip
         elif r.get("kind") == "pull request" and r.get("state") == "merged":
-            record["notes"].append(f"a pull request about Windows on ARM was merged (#{r.get('number')}): check what "
+            record["notes"].append(f"a pull request about {noun} was merged (#{r.get('number')}): check what "
                                    "it changed")  # fmt: skip
-    record = _analyze_repo(bundle, record, repo, scan)
+    if target == "freethreaded":
+        record = _analyze_repo_ft(bundle, record, repo)
+    else:
+        record = _analyze_repo(bundle, record, repo, scan)
     record["summary"] = one_line(record["summary"])
     record["notes"] = [one_line(n) for n in record["notes"]]
     reason = unmaintained(bundle)
@@ -1911,15 +2016,16 @@ def _analyze_repo(bundle: dict, record: dict, repo: dict, scan: dict[str, dict] 
     return {**record, **result, "change": "diff"}
 
 
-def add_lab(record: dict, lab: dict[str, dict[str, dict]]) -> dict:
+def add_lab(record: dict, lab: dict[str, dict[str, dict]], target: str = "win_arm64") -> dict:
     found = lab.get(canonical(record["name"]), {})
-    record["lab"] = {target: lab_summary(found.get(target)) for target in LAB_TARGETS}
-    record["status"] = final_status(record["change"], record["lab"][LAB_MAIN], record.get("related"))
+    targets, main = TARGET_LAB[target]
+    record["lab"] = {t: lab_summary(found.get(t)) for t in targets}
+    record["status"] = final_status(record["change"], record["lab"][main], record.get("related"), target)
     return record
 
 
-def counts(records: list[dict]) -> dict[str, int]:
-    out = dict.fromkeys(STATUSES, 0)
+def counts(records: list[dict], target: str = "win_arm64") -> dict[str, int]:
+    out = dict.fromkeys(TARGET_STATUSES[target], 0)
     for record in records:
         out[record["status"]] += 1
     return out
@@ -1952,19 +2058,20 @@ def scan_results(coverage: object) -> dict[str, dict]:
 
 
 def analyze(
-    timeline_path: Path, builds_path: Path, coverage_path: Path, cache: Path, out: Path, top: int = TOP
+    timeline_path: Path, builds_path: Path, coverage_path: Path, cache: Path, out: Path, top: int = TOP,
+    target: str = "win_arm64",
 ) -> dict:
     timeline = json.loads(timeline_path.read_text(encoding="utf-8"))
-    scan = scan_results(json.loads(coverage_path.read_text(encoding="utf-8")))
+    scan = scan_results(json.loads(coverage_path.read_text(encoding="utf-8"))) if target == "win_arm64" else {}
     # Final releases that shipped win_arm64 before the latest (the timeline's dropped.win_arm64).
     last_arm = {
         canonical(r["name"]): r["last_version"]
         for r in (timeline.get("dropped") or {}).get("win_arm64") or []
         if isinstance(r, dict) and isinstance(r.get("name"), str) and isinstance(r.get("last_version"), str)
     }
-    rows = candidates(timeline, top)
+    rows = candidates(timeline, top, target)
     builds = json.loads(builds_path.read_text(encoding="utf-8")) if builds_path.is_file() else None
-    lab = lab_results(builds)
+    lab = lab_results(builds, TARGET_LAB[target][0])
     records = []
     for row in rows:
         path = cache / "bundles" / f"{row['name']}.json"
@@ -1973,27 +2080,28 @@ def analyze(
         else:
             bundle = {**row, "error": "not fetched"}
         bundle.update({"rank": row["rank"], "version": row["version"]})
-        record = analyze_bundle(bundle, scan)
-        earlier = last_arm.get(canonical(record["name"]))
+        record = analyze_bundle(bundle, scan, target)
+        earlier = last_arm.get(canonical(record["name"])) if target == "win_arm64" else None
         if record["change"] == "done-upstream" and earlier:
             record["summary"] += f" (earlier releases did, up to {earlier})"
-        records.append(add_lab(record, lab))
+        records.append(add_lab(record, lab, target))
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     fetched = sorted(
         json.loads(p.read_text(encoding="utf-8")).get("fetched") or "" for p in (cache / "bundles").glob("*.json")
     )
     data = {
         "schema": SCHEMA,
+        **({"target": target} if target != "win_arm64" else {}),  # the Windows on ARM file predates targets
         "generated": now.isoformat(timespec="seconds"),
         "fetched": fetched[0] if fetched else None,
         "timeline_generated": timeline.get("generated"),
         "builds_updated": builds.get("updated") if isinstance(builds, dict) else None,
         "top": top,
-        "candidates": len((timeline.get("one_config_away") or {}).get("win_arm64") or []),
-        "method": METHOD.format(top=top),
-        "sources": SOURCES,
-        "statuses": STATUSES,
-        "counts": counts(records),
+        "candidates": len((timeline.get("one_config_away") or {}).get(target) or []),
+        "method": (METHOD if target == "win_arm64" else FT_METHOD).format(top=top),
+        "sources": SOURCES if target == "win_arm64" else FT_SOURCES,
+        "statuses": TARGET_STATUSES[target],
+        "counts": counts(records, target),
         "packages": records,
     }
     problems = check(data)
@@ -2001,6 +2109,622 @@ def analyze(
         sys.exit("build_upstream_fixes: " + "; ".join(problems[:10]))
     write_atomic(out, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
     return data
+
+
+# -- free-threaded CPython 3.14 (needs PyYAML) ---------------------------------------------------------------------
+#
+# The same repo, workflow and pull request reading as Windows on ARM; what differs is what the build config must say.
+# cibuildwheel (its changelog, and `--print-build-identifiers` of each release): 3.0.0 added CPython 3.14, behind
+# `enable = ["cpython-prerelease"]`; from 3.1.0, 3.14 and its free-threaded build (cp314t) are built by default; 4.0.0
+# removed the `cpython-freethreading` enable group (4.3.5 refuses it). So a pin of 3.1.0 or later builds cp314t
+# unless the build or skip selection leaves it out. maturin-action builds the interpreters its args name (-i), or
+# with --find-interpreter every one it finds, which on Linux includes 3.14t (its README); PyO3 builds free-threaded
+# extensions from 0.23.
+
+FT_LAB_TARGETS = ("3.14t linux-x86_64", "3.14t win-arm64")
+FT_LAB_MAIN = "3.14t linux-x86_64"
+FT_STATUSES = {
+    "ready": "ready",
+    "ready-untested": "ready, untested",
+    "gil-on": "ready, GIL turns on",
+    "lab-failed": "lab build failed",
+    **{k: v for k, v in STATUSES.items() if k not in ("ready", "ready-untested", "lab-failed")},
+}
+TARGET_STATUSES = {"win_arm64": STATUSES, "freethreaded": FT_STATUSES}
+TARGET_LAB = {"win_arm64": (LAB_TARGETS, LAB_MAIN), "freethreaded": (FT_LAB_TARGETS, FT_LAB_MAIN)}
+CIBW_314 = (3, 0, 0)  # the first cibuildwheel with CPython 3.14 (as a pre-release)
+CIBW_FT_DEFAULT = (3, 1, 0)  # the first that builds 3.14t by default
+CIBW_NO_FT_ENABLE = (4, 0, 0)  # removed the cpython-freethreading enable group
+PYO3_FT = (0, 23)  # the first PyO3 that builds for free-threaded Python
+PYO3_SAFE_DEFAULT = (0, 28)  # from here a #[pymodule] declares it doesn't need the GIL unless it says gil_used = true
+NEWEST = (999, 999, 999)
+FT_PLATFORMS = ("manylinux_x86_64", "manylinux_aarch64", "musllinux_x86_64", "macosx_arm64", "macosx_x86_64",
+                "win_amd64", "win_arm64")  # fmt: skip
+FT_IDS = [f"cp314t-{p}" for p in FT_PLATFORMS]
+PY314_IDS = [f"cp314-{p}" for p in FT_PLATFORMS]
+FT_SOURCES = {
+    "cibuildwheel_enable": "https://cibuildwheel.pypa.io/en/stable/options/#enable",
+    "cibuildwheel_build_skip": "https://cibuildwheel.pypa.io/en/stable/options/#build-skip",
+    "cibuildwheel_changelog": "https://cibuildwheel.pypa.io/en/stable/changelog/",
+    "cpython_extensions": "https://docs.python.org/3/howto/free-threading-extensions.html",
+    "cpython_python": "https://docs.python.org/3/howto/free-threading-python.html",
+    "pyo3_free_threading": "https://pyo3.rs/main/free-threading.html",
+    "maturin_action": "https://github.com/PyO3/maturin-action#readme",
+    "free_threading_ci": "https://py-free-threading.github.io/ci/",
+}
+FT_METHOD = (
+    "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a CPython 3.14 wheel "
+    "(cp314, or abi3 from a CPython tag up to cp314) and neither a cp314t nor an abi3t wheel (one_config_away."
+    "freethreaded in data/timeline.json), the top {top} by rank. The repo, its files at the default branch's HEAD "
+    "commit, and the archived, moved and unmaintained rules are the Windows on ARM page's. Blocked: a closed-source "
+    "vendor build (a proprietary licence and no source repo), or an archived repo with no new home. The builder is "
+    "cibuildwheel or maturin (PyO3/maturin-action) in a job of a workflow that publishes (or, if none publishes, any "
+    "job that runs them), otherwise custom. cibuildwheel: 3.1.0 and later build CPython 3.14t by default, 3.0 needed "
+    "pre-release flags, older releases have no 3.14; so the change is done upstream when the pinned version is 3.1.0 "
+    "or later and its build and skip selection (environment CIBW_BUILD and CIBW_SKIP, or [tool.cibuildwheel] in "
+    "pyproject.toml or its config file) leaves cp314t in. A diff is given only for a clean literal edit of that "
+    "selection: removing the skip patterns that leave out cp314t (such as *t-* or cp3??t-*), or adding cp314t-* next "
+    "to cp314-* in a build list, and only if the edited file still parses and loads to the original with exactly "
+    "that change. maturin-action: done upstream when its args name a 3.14t interpreter, or --find-interpreter on a "
+    "Linux runner (where maturin-action finds 3.14t without setup), with PyO3 0.23 or later; a diff only adds "
+    "python3.14t next to python3.14 in a literal -i list on Linux runners. Anything else is described in words. A "
+    "build isn't the whole change: each extension module must declare it doesn't need the GIL (Py_mod_gil with "
+    "Py_MOD_GIL_NOT_USED, or PyO3's gil_used = false, the default from PyO3 0.28), or importing it turns the GIL back "
+    "on. Lab evidence is the wheelgap build lab's sdist build and import on free-threaded 3.14t (Linux x86-64, and "
+    "windows-11-arm), with whether the import kept the GIL off (data/builds.json), not a run of the project's own "
+    "workflow. Pull requests are searched for free-threading in their title or body (free-threaded, nogil, 3.13t, "
+    "3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like); a repo with an open one whose title is about it and that "
+    "changes the wheel build (a workflow, CI, packaging or top-level build file; not a bot's) has status proposed "
+    "when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or "
+    "unmaintained finding keeps its own status. Closed and merged ones are listed only when their title is about it."
+)
+# Job and workflow names of builds that aren't the main release; a free-threaded job is one of ours here.
+FT_SECONDARY = re.compile(r"(?i)pypy|pre-?release|rocm|cuda|win32|\b32\b|test|svn|\bdev\b|-rc\b|_rc\b|nightly|debug")
+LINUX_RUNNER = re.compile(r"(?i)ubuntu|linux")
+FT_INTERPRETER = re.compile(r"(?<![\w.])(?:python)?3\.14t(?![\w.])")
+PY314_INTERPRETER = re.compile(r"(?<![\w.])(python)?3\.14(?![\w.t])")
+
+
+def cibw_floor(job: Job) -> tuple[tuple[int, ...] | None, str | None]:
+    """(the oldest cibuildwheel version a job can run, as a tuple, or None if it can't be read; how it's named).
+    An exact pin or the action's ref is that version (a floating tag, v3, means its newest); `>=` or an unpinned
+    install (pip, pipx run, uvx) gets the newest release."""
+    step = job.cibw_step or {}
+    if isinstance(step.get("uses"), str):
+        version = job_cibw_version(job)
+        return (version_tuple(version) if version else None), version
+    runs = "\n".join(str(s.get("run")) for s in job.steps if isinstance(s.get("run"), str))
+    match = re.search(r"cibuildwheel\s*(==|~=|>=)\s*v?(\d+(?:\.\d+){0,2})(?![\d.])", runs)
+    if match:
+        op, version = match.groups()
+        parts = version_tuple(version)
+        if op == "==":
+            return parts, version
+        if op == "~=":
+            kept = len(version.split(".")) - 1
+            return tuple(list(parts)[:kept] + [999] * (3 - kept)), f"~={version}"
+        return NEWEST, f">={version}"
+    if re.search(r"(?m)\b(pip3?\s+install|pipx\s+(run|install)|uvx|uv\s+tool\s+(run|install))\b[^\n#]*(?<![\w-])"
+                 r"cibuildwheel(?![\w.=<>~!-])", runs):  # fmt: skip
+        return NEWEST, "unpinned"
+    return None, None
+
+
+def selection(env: dict, tool: dict) -> tuple[list[str], list[str], str, str]:
+    """(build, skip, where build is set, where skip is set) as cibuildwheel reads them: the environment replaces
+    [tool.cibuildwheel]. Raises Manual for an expression, or a platform table that sets them."""
+    for key in ("CIBW_BUILD", "CIBW_SKIP", "CIBW_ENABLE"):
+        if isinstance(env.get(key), str) and EXPR.search(env[key]):
+            raise Manual(f"{key} is set from a workflow expression (`{one_line(env[key], 80)}`), so this check can't "
+                         "read which builds it selects")  # fmt: skip
+    for platform in ("linux", "macos", "windows"):
+        table = tool.get(platform) if isinstance(tool.get(platform), dict) else {}
+        if "build" in table or "skip" in table:
+            raise Manual(f"[tool.cibuildwheel.{platform}] sets its own build or skip, which this check doesn't read")
+    build_where = "CIBW_BUILD" if "CIBW_BUILD" in env else ("build" if "build" in tool else "")
+    skip_where = "CIBW_SKIP" if "CIBW_SKIP" in env else ("skip" if "skip" in tool else "")
+    build = words(env["CIBW_BUILD"]) if build_where == "CIBW_BUILD" else words(tool.get("build"))
+    skip = words(env["CIBW_SKIP"]) if skip_where == "CIBW_SKIP" else words(tool.get("skip"))
+    return build, skip, build_where, skip_where
+
+
+def chosen(build: list[str], skip: list[str], identifier: str) -> bool:
+    return (not build or selects(build, identifier)) and not selects(skip, identifier)
+
+
+def ft_skips(skip: list[str]) -> list[str]:
+    """The skip patterns that leave out a cp314t build and no cp314 one."""
+    return [p for p in skip if any(selects([p], i) for i in FT_IDS) and not any(selects([p], i) for i in PY314_IDS)]
+
+
+def edit_words(text: str, remove: list[str], add_after: str | None, new: str | None) -> str:
+    """Space-separated words in `text` with `remove` taken out (each with one separator), or `new` added after
+    `add_after`, keeping the rest of the spacing. Raises Manual if `add_after` isn't one of the words."""
+    parts = re.split(r"(\s+)", text)
+    if add_after is not None:
+        if add_after not in parts:
+            raise Manual(f"`{add_after}` isn't a word of its own there")
+        at = parts.index(add_after)
+        return "".join(parts[: at + 1] + [" ", new] + parts[at + 1 :])
+    out: list[str] = []
+    drop_space = False
+    for part in parts:
+        if part in remove:
+            if out and out[-1].isspace():
+                out.pop()
+            elif not out or not "".join(out).strip():
+                drop_space = True  # at the start: drop the separator after it instead
+            continue
+        if drop_space and part.isspace():
+            drop_space = False
+            continue
+        drop_space = drop_space and not part
+        out.append(part)
+    return "".join(out)
+
+
+def toml_selection_edit(
+    path: str, text: str, key: str, remove: list[str], add_after: str | None, new: str | None
+) -> tuple[str, int]:
+    """(the TOML text with [tool.cibuildwheel] `key` edited, 0-based line of the edit). Literal values only: a string
+    of space-separated words, or an array of strings (one line, or one item per line). Raises Manual otherwise, or
+    if the result doesn't load to the original with exactly that change."""
+    lines = text.split("\n")
+    table, found = None, None
+    for i, line in enumerate(lines):
+        header = re.fullmatch(r"\s*\[\s*([A-Za-z0-9_.\"' -]+?)\s*\]\s*(#.*)?", line)
+        if header:
+            table = header.group(1).replace('"', "").replace("'", "").replace(" ", "")
+            continue
+        if table == "tool.cibuildwheel" and re.match(rf"\s*{key}\s*=", line):
+            found = i
+            break
+    if found is None:
+        raise Manual(f"the {key} setting in {path} isn't a plain `{key} = ...` line under [tool.cibuildwheel]")
+    old_value = tomllib.loads(text)["tool"]["cibuildwheel"][key]
+    line = lines[found]
+    code = code_part(line)
+    value = code.split("=", 1)[1].strip()
+    if isinstance(old_value, str):
+        quote = value[:1]
+        if quote not in ("'", '"') or value[-1:] != quote or "\\" in value or value.count(quote) != 2:
+            raise Manual(f"the {key} setting in {path} isn't a simple string")
+        inner = edit_words(value[1:-1], remove, add_after, new)
+        expected = inner
+        if not inner.strip():
+            del lines[found]
+            expected = None
+        else:
+            start = line.index(value)
+            lines[found] = line[:start] + quote + inner + quote + line[start + len(value) :]
+    elif isinstance(old_value, list):
+        items = [w for w in old_value if isinstance(w, str)]
+        if len(items) != len(old_value) or any(" " in w for w in items):
+            raise Manual(f"the {key} list in {path} has items that aren't single patterns")
+        if add_after is not None:
+            expected = items[: items.index(add_after) + 1] + [new] + items[items.index(add_after) + 1 :]
+        else:
+            expected = [w for w in items if w not in remove]
+        if value.startswith("[") and value.endswith("]"):  # one line
+            if not expected:
+                del lines[found]
+                expected = None
+            else:
+                quote = '"' if '"' in value else "'"
+                body = ", ".join(f"{quote}{w}{quote}" for w in expected)
+                start = line.index(value)
+                lines[found] = line[:start] + "[" + body + "]" + line[start + len(value) :]
+        elif value == "[":
+            end = next((j for j in range(found + 1, min(len(lines), found + 200))
+                        if code_part(lines[j]).strip().startswith("]")), None)  # fmt: skip
+            if end is None or not expected:
+                raise Manual(f"the {key} list in {path} couldn't be edited cleanly")
+            if add_after is not None:
+                at = next((j for j in range(found + 1, end)
+                           if re.fullmatch(rf"\s*['\"]{re.escape(add_after)}['\"]\s*,?\s*", code_part(lines[j]))), None)  # fmt: skip
+                if at is None:
+                    raise Manual(f"`{add_after}` in {path} doesn't have a line of its own")
+                lines.insert(at + 1, lines[at].replace(add_after, new, 1))
+            else:
+                keep = []
+                for j in range(found + 1, end):
+                    item = re.fullmatch(r"\s*['\"]([^'\"]+)['\"]\s*,?\s*", code_part(lines[j]))
+                    if item and item.group(1) in remove:
+                        continue
+                    if not item and code_part(lines[j]).strip() and not code_part(lines[j]).strip().startswith("#"):
+                        raise Manual(f"the {key} list in {path} doesn't have one pattern per line")
+                    keep.append(lines[j])
+                lines[found + 1 : end] = keep
+        else:
+            raise Manual(f"the {key} list in {path} couldn't be edited cleanly")
+    else:
+        raise Manual(f"the {key} setting in {path} isn't a string or a list")
+    new_text = "\n".join(lines)
+    want = copy.deepcopy(tomllib.loads(text))
+    if expected is None:
+        del want["tool"]["cibuildwheel"][key]
+    else:
+        want["tool"]["cibuildwheel"][key] = expected
+    try:
+        got = tomllib.loads(new_text)
+    except tomllib.TOMLDecodeError as error:
+        raise Manual(f"the edited {path} doesn't parse") from error
+    if got != want:
+        raise Manual(f"the edited {path} doesn't load to the original with only that change")
+    return new_text, found
+
+
+def env_scope(job: Job, key: str) -> list[str] | None:
+    """The YAML path of the env mapping that sets `key` last (step, then job, then workflow), or None."""
+    steps = job.data.get("steps") if isinstance(job.data.get("steps"), list) else []
+    at = next((i for i, step in enumerate(steps) if step is job.cibw_step), None)
+    if at is not None and isinstance((job.cibw_step or {}).get("env"), dict) and key in job.cibw_step["env"]:
+        return ["jobs", job.id, "steps", at, "env"]
+    if isinstance(job.data.get("env"), dict) and key in job.data["env"]:
+        return ["jobs", job.id, "env"]
+    if isinstance(job.workflow.data.get("env"), dict) and key in job.workflow.data["env"]:
+        return ["env"]
+    return None
+
+
+def yaml_node(node, path: list):
+    import yaml
+
+    for part in path:
+        if isinstance(part, int):
+            node = node.value[part] if isinstance(node, yaml.SequenceNode) and part < len(node.value) else None
+        else:
+            node = child(node, part)
+        if node is None:
+            return None
+    return node
+
+
+def yaml_selection_edit(
+    workflow: Workflow, path: list, key: str, remove: list[str], add_after: str | None, new: str | None
+) -> tuple[str, int]:
+    """(the workflow text with env `key` at `path` edited, its 0-based line). A one-line scalar only, and the edited
+    file must load to the original with exactly that value changed."""
+    import yaml
+
+    node = yaml_node(workflow.node, [*path, key])
+    if not isinstance(node, yaml.ScalarNode) or node.start_mark.line != node.end_mark.line or node.style in ("|", ">"):
+        raise Manual(f"{key} in {workflow.path} isn't a one-line value")
+    line = workflow.lines[node.start_mark.line]
+    raw = line[node.start_mark.column : node.end_mark.column]
+    quote = node.style if node.style in ("'", '"') else ""
+    inner = raw[1:-1] if quote else raw
+    if "\\" in inner or (quote == "'" and "''" in inner) or inner != node.value:
+        raise Manual(f"{key} in {workflow.path} has escapes, so it isn't edited here")
+    edited = edit_words(inner, remove, add_after, new)
+    lines = workflow.lines[:]
+    if not edited.strip():  # nothing left: remove the setting's line
+        if not re.fullmatch(rf"\s*{re.escape(key)}\s*:\s*{re.escape(raw)}\s*(#.*)?\r?", line):
+            raise Manual(f"{key} in {workflow.path} would be left empty, and it doesn't have a line of its own")
+        del lines[node.start_mark.line]
+    else:
+        lines[node.start_mark.line] = (line[: node.start_mark.column] + quote + edited + quote
+                                       + line[node.end_mark.column :])  # fmt: skip
+    new_text = "\n".join(lines)
+
+    def change(data):
+        target = data
+        for part in path:
+            target = target[part]
+        if edited.strip():
+            target[key] = edited
+        else:
+            del target[key]
+
+    verify(workflow.text, new_text, change)
+    return new_text, node.start_mark.line
+
+
+FT_COMMENT = re.compile(r"(?i)free[- ]?thread|\bnogil\b|\bGIL\b|3\.1[345]t|cp3\S*t\b|t-\*|thread")
+
+
+def nearby_comments(text: str, line: int) -> list[str]:
+    """Comments on a line and the comment lines just above it that are about free-threading: often why a build is
+    skipped."""
+    lines = text.split("\n")
+    out = []
+    comment = lines[line][len(code_part(lines[line])) :].strip()
+    if comment:
+        out.append(comment)
+    j = line - 1
+    while j >= 0 and lines[j].strip().startswith("#") and len(out) < 4:
+        out.insert(0, lines[j].strip())
+        j -= 1
+    return [one_line(c, 200) for c in out if FT_COMMENT.search(c)]
+
+
+class FtFinding:
+    """One build job's free-threaded finding: done, a diff, or Manual words."""
+
+    def __init__(self, job: Job, kind: str, summary: str, **extra):
+        self.job, self.kind, self.summary, self.extra = job, kind, summary, extra
+
+
+def cibw_ft(job: Job, files: dict[str, str], repo: dict) -> FtFinding:
+    """What one cibuildwheel job needs to build cp314t. Raises Manual for words."""
+    where = job.where
+    step = job.cibw_step or {}
+    run = step.get("run") if isinstance(step.get("run"), str) else ""
+    inputs = step.get("with") if isinstance(step.get("with"), dict) else {}
+    if inputs.get("only") or re.search(r"--only\b", run):
+        raise Manual(f"{where} builds a single identifier (`only`), which this check doesn't change")
+    floor, named = cibw_floor(job)
+    env, tool, notes, _ = cibw_options(files, job)
+    build, skip, build_where, skip_where = selection(env, tool)
+    enable = [w for w in words(env.get("CIBW_ENABLE")) + words(tool.get("enable"))]
+    builds_314 = any(chosen(build, skip, i) for i in PY314_IDS)
+    builds_ft = any(chosen(build, skip, i) for i in FT_IDS)
+    version = f"cibuildwheel {named}" if named and named not in ("unpinned",) else "an unpinned cibuildwheel"
+    if not named:
+        version = "cibuildwheel (its version couldn't be read)"
+    if not builds_314:
+        raise Manual(f"by its build and skip settings, {where} doesn't build CPython 3.14 (build "
+                     f"`{' '.join(build) or '*'}`, skip `{' '.join(skip) or '-'}`), so the 3.14 wheels come from "
+                     "somewhere this check doesn't read")  # fmt: skip
+    if builds_ft:
+        if floor is None:
+            raise Manual(f"nothing in the build or skip settings of {where} leaves cp314t out, but the cibuildwheel "
+                         "version couldn't be read: 3.1.0 and later build 3.14t by default")  # fmt: skip
+        if floor >= CIBW_NO_FT_ENABLE and "cpython-freethreading" in enable:
+            raise Manual(f"{where} runs {version} with `cpython-freethreading` in enable, a group cibuildwheel 4.0.0 "
+                         "removed (3.14t is built by default): remove it from enable")  # fmt: skip
+        if floor >= CIBW_FT_DEFAULT or (floor >= CIBW_314 and {"cpython-prerelease", "cpython-freethreading"} <= set(enable)):
+            at = cibw_uses_line(job)
+            evidence = []
+            if at is not None:
+                evidence.append({"text": job.workflow.lines[at].strip()[:200], "url": blob_url(repo, job.workflow.path, at + 1),
+                                 "path": job.workflow.path, "line": at + 1})  # fmt: skip
+            return FtFinding(job, "done", f"already on {repo['default_branch']}: {where} runs {version}, which builds "
+                             "3.14t by default, and its build and skip settings leave cp314t in; the latest PyPI "
+                             "release doesn't have a cp314t wheel", evidence=evidence, version=named, notes=notes)  # fmt: skip
+        if floor >= CIBW_314:
+            raise Manual(f"{where} runs {version}, which builds 3.14t only with `enable = [\"cpython-prerelease\", "
+                         "\"cpython-freethreading\"]`: update it to 3.1.0 or later, the first release that builds "
+                         "3.14t by default")  # fmt: skip
+        raise Manual(f"{where} runs {version}, older than 3.0.0, the first release with CPython 3.14: update it to "
+                     "3.1.0 or later, the first that builds 3.14t by default (the 3.14 wheels on PyPI must come "
+                     "from somewhere else)")  # fmt: skip
+    # cp314 is built and cp314t isn't: the selection leaves it out.
+    patterns = ft_skips(skip)
+    add_after = new = None
+    if patterns and not (build and not any(selects(build, i) for i in FT_IDS)):
+        what, words_needed = skip_where, f"remove `{' '.join(patterns)}` from the cibuildwheel skip setting"
+    elif build and "cp314-*" in build and not patterns:
+        what, add_after, new = build_where, "cp314-*", "cp314t-*"
+        words_needed = "add `cp314t-*` next to `cp314-*` in the cibuildwheel build setting"
+    else:
+        raise Manual(f"the build selection of {where} (build `{' '.join(build) or '*'}`, skip "
+                     f"`{' '.join(skip) or '-'}`) leaves out every cp314t build: it must allow `cp314t-*`")  # fmt: skip
+    if floor is not None and floor < CIBW_FT_DEFAULT:
+        raise Manual(f"{words_needed}, and update cibuildwheel from {named} to 3.1.0 or later, the first release that "
+                     "builds 3.14t by default")  # fmt: skip
+    if floor is None:
+        notes.append("the cibuildwheel version couldn't be read: 3.1.0 and later build 3.14t by default")
+    if what.startswith("CIBW_"):
+        scope = env_scope(job, what)
+        if scope is None:
+            raise Manual(f"{words_needed} (in {where})")
+        path, old_text = job.workflow.path, job.workflow.text
+        try:
+            new_text, line = yaml_selection_edit(job.workflow, scope, what, patterns, add_after, new)
+        except Manual as why:
+            raise Manual(f"{words_needed} ({path}; no diff: {why})") from why
+    else:
+        inputs_dir = str(inputs.get("package-dir") or ".").strip("/").removeprefix("./") or "."
+        config_file = inputs.get("config-file") or env.get("CIBW_CONFIG_FILE")
+        sources = []
+        if isinstance(config_file, str) and config_file.strip():
+            sources.append(config_file.replace("{package}", inputs_dir).strip("/").removeprefix("./"))
+        sources.append("pyproject.toml" if inputs_dir == "." else f"{inputs_dir}/pyproject.toml")
+        path = next((s for s in sources if s in files and what in
+                     ((tomllib.loads(files[s]).get("tool") or {}).get("cibuildwheel") or {})), None)  # fmt: skip
+        if path is None:
+            raise Manual(f"{words_needed} (in {where})")
+        old_text = files[path]
+        if BAD_BREAKS.search(old_text):
+            raise Manual(f"{words_needed} ({path} has unusual line breaks, so no diff)")
+        try:
+            new_text, line = toml_selection_edit(path, old_text, what, patterns, add_after, new)
+        except Manual as why:
+            raise Manual(f"{words_needed} ({path}; no diff: {why})") from why
+    for comment in nearby_comments(old_text, line):
+        notes.append(f"a comment there says `{comment}`: check why first")
+    diff = unified(path, old_text, new_text)
+    if len(diff.encode()) > MAX_DIFF_BYTES:
+        raise Manual("the diff came out too large to be the small change it should be")
+    return FtFinding(job, "diff", f"{words_needed} ({path}); {version} then builds 3.14t by default"
+                     if floor is not None else f"{words_needed} ({path})", diff=diff, path=path,
+                     notes=notes, version=named)  # fmt: skip
+
+
+def pyo3_dependency(files: dict[str, str], subdir: str) -> tuple[tuple[int, int] | None, str, str, list[str]]:
+    """(PyO3's minor version, as written, the Cargo.toml it's in, its abi3 features) from the Cargo.toml files read:
+    the package's directory first, then any a workflow or pyproject names, then the root (for workspace = true)."""
+    paths = [p for p in files if p == "Cargo.toml" or p.endswith("/Cargo.toml")]
+    order = sorted(paths, key=lambda p: (p != f"{subdir}/Cargo.toml", p == "Cargo.toml", p))
+    root = {}
+    if "Cargo.toml" in files:
+        try:
+            root = tomllib.loads(files["Cargo.toml"])
+        except tomllib.TOMLDecodeError:
+            root = {}
+    for path in order:
+        try:
+            data = tomllib.loads(files[path])
+        except tomllib.TOMLDecodeError:
+            continue
+        dep = (data.get("dependencies") or {}).get("pyo3")
+        if dep is None:
+            continue
+        features = []
+        if isinstance(dep, dict) and dep.get("workspace") is True:
+            features += [f for f in dep.get("features") or [] if isinstance(f, str)]
+            dep = ((root.get("workspace") or {}).get("dependencies") or {}).get("pyo3")
+        if isinstance(dep, dict):
+            features += [f for f in dep.get("features") or [] if isinstance(f, str)]
+            dep = dep.get("version")
+        if not isinstance(dep, str):
+            return None, "", path, []
+        match = re.search(r"(\d+)\.(\d+)", dep)
+        return ((int(match.group(1)), int(match.group(2))) if match else None), dep.strip()[:40], path, \
+            [f for f in features if f.startswith("abi3")]
+    return None, "", "", []
+
+
+def is_linux_job(job: Job) -> bool:
+    runners = job.runners()
+    return bool(runners) and all(LINUX_RUNNER.search(str(r)) for r in runners)
+
+
+def maturin_ft(job: Job, files: dict[str, str], repo: dict, subdir: str) -> FtFinding:
+    """What one maturin-action job needs to build cp314t. Raises Manual for words."""
+    where = job.where
+    minor, written, cargo, abi3 = pyo3_dependency(files, subdir)
+    inputs = (job.cibw_step or {}).get("with") if isinstance((job.cibw_step or {}).get("with"), dict) else {}
+    args = inputs.get("args") if isinstance(inputs.get("args"), str) else ""
+    notes = []
+    if not cargo:
+        raise Manual(f"{where} builds with maturin, but no pyo3 dependency was found in the Cargo.toml files read, so "
+                     "this check gives no instruction")  # fmt: skip
+    if minor is None:
+        raise Manual(f"PyO3's version in {cargo} couldn't be read")
+    if minor < PYO3_FT:
+        raise Manual(f"PyO3 is {written} ({cargo}): free-threaded builds need PyO3 0.23 or later, so update it first, "
+                     "then add a 3.14t interpreter to the maturin build")  # fmt: skip
+    if abi3:
+        raise Manual(f"PyO3's `{abi3[0]}` feature ({cargo}) builds one abi3 wheel, which free-threaded Python can't "
+                     "use; PyO3 ignores the abi3 setting (with a warning) when it builds for a free-threaded "
+                     "interpreter, so a separate 3.14t build gives a cp314t wheel next to it")  # fmt: skip
+    if minor < PYO3_SAFE_DEFAULT:
+        notes.append(f"PyO3 {written} assumes a module needs the GIL unless it says `#[pymodule(gil_used = false)]` "
+                     "(the default changed in 0.28): without that, importing it turns the GIL back on")  # fmt: skip
+    if EXPR.search(args):
+        raise Manual(f"maturin-action's args in {where} use a workflow expression (`{one_line(args, 80)}`), so "
+                     "this check can't read which interpreters it builds for")  # fmt: skip
+    linux = is_linux_job(job)
+    if FT_INTERPRETER.search(args) or (linux and "--find-interpreter" in args):
+        why = ("its args name 3.14t" if FT_INTERPRETER.search(args)
+               else "it passes --find-interpreter on Linux, where maturin-action finds 3.14t")  # fmt: skip
+        return FtFinding(job, "done", f"already on {repo['default_branch']}: {where} builds with maturin-action, "
+                         f"{why}, and PyO3 is {written}; the latest PyPI release doesn't have a cp314t wheel",
+                         evidence=[], notes=notes, version=None)  # fmt: skip
+    if "--find-interpreter" in args:
+        raise Manual(f"{where} passes --find-interpreter off Linux, where maturin-action finds only the interpreters "
+                     "installed: install 3.14t with actions/setup-python there (maturin-action's README)")  # fmt: skip
+    interpreters = re.search(r"(?:^|\s)(?:-i|--interpreter)[ =]((?:[\w./]+(?:\s+|$))+)", args)
+    listed = interpreters.group(1).split() if interpreters else []
+    if not listed:
+        raise Manual(f"{where} names no interpreters (-i) and no --find-interpreter, so it builds for the one Python "
+                     "on its runner: add `-i python3.14t` to maturin-action's args, or --find-interpreter")  # fmt: skip
+    near = next((w for w in listed if PY314_INTERPRETER.fullmatch(w)), None)
+    if not linux or near is None or near not in args.split():
+        raise Manual(f"add 3.14t to the interpreters maturin-action builds in {where} (`-i {' '.join(listed)}`)"
+                     + ("" if linux else ", and install it with actions/setup-python on non-Linux runners"))
+    new = near + "t"
+    step_index = next(i for i, s in enumerate(job.data["steps"]) if s is job.cibw_step)
+    new_text, line = yaml_selection_edit(job.workflow, ["jobs", job.id, "steps", step_index, "with"], "args", [],
+                                         near, new)  # fmt: skip
+    notes.append("maturin-action finds the 3.14t interpreter itself on Linux (manylinux images include it)")
+    return FtFinding(job, "diff", f"add `{new}` after `{near}` in maturin-action's args in {where}",
+                     diff=unified(job.workflow.path, job.workflow.text, new_text), path=job.workflow.path,
+                     notes=notes, version=None)  # fmt: skip
+
+
+def _analyze_repo_ft(bundle: dict, record: dict, repo: dict) -> dict:
+    """analyze_bundle() for free-threaded 3.14, for a readable, unarchived repo."""
+    files: dict[str, str] = bundle.get("files") or {}
+    subdir = repo.get("subdir") or "."
+    workflows = []
+    for path in sorted(files):
+        if not path.startswith(".github/workflows/"):
+            continue
+        if subdir != "." and not mentions_package(files[path], subdir, bundle["name"]):
+            continue
+        try:
+            workflows.append(Workflow(path, files[path]))
+        except ValueError as error:
+            record["notes"].append(f"{path} couldn't be read: {error}")
+    jobs = find_jobs(workflows)
+
+    def sdist_only(job: Job) -> bool:
+        inputs = (job.cibw_step or {}).get("with") if isinstance((job.cibw_step or {}).get("with"), dict) else {}
+        return job.builder == "maturin" and str(inputs.get("command") or "").strip() == "sdist"
+
+    def runs_cibuildwheel(job: Job) -> bool:
+        """A run step counts only if a line that isn't a comment runs cibuildwheel (not just installs it)."""
+        if job.builder != "cibuildwheel" or not isinstance((job.cibw_step or {}).get("run"), str):
+            return True
+        lines = [code_part(line) for step in job.steps if isinstance(step.get("run"), str)
+                 for line in step["run"].splitlines()]  # fmt: skip
+        return any(CIBW_RUN.search(line) and not re.search(r"\b(pip3?|pipx|uv)\b[^\n]*\binstall\b", line)
+                   for line in lines)  # fmt: skip
+
+    builders = [j for j in jobs if j.builder and not sdist_only(j) and runs_cibuildwheel(j)]
+    if subdir != "." and not workflows:
+        return {**record, "change": "custom", "builder": "custom",
+                "summary": f"custom build: no workflow in {repo['full_name']} names {subdir}, so its wheels are built "
+                           "by scripts or CI outside GitHub Actions"}  # fmt: skip
+    if not builders:
+        record["builder"] = "custom"
+        reusable = sorted({j.data["uses"] for j in jobs if isinstance(j.data.get("uses"), str) and wheel_like(j)
+                           and not j.data["uses"].startswith("./")})  # fmt: skip
+        if not workflows:
+            summary = "custom build: no GitHub Actions workflows, so the wheels are built elsewhere"
+        elif reusable:
+            summary = (f"custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from "
+                       f"the reusable workflow `{one_line(reusable[0], 120)}`, which this check doesn't read")  # fmt: skip
+        else:
+            summary = ("custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so "
+                       "the wheels are built another way")  # fmt: skip
+        return {**record, "change": "custom", "summary": summary}
+    release = [j for j in builders if j.workflow.publishes] or builders
+    main = [j for j in release if not FT_SECONDARY.search(f"{j.id} {j.workflow.path}")] or release
+    record["builder"] = "cibuildwheel" if any(j.builder == "cibuildwheel" for j in main) else "maturin"
+    findings, manual = [], []
+    for job in main:
+        if BAD_BREAKS.search(job.workflow.text):
+            manual.append((job, f"{job.workflow.path} has unusual line breaks, so no diff"))
+            continue
+        try:
+            if job.builder == "cibuildwheel":
+                findings.append(cibw_ft(job, files, repo))
+            else:
+                findings.append(maturin_ft(job, files, repo, subdir))
+        except Manual as why:
+            manual.append((job, str(why)))
+    done = [f for f in findings if f.kind == "done"]
+    if done:
+        first = done[0]
+        record.update({"workflow": first.job.workflow.path, "workflow_url": blob_url(repo, first.job.workflow.path),
+                       "job": first.job.id, "builder": first.job.builder,
+                       "builder_version": first.extra.get("version")})  # fmt: skip
+        record["notes"] += first.extra.get("notes") or []
+        if manual:
+            record["notes"].append("other jobs: " + "; ".join(m for _, m in manual[:3]))
+        return {**record, "change": "done-upstream", "summary": first.summary, "evidence": first.extra["evidence"]}
+    diffs = {f.extra["diff"]: f for f in findings if f.kind == "diff"}
+    if len(diffs) == 1 and not manual:
+        first = next(iter(diffs.values()))
+        record.update({"workflow": first.extra["path"], "workflow_url": blob_url(repo, first.extra["path"]),
+                       "job": first.job.id if len(main) == 1 else None, "builder": first.job.builder,
+                       "builder_version": first.extra.get("version")})  # fmt: skip
+        record["notes"] += first.extra.get("notes") or []
+        if len(main) > 1:
+            record["notes"].append("the change applies to every wheel job: " + "; ".join(j.where for j in main[:4]))
+        return {**record, "change": "diff", "summary": first.summary, "diff": first.extra["diff"]}
+    if len(main) == 1 or (manual and len({m for _, m in manual}) == 1 and not findings):
+        job, text = manual[0] if manual else (main[0], "")
+        record.update({"workflow": job.workflow.path, "workflow_url": blob_url(repo, job.workflow.path), "job": job.id,
+                       "builder": job.builder, "builder_version": job_cibw_version(job) if job.builder == "cibuildwheel" else None})  # fmt: skip
+        return {**record, "change": "manual", "summary": text[:1000]}
+    parts = [m for _, m in manual] + [f"{f.job.where}: {f.summary}" for f in findings]
+    return {**record, "change": "manual",
+            "summary": ("several jobs build wheels and need different changes: " + "; ".join(parts[:3]))[:1000]}  # fmt: skip
 
 
 # -- check (standard library) ------------------------------------------------------------------------------------
@@ -2021,6 +2745,11 @@ def check(data: object) -> list[str]:
     problems = []
     if data.get("schema") != SCHEMA:
         problems.append(f"schema {data.get('schema')!r}, expected {SCHEMA}")
+    target = data.get("target", "win_arm64")
+    if target not in TARGET_STATUSES or (target == "win_arm64" and "target" in data):
+        problems.append(f"unknown target {str(target)[:40]!r}")
+        target = "win_arm64"
+    statuses = TARGET_STATUSES[target]
     for field in ("generated", "method"):
         if not isinstance(data.get(field), str):
             problems.append(f"{field} isn't a string")
@@ -2040,7 +2769,7 @@ def check(data: object) -> list[str]:
         names.add(p.get("name"))
         if not _is_int(p.get("rank")) or not isinstance(p.get("version"), str):
             problems.append(f"{where} has no rank or version")
-        if p.get("change") not in CHANGES or p.get("status") not in STATUSES:
+        if p.get("change") not in CHANGES or p.get("status") not in statuses:
             problems.append(f"{where} has an unknown change or status")
         if not _opt(p.get("repo"), str) or (p.get("repo") and not FULL_NAME.fullmatch(p["repo"])):
             problems.append(f"{where} has a bad repo")
@@ -2091,7 +2820,9 @@ def check_against(data: dict, committed: object) -> list[str]:
     unchecked = sum(p["change"] == "not-checked" for p in packages)
     if packages and unchecked > MAX_FAILED * len(packages):
         problems.append(f"{unchecked} of {len(packages)} packages weren't checked")
-    if isinstance(committed, dict) and not check(committed):
+    if isinstance(committed, dict) and not check(committed) and committed.get("target") != data.get("target"):
+        problems.append("the committed file is for another target")
+    elif isinstance(committed, dict) and not check(committed):
         old = committed["packages"]
         if len(packages) < 0.9 * len(old):
             problems.append(f"{len(packages)} packages, under 90% of the committed {len(old)}")
@@ -2111,12 +2842,14 @@ def read_json(path: Path) -> object:
         return None
 
 
-def check_file(path: Path, committed: Path | None = None) -> int:
+def check_file(path: Path, committed: Path | None = None, target: str = "win_arm64") -> int:
     data = read_json(path)
     if data is None:
         print(f"build_upstream_fixes: {path} isn't a regular JSON file of at most {MAX_BYTES:,} bytes", file=sys.stderr)
         return 1
     problems = check(data)
+    if not problems and data.get("target", "win_arm64") != target:
+        problems = [f"it's the {data.get('target', 'win_arm64')} file, not the {target} one"]
     if not problems:
         problems = check_against(data, read_json(committed) if committed is not None else None)
     for problem in problems[:30]:
@@ -2125,18 +2858,26 @@ def check_file(path: Path, committed: Path | None = None) -> int:
 
 
 def main(argv: list[str]) -> int:
-    usage = ("usage: build_upstream_fixes.py fetch TIMELINE CACHE | analyze TIMELINE BUILDS COVERAGE CACHE OUT | "
-             "check FILE [--against COMMITTED]")  # fmt: skip
+    usage = ("usage: build_upstream_fixes.py [--target win_arm64|freethreaded] fetch TIMELINE CACHE | "
+             "analyze TIMELINE BUILDS COVERAGE CACHE OUT | check FILE [--against COMMITTED]")  # fmt: skip
+    argv = list(argv)
+    target = "win_arm64"
+    if argv[:1] == ["--target"] and len(argv) >= 2:
+        target, argv = argv[1], argv[2:]
+    if target not in TARGET_STATUSES:
+        print(usage, file=sys.stderr)
+        return 2
     if argv[:1] == ["fetch"] and len(argv) == 3:
-        return fetch(Path(argv[1]), Path(argv[2]))
+        return fetch(Path(argv[1]), Path(argv[2]), target=target)
     if argv[:1] == ["analyze"] and len(argv) == 6:
-        data = analyze(Path(argv[1]), Path(argv[2]), Path(argv[3]), Path(argv[4]), Path(argv[5]))
-        print("build_upstream_fixes: " + ", ".join(f"{STATUSES[k]} {v}" for k, v in data["counts"].items() if v))
+        data = analyze(Path(argv[1]), Path(argv[2]), Path(argv[3]), Path(argv[4]), Path(argv[5]), target=target)
+        names = TARGET_STATUSES[target]
+        print("build_upstream_fixes: " + ", ".join(f"{names[k]} {v}" for k, v in data["counts"].items() if v))
         return 0
     if argv[:1] == ["check"] and len(argv) == 2:
-        return check_file(Path(argv[1]))
+        return check_file(Path(argv[1]), target=target)
     if argv[:1] == ["check"] and len(argv) == 4 and argv[2] == "--against":
-        return check_file(Path(argv[1]), Path(argv[3]))
+        return check_file(Path(argv[1]), Path(argv[3]), target)
     print(usage, file=sys.stderr)
     return 2
 

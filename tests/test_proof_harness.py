@@ -17,10 +17,14 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = Path(__file__).resolve().parent / "proof_fixtures" / "workflows"
 
 
-def load_harness():
+def harness_code():
     workflow = yaml.safe_load((ROOT / ".github/workflows/upstream-proof.yml").read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["prove"]["steps"] if str(s.get("name", "")).startswith("Build"))
-    code = step["run"].split("<<'PYEOF'\n", 1)[1].split("\nPYEOF", 1)[0]
+    return step["run"].split("<<'PYEOF'\n", 1)[1].split("\nPYEOF", 1)[0]
+
+
+def load_harness():
+    code = harness_code()
     temp = tempfile.mkdtemp()
     path = Path(temp) / "proof_harness.py"
     path.write_text(code, encoding="utf-8")
@@ -115,6 +119,61 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(harness.outcome(1, later, []), "failed")
         self.assertEqual(harness.outcome(1, "error: no build identifiers selected", []), "nothing selected")
         self.assertEqual(harness.outcome(1, "error: link failed", []), "failed")
+
+
+class FreeThreadedTests(unittest.TestCase):
+    def test_the_lab_code_is_copied_unchanged(self):
+        import inspect
+
+        from scripts import build_lab
+
+        code = harness_code()
+        for function in (build_lab.wheel_modules, build_lab.wheel_names):
+            self.assertIn(inspect.getsource(function), code)
+        self.assertEqual(harness.IMPORT_CHECK, build_lab.IMPORT_CHECK)
+        self.assertEqual(harness.GIL_MODULE.pattern, build_lab.GIL_MODULE.pattern)
+        self.assertEqual(harness.MAX_EXTENSIONS, build_lab.MAX_EXTENSIONS)
+
+    def test_the_linux_job_is_picked_for_free_threaded(self):
+        project = EnvTests.project(self, "one_windows")
+        match, note = harness.find_job(project, "linux")
+        self.assertEqual(match[:2], ("linux.yml", "linux"))  # a.yml is the Windows one
+        self.assertEqual(harness.collect(*match[2:], "freethreaded")[0], {"CIBW_TEST_COMMAND": "linux-only"})
+        (project / ".github" / "workflows" / "linux.yml").unlink()
+        self.assertIn("the only cibuildwheel job isn't a Linux job", harness.find_job(project, "linux")[1])
+
+    def test_enable_keeps_theirs_but_cpython_freethreading(self):
+        step = {"env": {"CIBW_ENABLE": "pypy cpython-freethreading cpython-prerelease"}}
+        env, applied, _, _ = harness.collect({}, {}, step, "freethreaded")
+        self.assertEqual(env["CIBW_ENABLE"], "pypy cpython-prerelease")
+        env, _, _, _ = harness.collect({}, {}, {"env": {"CIBW_ENABLE": "cpython-freethreading"}}, "freethreaded")
+        self.assertNotIn("CIBW_ENABLE", env)
+        env, _, _, _ = harness.collect({}, {}, step)  # win_arm64: as before
+        self.assertEqual(env["CIBW_ENABLE"], "pypy cpython-freethreading cpython-prerelease")
+
+    def test_free_threaded_outcome_needs_a_cp314t_linux_wheel(self):
+        ft = ["p-1-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"]
+        self.assertEqual(harness.outcome(0, "", ft, "freethreaded"), "built")
+        self.assertEqual(harness.outcome(0, "", ["p-1-cp314-cp314-manylinux_2_28_x86_64.whl"], "freethreaded"), "failed")
+        self.assertEqual(harness.outcome(0, "", ft), "failed")  # not a win_arm64 wheel
+
+    def test_the_workflow_wiring(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/upstream-proof.yml").read_text(encoding="utf-8"))
+        target = workflow[True]["workflow_dispatch"]["inputs"]["target"]
+        self.assertEqual((target["options"], target["default"]), (["win_arm64", "freethreaded"], "win_arm64"))
+        prove = workflow["jobs"]["prove"]
+        self.assertEqual(prove["runs-on"], "${{ matrix.runner }}")
+        plan = workflow["jobs"]["plan"]["steps"][0]["run"]
+        self.assertIn('runners = {"win_arm64": "windows-11-arm", "freethreaded": "ubuntu-24.04"}', plan)
+        ft = [s for s in prove["steps"] if s.get("id") == "ft"]
+        self.assertEqual(ft[0]["with"], {"python-version": "3.14t"})
+        for step in prove["steps"]:
+            if "uses" in step:
+                self.assertRegex(step["uses"], r"@[0-9a-f]{40}$")
+        build = next(s for s in prove["steps"] if str(s.get("name", "")).startswith("Build"))
+        self.assertNotIn("CIBW_BUILD", build["env"])  # the harness sets it from the target
+        self.assertEqual(harness.TARGETS["freethreaded"]["build"], "cp314t-*")
+        self.assertEqual(harness.TARGETS["win_arm64"]["build"], "cp313-* cp314-*")
 
 
 if __name__ == "__main__":

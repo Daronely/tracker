@@ -476,7 +476,8 @@ def _method_section(timeline: dict, top: int) -> str:
     )
 
 
-def page(timeline: dict, page_names: set[str], top: int, fixes: bool = False) -> str:
+def page(timeline: dict, page_names: set[str], top: int, fixes: bool = False, free_threaded: bool = False) -> str:
+    """fixes, free_threaded: link the Windows on ARM and free-threaded pages, which the publish step builds first."""
     e = html.escape
     series = timeline["series"]
     rows = valued(series)
@@ -503,6 +504,13 @@ def page(timeline: dict, page_names: set[str], top: int, fixes: bool = False) ->
         + f"({rows[-1]['extensions']:,} on {e(day(now))}). Windows x64 and Linux x86_64, in the data file too, stay "
         + f"near the top: {tenth(share(rows[-1], 'win_amd64'))} and {tenth(share(rows[-1], 'linux_x86_64'))} on "
         + f"{e(day(now))}.</p>"
+        + (
+            f'<p><a href="{ROOT}platforms/free-threaded/">Free-threaded Python: where the top packages stand</a>: for '
+            "the top packages that ship a CPython 3.14 wheel but no free-threaded 3.14t one, how each builds them, the "
+            "change that adds cp314t, and whether importing it keeps the GIL off.</p>"
+            if free_threaded
+            else ""
+        )
         + f'<details class="history-table"><summary>The chart as a table</summary>{_yearly_table(series)}</details></section>'
         + _dropped_section(timeline["dropped"]["intel_mac"], page_names)
         + _gained_section(timeline["gained"], page_names)
@@ -529,7 +537,9 @@ def build(timeline_path: Path, coverage_path: Path, site: Path) -> Path:
     top = len(packages) + (dropped.get("count", 0) if isinstance(dropped.get("count"), int) else 0)
     # The Windows on ARM fixes page is linked only if build_windows_arm.py, run before this, wrote it.
     fixes = (site / "platforms" / "windows-arm" / "index.html").is_file()
-    path.write_text(page(timeline, page_names, top, fixes), encoding="utf-8")
+    # The same for the free-threaded page (build_free_threaded.py).
+    free_threaded = (site / "platforms" / "free-threaded" / "index.html").is_file()
+    path.write_text(page(timeline, page_names, top, fixes, free_threaded), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 

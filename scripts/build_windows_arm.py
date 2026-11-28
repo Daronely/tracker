@@ -187,12 +187,13 @@ def open_prs(record: dict) -> list[int]:
     return numbers
 
 
-def proofs_for(record: dict, proofs: list[dict]) -> list[dict]:
-    """The proof runs that speak for this row: one per open PR linked from it, and the newest on its default branch."""
+def proofs_for(record: dict, proofs: list[dict], target: str = "win_arm64") -> list[dict]:
+    """The proof runs for this target that speak for this row: one per open PR linked from it, and the newest on its
+    default branch."""
     repo = str(record.get("repo") or "").lower()
     if not repo:
         return []
-    mine = [p for p in proofs if p["repo"].lower() == repo]
+    mine = [p for p in proofs if p["repo"].lower() == repo and p.get("target", "win_arm64") == target]
     out = [p for p in mine if p["pr"] in open_prs(record)]
     branch = sorted((p for p in mine if p["pr"] is None), key=lambda p: (p["date"], p["run_id"]))
     return sorted(out, key=lambda p: p["pr"]) + branch[-1:]
@@ -251,7 +252,8 @@ def verified_prs(records: list[dict], proofs: list[dict]) -> tuple[int, int]:
     """(open Windows on ARM pull requests linked on the page whose proof built and passed the project's own tests,
     open Windows on ARM pull requests linked on the page)."""
     linked = {(str(r.get("repo") or "").lower(), n) for r in records if r.get("repo") for n in open_prs(r)}
-    passed = {(p["repo"].lower(), p["pr"]) for p in proofs if p["pr"] and p["outcome"] == "built" and p["tests_passed"]}
+    passed = {(p["repo"].lower(), p["pr"]) for p in proofs if p["pr"] and p["outcome"] == "built" and p["tests_passed"]
+              and p.get("target", "win_arm64") == "win_arm64"}
     return len(linked & passed), len(linked)
 
 
@@ -392,7 +394,11 @@ def _verified_note(records: list[dict], proofs: list[dict]) -> str:
     )
 
 
-def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proofs: list[dict] | None = None) -> str:
+def page(
+    data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proofs: list[dict] | None = None,
+    free_threaded: bool = False,
+) -> str:
+    """free_threaded: link the free-threaded page (build_free_threaded.py), which the publish step builds first."""
     e = html.escape
     proofs = proofs or []
     records = [build_upstream_fixes.add_lab(dict(r), lab) for r in data["packages"]]
@@ -430,6 +436,8 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
         + _method(data)
         + _proofs_method()
         + f'<p><a href="{ROOT}platforms/win-arm64/">Windows ARM64 today</a>, from the nightly scan · '
+        + (f'<a href="{ROOT}platforms/free-threaded/">Free-threaded Python: where the top packages stand</a> · '
+           if free_threaded else "")
         + f'<a href="{ROOT}platforms/">Wheel coverage by platform</a></p>'
     )
     return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT)
@@ -480,6 +488,8 @@ def build(
 ) -> Path:
     data = build_upstream_fixes.read_json(fixes_path)
     problems = build_upstream_fixes.check(data) if data is not None else ["not a readable JSON file"]
+    if not problems and "target" in data:
+        problems = ["it isn't the Windows on ARM file"]
     if problems:
         sys.exit(f"build_windows_arm: {fixes_path}: " + "; ".join(problems[:5]))
     builds = build_upstream_fixes.read_json(builds_path) if builds_path.is_file() else None
@@ -491,7 +501,8 @@ def build(
     out = site / "platforms" / "windows-arm"
     out.mkdir(parents=True, exist_ok=True)
     path = out / "index.html"
-    path.write_text(page(data, lab, page_names, read_proofs(proofs_path)), encoding="utf-8")
+    free_threaded = (site / "platforms" / "free-threaded" / "index.html").is_file()
+    path.write_text(page(data, lab, page_names, read_proofs(proofs_path), free_threaded), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 

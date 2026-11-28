@@ -262,4 +262,5 @@ pre.diff { margin: 6px 0 0; padding: 8px 10px; font-size: 0.78rem; line-height: 
 .fix-lab-failed { --c: var(--missing); }
 .fix-manual { --c: var(--source); }
 .fix-proposed { --c: var(--accent); }
+.fix-gil-on { --c: var(--source); }
 .s-proposed { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }

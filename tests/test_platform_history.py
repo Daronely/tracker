@@ -251,6 +251,33 @@ class ComputeTests(unittest.TestCase):
         self.assertEqual(missing[-1]["rank"], 50)
 
 
+class FreeThreadedCandidateTests(unittest.TestCase):
+    def test_one_config_away_freethreaded(self):
+        def wheels(*names):
+            return {"1.0": [f(n, "2026-10-01") for n in names]}
+
+        projects = {
+            "plain": project("plain", wheels("plain-1.0-cp314-cp314-manylinux_2_28_x86_64.whl")),
+            "both": project("both", wheels("both-1.0-cp314-cp314-win_amd64.whl", "both-1.0-cp314-cp314t-win_amd64.whl")),
+            "stable": project("stable", wheels("stable-1.0-cp39-abi3-macosx_11_0_arm64.whl")),
+            "stablet": project("stablet", wheels("stablet-1.0-cp39-abi3-win_amd64.whl",
+                                                   "stablet-1.0-cp315-abi3t-win_amd64.whl")),
+            "old": project("old", wheels("old-1.0-cp313-cp313-win_amd64.whl", "old-1.0-cp313-cp313t-win_amd64.whl")),
+            "futureabi3": project("futureabi3", wheels("futureabi3-1.0-cp315-abi3-win_amd64.whl")),
+            "only313t": project("only313t", wheels("only313t-1.0-cp314-cp314-win_amd64.whl",
+                                                     "only313t-1.0-cp313-cp313t-win_amd64.whl")),
+            "tool": project("tool", wheels("tool-1.0-py3-none-win_amd64.whl")),
+        }  # fmt: skip
+        packages = [{"rank": i + 1, "name": n} for i, n in enumerate(projects)]
+        away = build_timeline.compute(packages, projects, NOW)["one_config_away"]["freethreaded"]
+        # cp314 or an abi3 that 3.14 installs, and no cp314t or abi3t: cp313t doesn't count for 3.14.
+        self.assertEqual([r["name"] for r in away], ["plain", "stable", "only313t"])
+        self.assertEqual(away[0], {"name": "plain", "rank": 1, "latest_version": "1.0"})
+        timeline = json.loads((ROOT / "data" / "timeline.json").read_text(encoding="utf-8"))
+        timeline["one_config_away"]["freethreaded"] = [{"name": "x"}]
+        self.assertEqual(build_timeline.check(timeline), ["one_config_away.freethreaded has another shape"])
+
+
 def write_coverage(path: Path, names: list[tuple[int, str, bool]], dropped_names: int = 0) -> None:
     scan = {"schema": 1, "generated": "2026-11-28T03:00:00+00:00",
             "packages": [{"rank": r, "name": n, "pure": pure, "error": None} for r, n, pure in names]}  # fmt: skip

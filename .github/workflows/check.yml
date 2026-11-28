@@ -27,9 +27,9 @@ jobs:
         # Pinned like the actions above, so a new pytest release can't change or break the check unannounced.
         run: uvx --python 3.14 pytest@8.4.2  # the Python the nightly scan runs the scripts with
       - name: Upstream fixes analysis
-        # tests/test_upstream_fixes.py parses fixture workflows with PyYAML, which the plain run above doesn't have
-        # (it skips the file). Pinned like pytest.
-        run: uvx --python 3.14 --with pyyaml==6.0.3 pytest@8.4.2 tests/test_upstream_fixes.py tests/test_proof_harness.py
+        # tests/test_upstream_fixes.py, tests/test_proof_harness.py and tests/test_freethreaded_fixes.py parse YAML with
+        # PyYAML, which the plain run above doesn't have (it skips them). Pinned like pytest.
+        run: uvx --python 3.14 --with pyyaml==6.0.3 pytest@8.4.2 tests/test_upstream_fixes.py tests/test_proof_harness.py tests/test_freethreaded_fixes.py
       - name: Check notes
         # Stdlib only; validates notes/*.toml against data/coverage.json.
         run: python3 scripts/check_notes.py

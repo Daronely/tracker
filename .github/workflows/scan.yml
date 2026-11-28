@@ -270,6 +270,13 @@ jobs:
           if ! python3 scripts/build_blockers.py data/coverage.json _site/data/blockers.json; then
             echo "::warning::build_blockers failed, so the home page's blocking-the-most-installs card and the platform pages' section are empty this time"
           fi
+          # Extra page, from the committed data/upstream-fixes-freethreaded.json (upstream-fixes.yml refreshes it weekly;
+          # this never fetches), the lab's data/builds.json and the proofs. First of the three it's linked from (the
+          # Windows on ARM, history and platform pages link it only if it was built): a malformed file warns and leaves
+          # it out.
+          if ! python3 scripts/build_free_threaded.py data/upstream-fixes-freethreaded.json data/builds.json data/coverage.json _site --proofs data/upstream-proofs.json; then
+            echo "::warning::build_free_threaded failed, so the free-threaded page isn't published this time"
+          fi
           # Extra page, from the committed data/upstream-fixes.json (upstream-fixes.yml refreshes it weekly; this never
           # fetches) and the lab's data/builds.json. Before the history and platform pages, which link it only if it was
           # built: a malformed file warns and leaves it out.

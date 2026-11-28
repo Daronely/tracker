@@ -104,7 +104,10 @@ METHOD = (
     "extension packages that ship a free-threaded build (a cp3XXt or abi3t ABI), so its share is of extensions, "
     "not of compiled. The package set is today's top packages, so it leaves out projects that fell out of the top "
     "or stopped existing (survivorship bias). one_config_away.win_arm64 lists every compiled package whose latest "
-    "release has a win_amd64 wheel and no win_arm64 wheel: it already ships for Windows, just not for its ARM64 build."
+    "release has a win_amd64 wheel and no win_arm64 wheel: it already ships for Windows, just not for its ARM64 build. "
+    "one_config_away.freethreaded lists every compiled package whose latest release has a wheel for CPython 3.14 "
+    "(cp314, or abi3 from a CPython 3.14 or older tag) and neither a cp314t wheel nor an abi3t one (the "
+    "free-threaded stable ABI): it already ships for 3.14, just not for its free-threaded build."
 )
 
 
@@ -345,6 +348,26 @@ def pythons_for(release: dict, key: str) -> list[str]:
     return sorted(found, key=python_sort_key)
 
 
+def py314_flags(release: dict) -> set[str]:
+    """What a release's wheels (not `any`) give CPython 3.14: "cp314" for a cp314 wheel or an abi3 one from a CPython
+    tag up to cp314, which 3.14 installs; "cp314t" for a cp314t wheel, or an abi3t one (the free-threaded stable ABI,
+    for 3.15 and later), which the free-threaded share counts too."""
+    found: set[str] = set()
+    for _, _, filename, _ in release["files"]:
+        if not filename.endswith(".whl"):
+            continue
+        for tag in wheel_tags(filename) or ():
+            match = CPYTHON.fullmatch(tag.interpreter)
+            if tag.platform == "any" or not match:
+                continue
+            version = (int(match.group(1)), int(match.group(2)))
+            if tag.abi == "cp314" or (tag.abi == "abi3" and version <= (3, 14)):
+                found.add("cp314")
+            elif tag.abi == "cp314t" or tag.abi == "abi3t":
+                found.add("cp314t")
+    return found
+
+
 def last_with(history: list[dict], key: str) -> dict | None:
     """The newest final release with a wheel for `key` (any of its files, whenever uploaded), or None."""
     return next((r for r in history if any(key in f for _, f, _, _ in r["files"])), None)
@@ -380,13 +403,16 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
         })  # fmt: skip
 
     since = months_back(now, GAINED_MONTHS)
-    dropped, dropped_arm, gained, missing, one_away = [], [], [], [], []
+    dropped, dropped_arm, gained, missing, one_away, one_away_ft = [], [], [], [], [], []
     for name, history in histories.items():
         latest = at(history, now)
         if not latest or "compiled" not in latest[1]:
             continue
         release, flags = latest
         rank = ranks[name]
+        py314 = py314_flags(release)
+        if "cp314" in py314 and "cp314t" not in py314:
+            one_away_ft.append({"name": name, "rank": rank, "latest_version": release["version"]})
         last_mac = last_with(history, "intel_mac") if "intel_mac" not in flags else None
         if last_mac:
             dropped.append({
@@ -446,7 +472,7 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
         "dropped": {"intel_mac": by_rank(dropped), "win_arm64": by_rank(dropped_arm)},
         "gained": {"since": f"{since:%Y-%m-%d}", "win_arm64": by_rank(gained)},
         "missing": {"win_arm64": by_rank(missing)[:MISSING_SHOWN]},
-        "one_config_away": {"win_arm64": by_rank(one_away)},
+        "one_config_away": {"win_arm64": by_rank(one_away), "freethreaded": by_rank(one_away_ft)},
     }
 
 
@@ -557,6 +583,10 @@ def check(timeline: object) -> list[str]:
             away.get("win_arm64"), {"name": str, "rank": int, "latest_version": str}
         ):
             problems.append("one_config_away.win_arm64 has another shape")
+        elif "freethreaded" in away and not _rows(
+            away["freethreaded"], {"name": str, "rank": int, "latest_version": str}
+        ):
+            problems.append("one_config_away.freethreaded has another shape")
     return problems
 
 

@@ -358,7 +358,8 @@ class TimelineTests(unittest.TestCase):
         }  # fmt: skip
         packages = [{"rank": 3, "name": "away"}, {"rank": 1, "name": "both"}, {"rank": 2, "name": "linux"}]
         out = build_timeline.compute(packages, projects, dt.datetime(2026, 11, 28, tzinfo=dt.timezone.utc))
-        self.assertEqual(out["one_config_away"], {"win_arm64": [{"name": "away", "rank": 3, "latest_version": "1.0"}]})
+        self.assertEqual(out["one_config_away"]["win_arm64"], [{"name": "away", "rank": 3, "latest_version": "1.0"}])
+        self.assertEqual(out["one_config_away"]["freethreaded"], [])  # none of them has a cp314 wheel
         timeline = json.loads((ROOT / "data" / "timeline.json").read_text(encoding="utf-8"))
         del timeline["one_config_away"]  # an older timeline still passes the check
         self.assertEqual(build_timeline.check(timeline), [])
