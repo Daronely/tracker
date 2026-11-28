@@ -281,7 +281,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual((site / "sitemap.xml").read_text(encoding="utf-8").count("platforms/windows-arm/<"), 1)
         self.assertIn('<a href="../../p/pkg/">pkg</a>', page)  # in the scan: linked
         self.assertNotIn('href="../../p/other/"', page)
-        self.assertIn('<details><summary>The diff</summary><pre class="diff"><code>', page)
+        self.assertIn('<details><summary>The diff (1 line added)</summary><pre class="diff"><code>', page)
         self.assertIn('<span class="d-add">+          - windows-11-arm</span>', page)
         self.assertIn("For maintainers", page)
         self.assertIn("sdist", page)  # the method names the lab's limits

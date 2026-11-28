@@ -49,15 +49,15 @@ BADGES = {
     "not-checked": "s-unknown",
 }
 EXPLAIN = {
-    "ready": "a one-line diff, and the lab built and imported it on windows-11-arm",
-    "ready-untested": "a one-line diff; no lab result for it yet",
-    "lab-failed": "a one-line diff, but the lab's build on windows-11-arm failed",
+    "ready": "a diff, and the lab built and imported it on windows-11-arm",
+    "ready-untested": "a diff; no lab result for it yet",
+    "lab-failed": "a diff, but the lab's build on windows-11-arm failed",
     "proposed": "an open pull request upstream already proposes Windows on ARM: review or help that one",
-    "done-upstream": "a wheel build on the default branch already targets Windows on ARM; no PyPI release has it yet",
+    "done-upstream": "a wheel build on the default branch already targets Windows on ARM; the latest PyPI release doesn't have it",
     "released-elsewhere": "win_arm64 wheels are published on another index (download.pytorch.org), not on PyPI",
     "manual": "the change isn't a clean insertion: described in words",
     "custom": "wheels aren't built with cibuildwheel or maturin-action",
-    "unmaintained": "the README says so, or nothing was pushed for 18 months: no change suggested",
+    "unmaintained": "the README says so, or no pushes for 18 months and no maintainer comment for a year",
     "not-linked": "PyPI's project URLs don't name a GitHub repo, so none was read",
     "blocked": "CUDA 12 builds (CUDA 13 has Windows on ARM), closed-source vendor builds, archived repos",
     "not-checked": "the repo couldn't be read this time",
@@ -128,7 +128,17 @@ def _change_cell(record: dict) -> str:
     if record.get("workflow") and record.get("workflow_url"):
         parts.append(f'<p class="fix-file">{_link(record["workflow_url"], record["workflow"])}</p>')
     if record.get("diff"):
-        parts.append(f"<details><summary>The diff</summary>{diff_html(record['diff'])}</details>")
+        added = sum(1 for line in record["diff"].split("\n") if line.startswith("+") and not line.startswith("+++"))
+        removed = sum(1 for line in record["diff"].split("\n") if line.startswith("-") and not line.startswith("---"))
+
+        def lines(n: int) -> str:
+            return f"{n} line{'s' * (n != 1)}"
+
+        changed, extra = min(added, removed), max(added - removed, 0)
+        size = ", ".join(
+            ([f"{lines(changed)} changed"] if changed else []) + ([f"{lines(extra)} added"] if extra else [])
+        )
+        parts.append(f"<details><summary>The diff ({size})</summary>{diff_html(record['diff'])}</details>")
     if record.get("evidence"):
         items = "".join(
             f"<li>{_link(item['url'], str(item.get('path', '')) + (':' + str(item['line']) if item.get('line') else ''))}: "
@@ -293,11 +303,13 @@ def _method(data: dict) -> str:
         f"cibuildwheel.toml are read at the default branch's latest commit (read {e(fetched)}; each diff names the file "
         "at that commit). They are parsed as YAML and TOML, never run.</li>"
         "<li>Unmaintained: the README's opening says the project is unmaintained or deprecated, or nothing has been "
-        "pushed for 18 months. No change is suggested for it.</li>"
+        "pushed for 18 months, no maintainer has commented on an issue or pull request in a year, and no pull request "
+        "about Windows on ARM is open. No change is suggested for it.</li>"
         "<li>Already done upstream needs a wheel build's configuration (its runners, matrix, or builder inputs and "
         "settings) to target Windows on ARM; a script line, a step name or an upload step doesn't count.</li>"
         "<li>Each repo's issues and pull requests are searched by title for Windows on ARM. If one of its pull "
-        "requests is open and the finding is a diff, a manual change or a custom build, the status is &ldquo;open PR "
+        "requests is open, changes the wheel build (it touches a workflow, CI, packaging or top-level build file, and "
+        "isn't a bot's sync) and the finding is a diff, a manual change or a custom build, the status is &ldquo;open PR "
         "upstream&rdquo;: review or help that one rather than open another. An already-done, released-elsewhere, "
         "blocked or unmaintained finding keeps its own status. Closed and merged ones are listed too, and named under "
         "Check.</li>"
@@ -360,7 +372,7 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
     lede = (
         f"{data['candidates']:,} compiled packages in PyPI's top 5,000 ship a Windows x64 wheel but no Windows on ARM "
         f"one. For the top {len(records):,}: how each builds its wheels, the change that adds win_arm64, and whether "
-        f"it builds on GitHub's windows-11-arm runner. {diffs:,} {'has' if diffs == 1 else 'have'} a one-line diff, "
+        f"it builds on GitHub's windows-11-arm runner. {diffs:,} {'has' if diffs == 1 else 'have'} a diff, "
         f"and {counts['proposed']:,} already {'has' if counts['proposed'] == 1 else 'have'} an open pull request for it."
     )
     fetched = str(data.get("fetched") or data["generated"])[:10]
