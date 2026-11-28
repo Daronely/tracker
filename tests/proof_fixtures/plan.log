@@ -1,0 +1,37 @@
+plan	Check the input and make the build matrix	﻿2026-11-28T17:08:38.0032901Z ##[group]Run python3 - <<'EOF'
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0033771Z ^[[36;1mpython3 - <<'EOF'^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0034535Z ^[[36;1mimport json, os, re, urllib.request^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0035691Z ^[[36;1mdef api(path):^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0036711Z ^[[36;1m    req = urllib.request.Request("https://api.github.com/" + path, headers={^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0038039Z ^[[36;1m        "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0039165Z ^[[36;1m    with urllib.request.urlopen(req, timeout=30) as r:^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0040059Z ^[[36;1m        return json.load(r)^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0041040Z ^[[36;1mitem = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})(?::([A-Za-z0-9_][A-Za-z0-9_./-]*))?$")^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0042063Z ^[[36;1mrows = []^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0042713Z ^[[36;1mfor raw in os.environ["PROJECTS"].split(","):^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0043503Z ^[[36;1m    raw = raw.strip()^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0044123Z ^[[36;1m    if not raw:^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0044889Z ^[[36;1m        continue^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0045708Z ^[[36;1m    m = item.match(raw)^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0046520Z ^[[36;1m    if not m or (m.group(3) and ".." in m.group(3).split("/")):^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0047580Z ^[[36;1m        raise SystemExit(f"not owner/repo@sha[:subdir]: {raw!r}")^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0048658Z ^[[36;1m    rows.append({"repo": m.group(1), "sha": m.group(2), "dir": m.group(3) or "."})^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0049638Z ^[[36;1mif not rows or len(rows) > 20:^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0050365Z ^[[36;1m    raise SystemExit("give 1 to 20 projects")^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0051274Z ^[[36;1mif len({(r["repo"], r["dir"]) for r in rows}) != len(rows):^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0052148Z ^[[36;1m    raise SystemExit("a project is given twice")^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0052956Z ^[[36;1mfor i, r in enumerate(rows):^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0053683Z ^[[36;1m    r["index"] = i^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0054648Z ^[[36;1m    # The commit must be in the project's own history: a fork's commit is reachable by SHA too.^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0055943Z ^[[36;1m    default = api(f"repos/{r['repo']}")["default_branch"]^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0056996Z ^[[36;1m    status = api(f"repos/{r['repo']}/compare/{default}...{r['sha']}")["status"]^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0057995Z ^[[36;1m    if status not in ("identical", "behind"):^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0059258Z ^[[36;1m        raise SystemExit(f"{r['repo']}@{r['sha']} isn't on its default branch ({default}): {status}")^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0060396Z ^[[36;1mwith open(os.environ["GITHUB_OUTPUT"], "a") as out:^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0061318Z ^[[36;1m    out.write("matrix=" + json.dumps({"include": rows}) + "\n")^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0062157Z ^[[36;1mEOF^[[0m
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0434831Z shell: /usr/bin/bash -e {0}
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0436106Z env:
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0436885Z   PROJECTS: dofuuz/python-soxr@ec8649ffc8960cfac8e817da1a6d23bca9290b4c
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0441841Z   GH_TOKEN: ***
+plan	Check the input and make the build matrix	2026-11-28T17:08:38.0442510Z ##[endgroup]

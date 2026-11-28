@@ -1,0 +1,293 @@
+"""Record the results of Upstream proof runs (.github/workflows/upstream-proof.yml) in data/upstream-proofs.json, for
+the Windows on ARM fixes page (build_windows_arm.py).
+
+    python3 scripts/record_proofs.py RUN_ID [RUN_ID ...]
+    python3 scripts/record_proofs.py --data data/upstream-proofs.json RUN_ID ...
+
+Uses the `gh` CLI (signed in, read access to wheelgap/tracker is enough). For each run it:
+
+1. reads the run's metadata (`gh api repos/wheelgap/tracker/actions/runs/ID`) and accepts it only if it is a
+   workflow_dispatch run of .github/workflows/upstream-proof.yml on main in wheelgap/tracker, completed with
+   conclusion success or failure;
+2. reads the dispatch input from the plan job's log, where the runner echoes the step's env (`PROJECTS: ...`) before
+   any code runs. The plan job runs only our code, and must have succeeded, which means it checked the input: that
+   the commit is on the project's default branch, or is the head of the open pull request given with #N;
+3. accepts only runs given exactly ONE project. Upstream code shares its job with the upload of its result, so in a
+   run with several projects one could forge another's result; with one, a project can only speak for itself;
+4. checks that the one prove job succeeded, and that its log (written by the runner, before the project's code
+   ran) shows the checkout of that repository at that commit;
+5. downloads the artifact proof-0 and validates result.json strictly against the plan (repo, sha, dir) and the
+   schema the workflow writes.
+
+Then it merges the records into the data file, keyed by repo and PR number (or repo and commit, for a default-branch
+commit), keeping only the newest run for each key. Anything unexpected stops the whole run with an error before the
+file is written (fail closed).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = "wheelgap/tracker"
+WORKFLOW = ".github/workflows/upstream-proof.yml"
+SCHEMA = 1
+DEFAULT_DATA = Path("data/upstream-proofs.json")
+PROJECT = re.compile(
+    r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})(?::([A-Za-z0-9_][A-Za-z0-9_./-]*))?(?:#([0-9]{1,7}))?$"
+)
+PROJECTS_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z\s+PROJECTS: (.*)$")
+ANSI = re.compile(r"\x1b\[[0-9;]*m|\^\[\[[0-9;]*m")
+RESULT_KEYS = {
+    "schema", "repo", "sha", "dir", "runner", "cibuildwheel", "exit_code", "seconds", "wheels", "arm64_wheels",
+    "tests_ran", "tests_passed", "outcome",
+}  # fmt: skip
+OUTCOMES = ("built", "failed", "nothing selected")
+WHEEL = re.compile(r"[A-Za-z0-9_.+-]{1,200}\.whl")
+VERSION = re.compile(r"[0-9][0-9A-Za-z.+-]{0,40}")
+RUN_URL = "https://github.com/wheelgap/tracker/actions/runs/{id}"
+MAX_BYTES = 1_000_000
+
+
+class Refused(Exception):
+    """A run that can't be recorded."""
+
+
+class Gh:
+    """The few `gh` calls this needs. Tests replace it with a fake."""
+
+    def _run(self, *args: str) -> str:
+        done = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=300)
+        if done.returncode != 0:
+            raise Refused(f"gh {' '.join(args[:3])} failed: {done.stderr.strip()[:200]}")
+        return done.stdout
+
+    def run(self, run_id: int) -> dict:
+        return json.loads(self._run("api", f"repos/{REPO}/actions/runs/{run_id}"))
+
+    def jobs(self, run_id: int) -> list[dict]:
+        return json.loads(self._run("api", f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]
+
+    def log(self, run_id: int, job_id: int) -> str:
+        return self._run("run", "view", str(run_id), "--repo", REPO, "--log", "--job", str(job_id))
+
+    def download(self, run_id: int, name: str, into: Path) -> None:
+        self._run("run", "download", str(run_id), "--repo", REPO, "-n", name, "-D", str(into))
+
+
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def projects_from_log(log: str) -> str:
+    """The dispatch input, from the one `PROJECTS: ...` env line the runner echoes in the plan job's log."""
+    found = []
+    for line in log.splitlines():
+        match = PROJECTS_LINE.search(ANSI.sub("", line))
+        if match:
+            found.append(match.group(1).strip())
+    if len(found) != 1:
+        raise Refused(f"the plan job's log has {len(found)} PROJECTS lines, expected 1")
+    return found[0]
+
+
+def plan_row(projects: str) -> dict:
+    """The one project of the input as {repo, sha, dir, pr}; refuses inputs with more than one project."""
+    items = [item.strip() for item in projects.split(",") if item.strip()]
+    if len(items) != 1:
+        raise Refused(f"the run was given {len(items)} projects; only single-project runs are recorded")
+    match = PROJECT.match(items[0])
+    if not match or (match.group(3) and ".." in match.group(3).split("/")):
+        raise Refused(f"the run's input isn't owner/repo@sha[:subdir][#PR]: {items[0][:120]!r}")
+    return {
+        "repo": match.group(1),
+        "sha": match.group(2),
+        "dir": match.group(3) or ".",
+        "pr": int(match.group(4)) if match.group(4) else None,
+    }
+
+
+def validate_result(result: object, row: dict) -> dict:
+    """result.json, checked against the schema upstream-proof.yml writes and against the plan's row."""
+    if not isinstance(result, dict) or set(result) != RESULT_KEYS:
+        raise Refused("result.json doesn't have exactly the expected fields")
+    if result["schema"] != SCHEMA:
+        raise Refused(f"result.json schema {result['schema']!r}")
+    for field in ("repo", "sha", "dir"):
+        if result[field] != row[field]:
+            raise Refused(f"result.json is for {field} {str(result[field])[:80]!r}, the run was for {row[field]!r}")
+    if result["runner"] != "windows-11-arm":
+        raise Refused("result.json isn't from windows-11-arm")
+    if not isinstance(result["cibuildwheel"], str) or not VERSION.fullmatch(result["cibuildwheel"]):
+        raise Refused("result.json has a bad cibuildwheel version")
+    if not _is_int(result["exit_code"]) or not _is_int(result["seconds"]) or not 0 <= result["seconds"] <= 86_400:
+        raise Refused("result.json has a bad exit_code or seconds")
+    wheels = result["wheels"]
+    if (
+        not isinstance(wheels, list)
+        or len(wheels) > 20
+        or not all(isinstance(w, str) and WHEEL.fullmatch(w) for w in wheels)
+    ):
+        raise Refused("result.json has a bad wheels list")
+    arm64 = sum(1 for w in wheels if w.endswith("win_arm64.whl"))
+    if not _is_int(result["arm64_wheels"]) or result["arm64_wheels"] != arm64:
+        raise Refused("result.json's arm64_wheels doesn't match its wheels")
+    if not isinstance(result["tests_ran"], bool) or not isinstance(result["tests_passed"], bool):
+        raise Refused("result.json's tests_ran or tests_passed isn't true or false")
+    if result["tests_passed"] and not (result["tests_ran"] and result["exit_code"] == 0):
+        raise Refused("result.json says the tests passed but they didn't run, or the build failed")
+    if result["outcome"] not in OUTCOMES:
+        raise Refused(f"result.json has outcome {str(result['outcome'])[:40]!r}")
+    if (result["outcome"] == "built") != (result["exit_code"] == 0 and arm64 > 0):
+        raise Refused("result.json's outcome doesn't match its exit code and wheels")
+    return result
+
+
+def prove_run(gh: Gh, run_id: int) -> dict:
+    """The record for one run, or Refused."""
+    run = gh.run(run_id)
+    checks = {
+        "a run of the Upstream proof workflow": run.get("path") == WORKFLOW,
+        "started by workflow_dispatch": run.get("event") == "workflow_dispatch",
+        "on main": run.get("head_branch") == "main",
+        "in wheelgap/tracker": (
+            (run.get("repository") or {}).get("full_name") == REPO
+            and (run.get("head_repository") or {}).get("full_name") == REPO
+        ),  # fmt: skip
+        "completed": run.get("status") == "completed",
+        "concluded success or failure": run.get("conclusion") in ("success", "failure"),
+        "the run asked for": run.get("id") == run_id,
+    }
+    failed = [what for what, ok in checks.items() if not ok]
+    if failed:
+        raise Refused(f"run {run_id} isn't " + ", ".join(failed))
+    jobs = gh.jobs(run_id)
+    plan = [j for j in jobs if j.get("name") == "plan"]
+    if len(plan) != 1 or plan[0].get("conclusion") != "success":
+        raise Refused(f"run {run_id}'s plan job didn't succeed")
+    row = plan_row(projects_from_log(gh.log(run_id, plan[0]["id"])))
+    prove = [j for j in jobs if j.get("name") not in ("plan", "summary")]
+    if len(prove) != 1 or prove[0].get("name") != row["repo"] or prove[0].get("conclusion") != "success":
+        raise Refused(f"run {run_id} doesn't have exactly one successful prove job for {row['repo']}")
+    # The runner logs the checkout's inputs before the project's code runs: the job built what the plan says.
+    log = [ANSI.sub("", line) for line in gh.log(run_id, prove[0]["id"]).splitlines()]
+    for want in (f"repository: {row['repo']}", f"ref: {row['sha']}"):
+        if not any(re.search(rf"Z\s+{re.escape(want)}$", line) for line in log):
+            raise Refused(f"run {run_id}'s prove job log doesn't show the checkout's {want.split(':')[0]}")
+    with tempfile.TemporaryDirectory() as temp:
+        gh.download(run_id, "proof-0", Path(temp))
+        files = [p for p in Path(temp).rglob("*") if p.is_file()]
+        if [p.name for p in files] != ["result.json"] or files[0].is_symlink() or files[0].stat().st_size > MAX_BYTES:
+            raise Refused(f"run {run_id}'s artifact proof-0 isn't one small result.json")
+        try:
+            result = json.loads(files[0].read_text(encoding="utf-8"))
+        except ValueError as error:
+            raise Refused(f"run {run_id}'s result.json isn't JSON") from error
+    result = validate_result(result, row)
+    return {
+        "key": key(row["repo"], row["pr"], row["sha"]),
+        "repo": row["repo"],
+        "pr": row["pr"],
+        "sha": row["sha"],
+        "dir": row["dir"],
+        "run_id": run_id,
+        "run_url": RUN_URL.format(id=run_id),
+        "date": str(run.get("run_started_at") or run.get("created_at") or "")[:20],
+        "outcome": result["outcome"],
+        "arm64_wheels": result["arm64_wheels"],
+        "tests_ran": result["tests_ran"],
+        "tests_passed": result["tests_passed"],
+        "seconds": result["seconds"],
+        "cibuildwheel": result["cibuildwheel"],
+    }
+
+
+def key(repo: str, pr: int | None, sha: str) -> str:
+    return f"{repo.lower()}#{pr}" if pr else f"{repo.lower()}@{sha}"
+
+
+PROOF_FIELDS = {
+    "key": str, "repo": str, "pr": (int, type(None)), "sha": str, "dir": str, "run_id": int, "run_url": str,
+    "date": str, "outcome": str, "arm64_wheels": int, "tests_ran": bool, "tests_passed": bool, "seconds": int,
+    "cibuildwheel": str,
+}  # fmt: skip
+
+
+def check(data: object) -> list[str]:
+    """What's wrong with an upstream-proofs file's shape ([] when nothing is). Standard library only; the page uses it."""
+    if not isinstance(data, dict) or data.get("schema") != SCHEMA or not isinstance(data.get("proofs"), list):
+        return ['not {"schema": 1, "proofs": [...]}']
+    problems = []
+    keys = set()
+    for i, proof in enumerate(data["proofs"]):
+        if not isinstance(proof, dict) or set(proof) != set(PROOF_FIELDS):
+            problems.append(f"proofs[{i}] doesn't have exactly the expected fields")
+            continue
+        for field, kind in PROOF_FIELDS.items():
+            value = proof[field]
+            if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
+                problems.append(f"proofs[{i}].{field} has the wrong type")
+        if problems:
+            continue
+        if not PROJECT.match(f"{proof['repo']}@{proof['sha']}") or proof["outcome"] not in OUTCOMES:
+            problems.append(f"proofs[{i}] has a bad repo, sha or outcome")
+        if proof["run_url"] != RUN_URL.format(id=proof["run_id"]):
+            problems.append(f"proofs[{i}].run_url isn't its run's URL")
+        if proof["key"] != key(proof["repo"], proof["pr"], proof["sha"]) or proof["key"] in keys:
+            problems.append(f"proofs[{i}] has a bad or repeated key")
+        keys.add(proof["key"])
+    return problems
+
+
+def merge(data: dict, records: list[dict]) -> dict:
+    """Add records, keeping only the newest run (by date, then run id) for each key."""
+    by_key = {p["key"]: p for p in data.get("proofs") or []}
+    for record in records:
+        old = by_key.get(record["key"])
+        if old is None or (record["date"], record["run_id"]) > (old["date"], old["run_id"]):
+            by_key[record["key"]] = record
+    return {"schema": SCHEMA, "proofs": sorted(by_key.values(), key=lambda p: p["key"])}
+
+
+def read(path: Path) -> dict:
+    if not path.exists():
+        return {"schema": SCHEMA, "proofs": []}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    problems = check(data)
+    if problems:
+        raise Refused(f"{path}: " + "; ".join(problems[:5]))
+    return data
+
+
+def main(argv: list[str], gh: Gh | None = None) -> int:
+    args = list(argv)
+    path = DEFAULT_DATA
+    if args[:1] == ["--data"] and len(args) >= 2:
+        path, args = Path(args[1]), args[2:]
+    if not args or not all(re.fullmatch(r"[0-9]{1,15}", a) for a in args):
+        print("usage: record_proofs.py [--data FILE] RUN_ID [RUN_ID ...]", file=sys.stderr)
+        return 2
+    gh = gh or Gh()
+    try:
+        data = read(path)
+        records = [prove_run(gh, int(a)) for a in args]
+        merged = merge(data, records)
+        problems = check(merged)
+        if problems:
+            raise Refused("; ".join(problems[:5]))
+    except (Refused, OSError, ValueError, KeyError, TypeError) as error:
+        print(f"record_proofs: {error}; nothing written", file=sys.stderr)
+        return 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(merged, indent=1) + "\n", encoding="utf-8")
+    for record in records:
+        print(f"record_proofs: run {record['run_id']}: {record['key']} {record['outcome']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

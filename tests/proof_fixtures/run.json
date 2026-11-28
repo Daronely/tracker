@@ -1,0 +1,19 @@
+{
+ "id": 46168885121,
+ "name": "Upstream proof",
+ "path": ".github/workflows/upstream-proof.yml",
+ "event": "workflow_dispatch",
+ "head_branch": "main",
+ "head_sha": "55df3ec15ab6d62ac3479ffc1c7a28d703175b48",
+ "status": "completed",
+ "conclusion": "success",
+ "created_at": "2026-11-28T17:08:33Z",
+ "run_started_at": "2026-11-28T17:08:33Z",
+ "html_url": "https://github.com/wheelgap/tracker/actions/runs/46168885121",
+ "repository": {
+  "full_name": "wheelgap/tracker"
+ },
+ "head_repository": {
+  "full_name": "wheelgap/tracker"
+ }
+}

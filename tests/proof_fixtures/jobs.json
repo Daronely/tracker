@@ -1,0 +1,20 @@
+[
+ {
+  "id": 141052541385,
+  "name": "plan",
+  "status": "completed",
+  "conclusion": "success"
+ },
+ {
+  "id": 141052572393,
+  "name": "dofuuz/python-soxr",
+  "status": "completed",
+  "conclusion": "success"
+ },
+ {
+  "id": 141053754337,
+  "name": "summary",
+  "status": "completed",
+  "conclusion": "success"
+ }
+]

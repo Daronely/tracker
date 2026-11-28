@@ -1,0 +1,21 @@
+{
+ "schema": 1,
+ "proofs": [
+  {
+   "key": "dofuuz/python-soxr@ec8649ffc8960cfac8e817da1a6d23bca9290b4c",
+   "repo": "dofuuz/python-soxr",
+   "pr": null,
+   "sha": "ec8649ffc8960cfac8e817da1a6d23bca9290b4c",
+   "dir": ".",
+   "run_id": 46168885121,
+   "run_url": "https://github.com/wheelgap/tracker/actions/runs/46168885121",
+   "date": "2026-11-28T17:08:33Z",
+   "outcome": "built",
+   "arm64_wheels": 1,
+   "tests_ran": true,
+   "tests_passed": true,
+   "seconds": 208,
+   "cibuildwheel": "4.3.5"
+  }
+ ]
+}

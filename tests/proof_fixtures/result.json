@@ -1,0 +1,1 @@
+{"schema": 1, "repo": "dofuuz/python-soxr", "sha": "ec8649ffc8960cfac8e817da1a6d23bca9290b4c", "dir": ".", "runner": "windows-11-arm", "cibuildwheel": "4.3.5", "exit_code": 0, "seconds": 208, "wheels": ["soxr-0.1.dev1+gec8649ffc-cp312-abi3-win_arm64.whl"], "arm64_wheels": 1, "tests_ran": true, "tests_passed": true, "outcome": "built"}
