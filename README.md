@@ -61,6 +61,12 @@ curl -fsS https://wheelgap.github.io/tracker/data/most-wanted.json
 curl -fsS https://wheelgap.github.io/tracker/data/blockers.json
 ```
 
+`data/timeline.json` is the month-by-month history behind the [Platform history](https://wheelgap.github.io/tracker/platforms/history/) page, rebuilt from PyPI's release data for every package in the scan that isn't pure Python: `{"schema": 1, "generated", "fetched", "source", "coverage_generated", "method", "packages", "series", "dropped", "gained", "missing"}`. `series` has one entry per month from 2019-01, oldest first: `{month, as_of, compiled, intel_mac, apple_silicon, win_arm64, win_amd64, linux_aarch64, linux_x86_64, musl_x86_64, freethreaded}`. `as_of` is the moment it describes, the end of the month (or, for the current month, when the data was computed); `compiled` counts the packages whose newest final release then had at least one wheel that isn't `any`, and each platform field how many of those had a wheel for that platform, for any CPython version (`freethreaded`: a `cp3XXt` or `abi3t` ABI on any platform). Pre- and dev releases, and yanked files, are left out, and a file counts only from its upload time. `dropped.intel_mac` lists the packages whose latest release has no Intel Mac wheel though an older one had: `{name, rank, last_version, last_pythons, latest_version, latest_has_sdist, latest_has_apple_silicon, latest_has_any_wheel}`, where `last_pythons` are the Pythons the last Intel Mac wheels were built for (`"3.9+"` for an abi3 wheel, `"3.14t"` free-threaded, `"py3"` any Python 3). `gained.win_arm64` lists the packages whose newest release on `gained.since` (the first day of the month three months back) had no win_arm64 wheel and whose latest has one, as `{name, rank, first_version, month}` (the first release and month with one since then). `missing.win_arm64` is the 50 highest-ranked compiled packages whose latest release has no win_arm64 wheel: `{name, rank, latest_version, has_sdist, has_win_amd64}`. The package set is today's top packages, so the history leaves out projects that dropped out of it. It's written by [`scripts/build_timeline.py`](scripts/build_timeline.py), weekly by the [Timeline](.github/workflows/timeline.yml) workflow, and the page by [`scripts/build_platform_history.py`](scripts/build_platform_history.py) at publish time, from the committed file.
+
+```sh
+curl -fsS https://wheelgap.github.io/tracker/data/timeline.json | jq '.series[-1]'
+```
+
 `data/agreement.json` is the nightly cross-check against pip itself, written by [`scripts/check_pip.py`](scripts/check_pip.py). For the top 200 packages on `3.13 linux-x86_64`, `3.13 linux-aarch64`, `3.13 musl-aarch64` and `3.13 win-arm64`, pip is asked what it would install of the version the scan checked (`pip install --dry-run --ignore-installed --no-deps --only-binary=:all: NAME==VERSION`, with the target's Python, ABI and every platform tag wheelgap accepts for it), and its answer is compared with the scan's, `wheel` against everything else. pip's "no wheel" counts only if it fetched the package's page on PyPI without a retry or a failed fetch, so an outage is never read as an answer. Fields (`"schema": 1`):
 
 - `date`: the day of the check; `scan`: the scan's `generated` time; `wheelgap` and `pip`: the versions used;
@@ -162,6 +168,7 @@ curl -sfL --max-time 60 -o _site/data/status.json https://wheelgap.github.io/whe
 python3 scripts/build_pages.py data/coverage.json _site notes _site/data/gap-wheels.json _site/data/status.json
 python3 scripts/build_campaigns.py data/coverage.json data/history.json data/changes.json campaigns.toml _site
 python3 scripts/build_blockers.py data/coverage.json _site/data/blockers.json
+python3 scripts/build_platform_history.py data/timeline.json data/coverage.json _site
 python3 scripts/build_platform_pages.py data/coverage.json _site/data/most-wanted.json _site campaigns.toml --history data/history.json --blockers _site/data/blockers.json
 python3 scripts/build_drops.py data/drops.json data/coverage.json _site
 python3 scripts/build_new_wheels.py data/changes.json data/coverage.json _site

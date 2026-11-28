@@ -270,6 +270,11 @@ jobs:
           if ! python3 scripts/build_blockers.py data/coverage.json _site/data/blockers.json; then
             echo "::warning::build_blockers failed, so the home page's blocking-the-most-installs card and the platform pages' section are empty this time"
           fi
+          # Extra page, from the committed data/timeline.json (timeline.yml refreshes it weekly; this never fetches). Before the
+          # platform pages, whose index links it only if it was built: a malformed timeline warns and leaves it out.
+          if ! python3 scripts/build_platform_history.py data/timeline.json data/coverage.json _site; then
+            echo "::warning::build_platform_history failed, so the Platform history page isn't published this time"
+          fi
           python3 scripts/build_platform_pages.py data/coverage.json _site/data/most-wanted.json _site campaigns.toml --history data/history.json --blockers _site/data/blockers.json
           # Extra page: the legacy gap wheel index. Missing/malformed data only produces a warning.
           if ! python3 scripts/build_gap_index.py "$RUNNER_TEMP/gap-wheels.json" _site "$RUNNER_TEMP/status.json"; then

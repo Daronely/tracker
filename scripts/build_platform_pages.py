@@ -266,6 +266,17 @@ def _index_table(rows: list) -> str:
     )
 
 
+def _history_link(out: Path) -> str:
+    """The index's link to the Platform history page (build_platform_history.py, which the publish step runs first),
+    only once that page exists, so a failed build of it can't leave a dead link."""
+    if not (out / "history" / "index.html").is_file():
+        return ""
+    return (
+        '<p><a href="history/">Python\'s platform shifts since 2019</a>: how many compiled packages shipped a wheel '
+        "for Intel and Apple Silicon Macs, Windows and Linux on ARM, and free-threaded Python, month by month.</p>"
+    )
+
+
 def build(
     coverage_path: Path,
     wanted_path: Path,
@@ -385,7 +396,7 @@ def build(
         "Wheel coverage by platform",
         lede,
         meta,
-        f"<section><h2>Platforms</h2>{_index_table(index_rows)}</section>",
+        f"<section><h2>Platforms</h2>{_index_table(index_rows)}{_history_link(out)}</section>",
         f"{BASE}platforms/",
         "../",
         # Every platform page's feed, so a feed reader pointed at the index finds them. PLATFORM_NAMES order.

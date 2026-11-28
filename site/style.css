@@ -11,6 +11,12 @@
   --missing: #dc2626;
   --unknown: #a8a29e;
   --bar-bg: #efebe4;
+  /* Platform history chart lines (platforms/history/), checked for colour-blind separation on both surfaces. */
+  --c-intel_mac: #2a78d6;
+  --c-apple_silicon: #e87ba4;
+  --c-linux_aarch64: #008300;
+  --c-win_arm64: #6250d6;
+  --c-freethreaded: #eb6834;
   --radius: 10px;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -30,6 +36,11 @@
     --missing: #f87171;
     --unknown: #78716c;
     --bar-bg: #2a2621;
+    --c-intel_mac: #3987e5;
+    --c-apple_silicon: #d55181;
+    --c-linux_aarch64: #0ca30c;
+    --c-win_arm64: #9085e9;
+    --c-freethreaded: #d95926;
   }
 }
 
@@ -195,3 +206,32 @@ footer { margin: 56px auto 40px; color: var(--muted); font-size: 0.85rem; }
 .lab-where { color: var(--muted); font-size: 0.8rem; }
 .lab-where details { margin-top: 4px; }
 .lab-where code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+
+/* Platform history (platforms/history/): headline numbers and the inline SVG chart. */
+.stats { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+.stats li {
+  display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); border-top: 3px solid var(--c, var(--line));
+}
+.stat-value { font: 600 clamp(1.2rem, 4.6vw, 1.5rem)/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.stat-label { font-weight: 600; }
+.stat-sub { color: var(--muted); font-size: 0.85rem; }
+.h-intel_mac { --c: var(--c-intel_mac); }
+.h-apple_silicon { --c: var(--c-apple_silicon); }
+.h-win_arm64 { --c: var(--c-win_arm64); }
+.h-linux_aarch64 { --c: var(--c-linux_aarch64); }
+.h-freethreaded { --c: var(--c-freethreaded); }
+/* On a narrow screen the chart scrolls sideways; rtl starts it scrolled to the right, at the latest months and the
+   line labels, with no script. The chart itself is ltr. */
+.chart-scroll { overflow-x: auto; margin: 0 0 8px; direction: rtl; }
+.chart-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.history-chart { direction: ltr; display: block; width: 100%; min-width: 540px; height: auto; font: 12px var(--sans); }
+.history-chart .grid { stroke: var(--line); stroke-width: 1; }
+.history-chart .axis { fill: var(--muted); }
+.history-chart .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.history-chart .leader { fill: none; stroke: var(--c); stroke-width: 1.5; }
+.history-chart .dot { fill: var(--c); stroke: var(--bg); stroke-width: 2; }
+.history-chart .end { fill: var(--text); font-weight: 600; }
+.history-chart .end-value { fill: var(--muted); font-weight: 400; }
+.history-table summary { cursor: pointer; color: var(--muted); font-size: 0.94rem; }
+.history-table[open] summary { margin-bottom: 8px; }
