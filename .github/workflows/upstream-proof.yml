@@ -1,4 +1,6 @@
 name: Upstream proof
+# The inputs in the run's name, so plan_proofs.py can tell what was already dispatched (it's only ever read as data).
+run-name: "Upstream proof: ${{ inputs.target || 'win_arm64' }} ${{ inputs.projects }}"
 
 # On demand: does a project's own cibuildwheel setup build, and pass its own tests, for a target platform? The commit
 # is on the project's default branch, or is the head of an open pull request to it (to check a proposed change).
@@ -37,8 +39,11 @@ on:
 permissions:
   contents: read
 
+# One group per input and target (GitHub allows any string, and compares groups case-insensitively): different
+# projects run side by side, and the same input can't run twice at once. A second dispatch of the same input waits
+# for the first; a third would cancel the waiting one. Used here only, never in a run: step.
 concurrency:
-  group: upstream-proof
+  group: upstream-proof-${{ inputs.target || 'win_arm64' }}-${{ inputs.projects }}
   cancel-in-progress: false
 
 jobs:

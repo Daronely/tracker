@@ -79,6 +79,12 @@ python3 scripts/record_proofs.py RUN_ID [RUN_ID ...]
 
 The page never says a pull request fails: a failed build is shown as "didn't build with its cibuildwheel config alone", since a project's own workflow may set things up before cibuildwheel runs. It records only runs of that workflow on main given exactly one project, so no project's result can stand for another. It checks each result against the run's plan (from the runner's echo of the input in the plan job's log) and against the prove job's log of its checkout, and writes nothing if any run fails a check.
 
+The proofs run on their own. Each Monday, after the boards are refreshed, [Upstream proofs, weekly](.github/workflows/upstream-proof-weekly.yml) runs [`scripts/plan_proofs.py`](scripts/plan_proofs.py): for each "open PR upstream" package built with cibuildwheel, every counted open pull request whose current head has no proof yet is dispatched as its own single-project run (at most 25 a target a week; a few repositories are skipped, with the reason in the script; an input already dispatched in the last 35 days isn't sent again). Each night, [Upstream proofs, record](.github/workflows/upstream-proof-record.yml) records the runs that finished (`record_proofs.py --recent --keep-going`: a run it refuses is named in a warning and left out), sets `pr_state` to `"closed"` or `"merged"` on the proofs of pull requests that are no longer open (the field is absent while the PR is open, and removed if it's reopened; the pages then say "PR merged" or "PR closed" instead of the result), and commits `data/upstream-proofs.json` before the nightly publish. To see what would run now:
+
+```sh
+python3 scripts/plan_proofs.py
+```
+
 `data/agreement.json` is the nightly cross-check against pip itself, written by [`scripts/check_pip.py`](scripts/check_pip.py). For the top 200 packages on `3.13 linux-x86_64`, `3.13 linux-aarch64`, `3.13 musl-aarch64` and `3.13 win-arm64`, pip is asked what it would install of the version the scan checked (`pip install --dry-run --ignore-installed --no-deps --only-binary=:all: NAME==VERSION`, with the target's Python, ABI and every platform tag wheelgap accepts for it), and its answer is compared with the scan's, `wheel` against everything else. pip's "no wheel" counts only if it fetched the package's page on PyPI without a retry or a failed fetch, so an outage is never read as an answer. Fields (`"schema": 1`):
 
 - `date`: the day of the check; `scan`: the scan's `generated` time; `wheelgap` and `pip`: the versions used;
