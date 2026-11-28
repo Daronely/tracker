@@ -240,7 +240,11 @@ footer { margin: 56px auto 40px; color: var(--muted); font-size: 0.85rem; }
 /* Windows on ARM fixes (platforms/windows-arm/): one row per package, its diff folded in a <details>. */
 .fixes td { vertical-align: top; }
 .fixes td p { margin: 0 0 4px; }
-.fixes td:last-child { min-width: 16em; max-width: 36em; }
+.fixes td:last-child { min-width: 14em; max-width: 28em; }
+.fixes th:nth-child(2), .fixes td:nth-child(2) { width: 12em; min-width: 11em; }
+.fixes th:nth-child(3), .fixes td:nth-child(3) { width: 9em; }
+.fixes td:nth-child(3) .status { white-space: nowrap; }
+.fixes td:nth-child(4) { min-width: 17em; }
 .fixes details { margin-top: 4px; }
 .fixes summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 .fixes ul { margin: 4px 0; padding-left: 18px; font-size: 0.85rem; }

@@ -264,19 +264,19 @@ def _table(records: list[dict], page_names: set[str], proofs: list[dict] | None 
         repo = _link(r["repo_url"], r["repo"]) if r.get("repo") else "–"
         body.append(
             f'<tr id="{e(build_pages.canonical(r["name"]))}"><td>{r["rank"]:,}</td>'
-            f'<td>{_name(r["name"], page_names)} <span class="ver">{e(r["version"])}</span></td>'
-            f"<td>{repo}</td><td>{_builder(r)}</td>"
+            f'<td>{_name(r["name"], page_names)} <span class="ver">{e(r["version"])}</span>'
+            f'<span class="lab-line">{repo}</span><span class="lab-line">{_builder(r)}</span></td>'
             f'<td><span class="status {BADGES[r["status"]]}">{e(STATUSES[r["status"]])}</span></td>'
-            f"<td>{_lab_cell(r)}</td>"
             + (f"<td>{_proof_cell(r, proofs)}</td>" if proofs else "")
+            + f"<td>{_lab_cell(r)}</td>"
             + f"<td>{_change_cell(r)}</td></tr>"
         )
     return (
         f"{build_campaigns.table_open('Packages with a Windows x64 wheel and no Windows on ARM wheel', 'caption-fixes', 'matrix fixes')}"
-        '<thead><tr><th scope="col">Rank</th><th scope="col">Package</th><th scope="col">Repo</th>'
-        '<th scope="col">Builder</th><th scope="col">Status</th><th scope="col">Build lab on windows-11-arm</th>'
+        '<thead><tr><th scope="col">Rank</th><th scope="col">Package, repo and builder</th>'
+        '<th scope="col">Status</th>'
         + ('<th scope="col">Proof on windows-11-arm</th>' if proofs else "")
-        + '<th scope="col">The change</th></tr></thead>'
+        + '<th scope="col">Build lab on windows-11-arm</th><th scope="col">The change</th></tr></thead>'
         "<tbody>" + "".join(body) + "</tbody></table></div>"
     )
 
