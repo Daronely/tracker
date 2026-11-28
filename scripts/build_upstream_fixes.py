@@ -2202,8 +2202,9 @@ FT_METHOD = (
     "on. Lab evidence is the wheelgap build lab's sdist build and import on free-threaded 3.14t (Linux x86-64, and "
     "windows-11-arm), with whether the import kept the GIL off (data/builds.json), not a run of the project's own "
     "workflow. Pull requests are searched for free-threading in their title or body (free-threaded, nogil, 3.13t, "
-    "3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like); a repo with an open one whose title is about it and that "
-    "changes the wheel build (a workflow, CI, packaging or top-level build file; not a bot's) has status proposed "
+    "3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like); a repo with an open one that isn't a draft or a bot's, "
+    "whose title is about it without naming only another version (3.13 or 3.15), and that changes a file the wheel "
+    "build uses (a wheel job's workflow or the package's build configuration, not only tests or CI) has status proposed "
     "when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or "
     "unmaintained finding keeps its own status. Closed and merged ones are listed only when their title is about it."
 )
