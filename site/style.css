@@ -229,7 +229,7 @@ footer { margin: 56px auto 40px; color: var(--muted); font-size: 0.85rem; }
 .history-chart .grid { stroke: var(--line); stroke-width: 1; }
 .history-chart .axis { fill: var(--muted); }
 .history-chart .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.history-chart .leader { fill: none; stroke: var(--c); stroke-width: 1.5; }
+.history-chart .leader { fill: none; stroke: var(--muted); stroke-width: 0.75; stroke-dasharray: 2 2; opacity: 0.8; }
 .history-chart .dot { fill: var(--c); stroke: var(--bg); stroke-width: 2; }
 .history-chart .end { fill: var(--text); font-weight: 600; }
 .history-chart .end-value { fill: var(--muted); font-weight: 400; }
