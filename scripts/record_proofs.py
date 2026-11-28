@@ -46,8 +46,15 @@ RESULT_KEYS = {
     "schema", "repo", "sha", "dir", "runner", "cibuildwheel", "exit_code", "seconds", "wheels", "arm64_wheels",
     "tests_ran", "tests_passed", "outcome",
 }  # fmt: skip
-OUTCOMES = ("built", "failed")  # "nothing selected" runs aren't recorded
-OPTIONAL_KEYS = {"tests_summary"}  # added to upstream-proof.yml after its first runs
+OUTCOMES = ("built", "tests failed", "failed")  # "nothing selected" runs aren't recorded
+# Added to upstream-proof.yml after its first runs: the pytest summary, and (harness 2) the project's workflow-level
+# cibuildwheel settings the run applied.
+WORKFLOW_KEYS = {"workflow_job", "workflow_env_applied", "skipped_env", "workflow_inputs", "workflow_note"}
+OPTIONAL_KEYS = {"tests_summary"} | WORKFLOW_KEYS
+CIBW_NAME = re.compile(r"^CIBW_[A-Z0-9_]+$")
+JOB_REF = re.compile(r"[A-Za-z0-9_.-]{1,100}\.ya?ml:[A-Za-z0-9_.-]{1,100}")
+INPUTS = ("package-dir", "config-file")
+NOTE = re.compile(r"[A-Za-z0-9 ,.:()_/-]{1,300}")
 SUMMARY_LINE = re.compile(r"=+ .*(passed|failed).* in [0-9.]+s( \([0-9:]+\))? =+")
 PLAIN = re.compile(r"[A-Za-z0-9 ,.:()=_-]{1,120}")
 # Why a failed run says nothing about the project: our harness couldn't build it as the project does.
@@ -156,12 +163,36 @@ def validate_result(result: object, row: dict) -> dict:
         isinstance(summary, str) and PLAIN.fullmatch(summary) and SUMMARY_LINE.fullmatch(summary)
     ):
         raise Refused("result.json's tests_summary isn't a plain pytest summary line")
+    present = WORKFLOW_KEYS & set(result)
+    if present and present != WORKFLOW_KEYS:
+        raise Refused("result.json has only some of the workflow settings fields")
+    if present:
+        job, note = result["workflow_job"], result["workflow_note"]
+        if job is not None and not (isinstance(job, str) and JOB_REF.fullmatch(job)):
+            raise Refused("result.json's workflow_job isn't file:job")
+        for field in ("workflow_env_applied", "skipped_env"):
+            names = result[field]
+            if (
+                not isinstance(names, list)
+                or len(names) > 100
+                or not all(isinstance(n, str) and CIBW_NAME.fullmatch(n) for n in names)
+            ):
+                raise Refused(f"result.json's {field} isn't a list of CIBW_ names")
+        inputs = result["workflow_inputs"]
+        if not isinstance(inputs, list) or not all(i in INPUTS for i in inputs):
+            raise Refused("result.json's workflow_inputs isn't a list of package-dir or config-file")
+        if note is not None and not (isinstance(note, str) and NOTE.fullmatch(note)):
+            raise Refused("result.json's workflow_note isn't plain text")
+        if job is None and note is None:
+            raise Refused("result.json has neither a workflow job nor a note saying why")
     if result["outcome"] == "nothing selected":
         raise Skipped("nothing was selected to build for ARM64")
     if result["outcome"] not in OUTCOMES:
         raise Refused(f"result.json has outcome {str(result['outcome'])[:40]!r}")
     if (result["outcome"] == "built") != (result["exit_code"] == 0 and arm64 > 0):
         raise Refused("result.json's outcome doesn't match its exit code and wheels")
+    if result["outcome"] == "tests failed" and not (result["tests_ran"] and result["exit_code"] != 0):
+        raise Refused("result.json says the tests failed, but they didn't run or the run succeeded")
     return result
 
 
@@ -238,6 +269,12 @@ def prove_run(gh: Gh, run_id: int) -> dict:
         "cibuildwheel": result["cibuildwheel"],
         "tests_summary": summary,
         "note": note,
+        # 1: before the harness applied the project's workflow-level CIBW_ settings; 2: with them.
+        "harness": 2 if "workflow_job" in result else 1,
+        "workflow_job": result.get("workflow_job"),
+        "workflow_env_applied": result.get("workflow_env_applied") or [],
+        "skipped_env": result.get("skipped_env") or [],
+        "workflow_note": result.get("workflow_note"),
     }
 
 
@@ -248,7 +285,9 @@ def key(repo: str, pr: int | None, sha: str) -> str:
 PROOF_FIELDS = {
     "key": str, "repo": str, "pr": (int, type(None)), "sha": str, "dir": str, "run_id": int, "run_url": str,
     "date": str, "outcome": str, "arm64_wheels": int, "tests_ran": bool, "tests_passed": bool, "seconds": int,
-    "cibuildwheel": str, "tests_summary": (str, type(None)), "note": (str, type(None)),
+    "cibuildwheel": str, "tests_summary": (str, type(None)), "note": (str, type(None)), "harness": int,
+    "workflow_job": (str, type(None)), "workflow_env_applied": list, "skipped_env": list,
+    "workflow_note": (str, type(None)),
 }  # fmt: skip
 
 
@@ -274,6 +313,14 @@ def check(data: object) -> list[str]:
             PLAIN.fullmatch(proof["tests_summary"]) and SUMMARY_LINE.fullmatch(proof["tests_summary"])
         ):
             problems.append(f"proofs[{i}].tests_summary isn't a plain pytest summary line")
+        if proof["harness"] not in (1, 2) or not all(
+            isinstance(n, str) and CIBW_NAME.fullmatch(n) for n in proof["workflow_env_applied"] + proof["skipped_env"]
+        ):
+            problems.append(f"proofs[{i}] has a bad harness or CIBW_ name list")
+        if proof["workflow_job"] is not None and not JOB_REF.fullmatch(proof["workflow_job"]):
+            problems.append(f"proofs[{i}].workflow_job isn't file:job")
+        if proof["workflow_note"] is not None and not NOTE.fullmatch(proof["workflow_note"]):
+            problems.append(f"proofs[{i}].workflow_note isn't plain text")
         if proof["note"] not in (None, *HARNESS_LIMITS):
             problems.append(f"proofs[{i}].note is unknown")
         if proof["run_url"] != RUN_URL.format(id=proof["run_id"]):

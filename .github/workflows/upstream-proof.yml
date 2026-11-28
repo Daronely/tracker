@@ -69,16 +69,16 @@ jobs:
               status = api(f"repos/{r['repo']}/compare/{urllib.parse.quote(default, safe='')}...{r['sha']}")["status"]
               want = r.pop("want_pr")
               r["pr"] = None
-              if status not in ("identical", "behind"):
-                  # Otherwise it must be the head of the open pull request named with #N, to that repository: the
-                  # proof is then about that PR's change, not the project's released state.
-                  if want is None:
-                      raise SystemExit(f"{r['repo']}@{r['sha']} isn't on {default} ({status}): give #PR if it's a PR's head")
+              if want is not None:
+                  # Named with #N: always the head of that open pull request to this repository, even when the commit
+                  # is also on the default branch. The proof is then about that PR's change.
                   p = api(f"repos/{r['repo']}/pulls/{want}")
                   if not (p["state"] == "open" and p["head"]["sha"] == r["sha"]
                           and p["base"]["repo"]["full_name"].lower() == r["repo"].lower()):
                       raise SystemExit(f"{r['repo']}@{r['sha']} isn't the head of open PR #{want} to {r['repo']}")
                   r["pr"] = want
+              elif status not in ("identical", "behind"):
+                  raise SystemExit(f"{r['repo']}@{r['sha']} isn't on {default} ({status}): give #PR if it's a PR's head")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write("matrix=" + json.dumps({"include": rows}) + "\n")
           EOF
@@ -114,53 +114,196 @@ jobs:
           REPO: ${{ matrix.repo }}
           SHA: ${{ matrix.sha }}
           SUBDIR: ${{ matrix.dir }}
+          PYYAML: "pyyaml==6.0.3"
           # Only these two CPythons, to keep the run short; everything else comes from the project's own config.
           CIBW_BUILD: "cp313-* cp314-*"
         run: |
           set +e
-          python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5"
-          cibw="$(python -c "import cibuildwheel; print(cibuildwheel.__version__)")"
-          start=$SECONDS
-          # Run from the project's own checkout: cibuildwheel's {project} placeholder (used in test-command) is the
-          # folder it's run from, so running it from ours would point the project's tests at the wrong place.
-          (cd src && python -m cibuildwheel "$SUBDIR" --platform windows --archs ARM64 --output-dir ../wheelhouse) > build.log 2>&1
-          code=$?
-          seconds=$((SECONDS - start))
+          python -m pip install --disable-pip-version-check -q "cibuildwheel==4.3.5" "$PYYAML"
+          # The harness is ours, written here from this file: the job checks out nothing of ours. It reads the
+          # project's workflows with yaml.safe_load before any project code runs, then runs cibuildwheel.
+          cat > "$RUNNER_TEMP/proof_harness.py" <<'PYEOF'
+          """The proof harness, run in upstream-proof.yml's prove job from the job's workspace (the project is in ./src).
+
+          1. Before any of the project's code runs, read its workflow files (yaml.safe_load only) to find the one job that runs
+             cibuildwheel, and that job's CIBW_* settings: workflow env, job env and the cibuildwheel step's env, in that order.
+             A value with a workflow expression can't be evaluated here: it's skipped and named. CIBW_BUILD (cp313 and cp314)
+             and CIBW_ARCHS* (ARM64) stay ours. The action's package-dir and config-file inputs are used too.
+          2. Run cibuildwheel for ARM64 with those settings in a copy of this process's environment, never the job's.
+          3. Write result.json.
+          """
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          import time
+
+          NAME = re.compile(r"^CIBW_[A-Z0-9_]+$")
+          OURS = re.compile(r"^CIBW_(BUILD|ARCHS(_[A-Z]+)?|PLATFORM|OUTPUT_DIR)$")
+          RUN = re.compile(r"(?<![\w-])cibuildwheel(?![\w-])(?!\s*[=<>~!]=)")
+          INSTALL = re.compile(r"\b(pip|pipx|uv)\b[^\n]*\binstall\b")
+          INPUT = re.compile(r"[A-Za-z0-9_.{}][A-Za-z0-9_./{}-]{0,200}")
+          EXPR = "$" + "{" + "{"  # a workflow expression; written so the workflow file doesn't contain one here
+          SUMMARY = re.compile(r"=+ .*(passed|failed).* in [0-9.]+s( \([0-9:]+\))? =+")
+
+
+          def cibw_step(job):
+              """The last step of a job that runs cibuildwheel (the action, or a command that isn't just installing it)."""
+              found = None
+              steps = job.get("steps") if isinstance(job, dict) else None
+              for step in steps if isinstance(steps, list) else []:
+                  if not isinstance(step, dict):
+                      continue
+                  uses = step.get("uses") if isinstance(step.get("uses"), str) else ""
+                  run = step.get("run") if isinstance(step.get("run"), str) else ""
+                  if uses.lower().startswith("pypa/cibuildwheel@"):
+                      found = step
+                  elif any(RUN.search(line) and not INSTALL.search(line) for line in run.splitlines()):
+                      found = step
+              return found
+
+
+          def find_job(root):
+              """(file, job id, workflow, job, step) of the one job that runs cibuildwheel, or None, and why not."""
+              import yaml
+
+              folder = pathlib.Path(root) / ".github" / "workflows"
+              matches = []
+              for path in sorted(folder.glob("*.y*ml")) if folder.is_dir() else []:
+                  if path.is_symlink() or not path.is_file() or path.stat().st_size > 512_000:
+                      continue
+                  try:
+                      data = yaml.safe_load(path.read_text(encoding="utf-8", errors="replace"))
+                  except Exception:
+                      continue
+                  if not isinstance(data, dict) or not isinstance(data.get("jobs"), dict):
+                      continue
+                  for job_id, job in data["jobs"].items():
+                      step = cibw_step(job)
+                      if step is not None:
+                          matches.append((path.name, str(job_id), data, job, step))
+              if len(matches) > 1:
+                  def where(m):
+                      strategy = m[3].get("strategy") if isinstance(m[3].get("strategy"), dict) else {}
+                      return json.dumps([m[3].get("runs-on"), strategy.get("matrix")], default=str).lower()
+                  windows = [m for m in matches if "windows" in where(m)]
+                  if len(windows) == 1:
+                      return windows[0], None
+                  names = ", ".join(f"{m[0]}:{m[1]}" for m in matches[:5])
+                  return None, f"several jobs run cibuildwheel ({names}), so none of their settings were applied"
+              if not matches:
+                  return None, "no workflow job runs cibuildwheel"
+              return matches[0], None
+
+
+          def collect(workflow, job, step):
+              """(env to apply, names applied, names skipped for a workflow expression, action inputs) for one job."""
+              env, skipped = {}, set()
+              for scope in (workflow.get("env"), job.get("env"), step.get("env")):
+                  if not isinstance(scope, dict):
+                      continue
+                  for key, value in scope.items():
+                      key = str(key)
+                      if not NAME.fullmatch(key) or OURS.fullmatch(key):
+                          continue
+                      if isinstance(value, bool):
+                          value = "true" if value else "false"
+                      elif isinstance(value, (int, float)):
+                          value = str(value)
+                      if not isinstance(value, str) or EXPR in value:
+                          env.pop(key, None)
+                          skipped.add(key)
+                          continue
+                      env[key] = value
+                      skipped.discard(key)
+              inputs = {}
+              given = step.get("with") if isinstance(step.get("with"), dict) else {}
+              for name in ("package-dir", "config-file"):
+                  value = given.get(name)
+                  if isinstance(value, str) and EXPR not in value and INPUT.fullmatch(value.strip()) and ".." not in value:
+                      inputs[name] = value.strip()
+              return env, sorted(env), sorted(skipped), inputs
+
+
+          def outcome(code, log, wheels):
+              """built, tests failed (cibuildwheel failed after its last "Testing wheel" with no later build), nothing selected,
+              or failed."""
+              if code == 0 and any(w.endswith("win_arm64.whl") for w in wheels):
+                  return "built"
+              if "no build identifiers selected" in log.lower():
+                  return "nothing selected"
+              at = log.rfind("Testing wheel")
+              if code != 0 and at >= 0:
+                  tail = log[at:]
+                  if not re.search(r"Building\s+(cp\d|wheel)", tail) and re.search(r"(?i)failed with code|error", tail):
+                      return "tests failed"
+              return "failed"
+
+
+          def main():
+              subdir = os.environ["SUBDIR"]
+              match, note = find_job("src")
+              env, applied, skipped, inputs, job = {}, [], [], {}, None
+              if match:
+                  file, job_id, workflow, job_data, step = match
+                  env, applied, skipped, inputs = collect(workflow, job_data, step)
+                  job = f"{file}:{job_id}"
+                  if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}\.ya?ml:[A-Za-z0-9_.-]{1,100}", job):
+                      job, note = None, "the cibuildwheel job's file or id has unusual characters"
+              package = subdir if subdir != "." else inputs.get("package-dir", ".")
+              run_env = dict(os.environ)
+              run_env.update(env)
+              run_env["CIBW_BUILD"] = os.environ["CIBW_BUILD"]  # ours, whatever the project sets
+              command = [sys.executable, "-m", "cibuildwheel", package, "--platform", "windows", "--archs", "ARM64",
+                         "--output-dir", "../wheelhouse"]
+              if "config-file" in inputs:
+                  command += ["--config-file", inputs["config-file"]]
+              import cibuildwheel
+
+              start = time.monotonic()
+              # From the project's own checkout: cibuildwheel's {project} placeholder (used in test-command) is the folder
+              # it's run from.
+              with open("build.log", "w", encoding="utf-8") as log_file:
+                  code = subprocess.run(command, cwd="src", env=run_env, stdout=log_file, stderr=subprocess.STDOUT).returncode
+              seconds = int(time.monotonic() - start)
+              log = pathlib.Path("build.log").read_text(errors="replace")
+              wheels = sorted(p.name for p in pathlib.Path("wheelhouse").glob("*.whl")) if pathlib.Path("wheelhouse").is_dir() else []
+              plain = [re.sub(r"\x1b\[[0-9;]*m", "", line).strip() for line in log.splitlines()]
+              summaries = [line for line in plain if SUMMARY.fullmatch(line)]
+              result = {
+                  "schema": 1,
+                  "repo": os.environ["REPO"],
+                  "sha": os.environ["SHA"],
+                  "dir": subdir,
+                  "runner": "windows-11-arm",
+                  "cibuildwheel": str(cibuildwheel.__version__)[:80],
+                  "exit_code": code,
+                  "seconds": seconds,
+                  "wheels": wheels[:20],
+                  "arm64_wheels": sum(1 for w in wheels if w.endswith("win_arm64.whl")),
+                  # cibuildwheel prints this once per wheel when the project sets a test-command.
+                  "tests_ran": "Testing wheel" in log,
+                  "tests_passed": code == 0 and "Testing wheel" in log,
+                  # The last pytest summary line ("==== 352 passed in 41.2s ===="), as plain text only, or null.
+                  "tests_summary": re.sub(r"[^A-Za-z0-9 ,.:()=_-]", "", summaries[-1])[:120] if summaries else None,
+                  "outcome": outcome(code, log, wheels),
+                  "workflow_job": job,
+                  "workflow_env_applied": applied,
+                  "skipped_env": skipped,
+                  "workflow_inputs": sorted(inputs),
+                  "workflow_note": re.sub(r"[^A-Za-z0-9 ,.:()_/-]", "", note)[:300] if note else None,
+              }
+              pathlib.Path("result.json").write_text(json.dumps(result))
+              print(json.dumps(result, indent=1))
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+          python "$RUNNER_TEMP/proof_harness.py"
           tail -n 60 build.log
-          python - "$code" "$seconds" "$cibw" <<'EOF'
-          import json, os, pathlib, re, sys
-          code, seconds, cibw = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-          log = pathlib.Path("build.log").read_text(errors="replace")
-          wheels = sorted(p.name for p in pathlib.Path("wheelhouse").glob("*.whl")) if pathlib.Path("wheelhouse").is_dir() else []
-          # The last pytest summary line ("==== 352 passed in 41.2s ===="), as plain text only, or null.
-          plain_lines = [re.sub(r"\x1b\[[0-9;]*m", "", line).strip() for line in log.splitlines()]
-          summaries = [s for s in plain_lines
-                       if re.fullmatch(r"=+ .*(passed|failed).* in [0-9.]+s( \([0-9:]+\))? =+", s)]
-          tests_summary = re.sub(r"[^A-Za-z0-9 ,.:()=_-]", "", summaries[-1])[:120] if summaries else None
-          result = {
-              "schema": 1,
-              "repo": os.environ["REPO"],
-              "sha": os.environ["SHA"],
-              "dir": os.environ["SUBDIR"],
-              "runner": "windows-11-arm",
-              "cibuildwheel": cibw[:80],
-              "exit_code": code,
-              "seconds": seconds,
-              "wheels": wheels[:20],
-              "arm64_wheels": sum(1 for w in wheels if w.endswith("win_arm64.whl")),
-              # cibuildwheel prints this once per wheel when the project sets a test-command.
-              "tests_ran": "Testing wheel" in log,
-              "tests_passed": code == 0 and "Testing wheel" in log,
-              "tests_summary": tests_summary,
-              "outcome": (
-                  "built" if code == 0 and any(w.endswith("win_arm64.whl") for w in wheels)
-                  else "nothing selected" if "no build identifiers selected" in log.lower()
-                  else "failed"
-              ),
-          }
-          pathlib.Path("result.json").write_text(json.dumps(result))
-          print(json.dumps(result, indent=1))
-          EOF
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -198,17 +198,29 @@ def proofs_for(record: dict, proofs: list[dict]) -> list[dict]:
     return sorted(out, key=lambda p: p["pr"]) + branch[-1:]
 
 
+SETTINGS = (
+    "the project's own cibuildwheel settings (pyproject, cibuildwheel.toml and the CIBW_ variables in its workflow; "
+    "other workflow steps aren't run)"
+)
+
+
 def proof_words(proof: dict) -> str:
-    """What a proof run found, in a few words. A failed build is evidence about running the project's cibuildwheel
-    config on its own (its workflow may set things up first), so it never says the PR or project fails."""
+    """What a proof run reported, in a few words. A failed build is evidence about the project's cibuildwheel
+    settings run on their own (its workflow may set things up first), so it never says the PR or project fails."""
     if proof.get("note") == "subfolder":
         return "not tested: the package is in a subfolder"
+    if proof["outcome"] == "tests failed":
+        return "built, but its own tests failed on ARM64"
     if proof["outcome"] == "built":
         if proof["tests_passed"]:
             count = re.search(r"(\d+) passed", proof.get("tests_summary") or "")
             return "built, and its own tests passed" + (f" ({count.group(1)} passed)" if count else "")
-        return "built, but its own tests failed" if proof["tests_ran"] else "built (no test command configured)"
-    return "didn't build with its cibuildwheel config alone"
+        if proof["tests_ran"]:
+            return "built, but its own tests failed on ARM64"
+        if any(name.startswith("CIBW_TEST") for name in proof.get("skipped_env") or []):
+            return "built; tests not run (its test-command uses a workflow expression we can't evaluate)"
+        return "built; tests not run (no test-command found in its pyproject, cibuildwheel.toml or workflow)"
+    return "didn't build with its cibuildwheel settings alone"
 
 
 def _proof_cell(record: dict, proofs: list[dict]) -> str:
@@ -372,7 +384,7 @@ def _verified_note(records: list[dict], proofs: list[dict]) -> str:
         return ""
     return (
         f'<p class="note"><strong>{verified:,} of the {linked:,} open Windows on ARM pull requests</strong> linked '
-        "here are verified: their build and the project's own tests pass on a real windows-11-arm runner "
+        "here built and passed the project's own tests on a real windows-11-arm runner, as the run reported "
         '(<a href="#proofs">how</a>).</p>'
     )
 
@@ -388,8 +400,8 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
     if proposed:
         lead = f"{proposed:,} {'has' if proposed == 1 else 'have'} an open pull request that adds it"
         if built:
-            lead += (f"; {built:,} of those build on a real windows-11-arm runner with the project's own setup "
-                     f"({passed:,} with its own tests passing)")  # fmt: skip
+            lead += (f"; {built:,} of those build on a real windows-11-arm runner with {SETTINGS}, and "
+                     f"{passed:,} of those pass their own tests there, as the run reported")  # fmt: skip
         lead += ". "
     lede = (
         f"{data['candidates']:,} compiled packages in PyPI's top 5,000 ship a Windows x64 wheel but no Windows on ARM "
@@ -422,19 +434,23 @@ def page(data: dict, lab: dict[str, dict[str, dict]], page_names: set[str], proo
 def _proofs_method() -> str:
     return (
         '<section aria-labelledby="proofs"><h2 id="proofs">How a proof is run</h2>'
-        "<p>A proof runs the project's own cibuildwheel setup, its <code>[tool.cibuildwheel]</code> or "
-        "<code>cibuildwheel.toml</code> and its own test-command, with <code>--archs ARM64</code> on GitHub's "
-        "windows-11-arm runner, in the wheelgap tracker's "
+        "<p>A proof runs cibuildwheel with <code>--archs ARM64</code> on GitHub's windows-11-arm runner, in the "
+        "wheelgap tracker's "
         '<a href="https://github.com/wheelgap/tracker/blob/main/.github/workflows/upstream-proof.yml">Upstream proof '
-        "workflow</a>. It runs at one commit: on the project's default branch, or the head of an open pull request "
-        "(the workflow checks the commit belongs to that pull request). Only runs given a single project are "
+        f"workflow</a>, with {SETTINGS}. Those variables come from the one workflow job that runs cibuildwheel (the "
+        "workflow's, the job's and that step's <code>env</code>, in that order); a value that uses a workflow "
+        "expression can't be evaluated there, so it's left out and named. The build selection stays CPython 3.13 "
+        "and 3.14, and the architecture ARM64. It runs at one commit: on the project's default branch, or the head "
+        "of an open pull request (the workflow checks the commit is that pull request's head).</p>"
+        "<p>The project's own build and test code runs in the job that writes the result, so a result is what the "
+        "run reported, not something checked independently. That's why only runs given a single project are "
         "recorded, so no project's result can speak for another; each is checked against the run's plan and the "
         "runner's own log of the checkout before it's added to "
         f'<a href="{ROOT}data/upstream-proofs.json">data/upstream-proofs.json</a>.</p>'
         "<p>What a pass means: at that commit, the wheels built and the project's own tests passed, for CPython 3.13 "
-        "and 3.14 only. It doesn't review the pull request's code, and a later commit isn't covered. &ldquo;No tests "
-        "configured&rdquo; means the project's cibuildwheel setup has no test-command, so only the build was "
-        "checked.</p></section>"
+        "and 3.14 only. It doesn't review the pull request's code, and a later commit isn't covered. A build that "
+        "fails may need steps the project's workflow runs before cibuildwheel, which a proof doesn't run.</p>"
+        "</section>"
     )
 
 

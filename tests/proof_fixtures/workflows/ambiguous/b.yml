@@ -1,0 +1,11 @@
+on: [push]
+jobs:
+  nightly:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-latest]
+    steps:
+      - run: cibuildwheel --output-dir wheelhouse
+        env:
+          CIBW_TEST_COMMAND: pytest -x

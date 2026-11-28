@@ -29,7 +29,7 @@ jobs:
       - name: Upstream fixes analysis
         # tests/test_upstream_fixes.py parses fixture workflows with PyYAML, which the plain run above doesn't have
         # (it skips the file). Pinned like pytest.
-        run: uvx --python 3.14 --with pyyaml==6.0.3 pytest@8.4.2 tests/test_upstream_fixes.py
+        run: uvx --python 3.14 --with pyyaml==6.0.3 pytest@8.4.2 tests/test_upstream_fixes.py tests/test_proof_harness.py
       - name: Check notes
         # Stdlib only; validates notes/*.toml against data/coverage.json.
         run: python3 scripts/check_notes.py

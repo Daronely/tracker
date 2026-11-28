@@ -1,0 +1,28 @@
+name: wheels
+on: [push]
+env:
+  CIBW_TEST_REQUIRES: pytest
+  CIBW_SKIP: "pp*"
+jobs:
+  build_wheels:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      CIBW_SKIP: "pp* *-win32"
+      CIBW_BUILD_VERBOSITY: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/cibuildwheel@v3.2.1
+        with:
+          package-dir: python
+          config-file: "{package}/cibuildwheel.toml"
+          output-dir: dist
+        env:
+          CIBW_TEST_COMMAND: pytest {project}/tests
+          CIBW_ENVIRONMENT: ${{ matrix.env }}
+          CIBW_BUILD: "cp3*-*"
+          CIBW_ARCHS_WINDOWS: AMD64
+          CIBW_TEST_SKIP: true
+          NOT_OURS: x

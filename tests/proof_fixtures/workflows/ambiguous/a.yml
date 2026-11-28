@@ -1,0 +1,8 @@
+on: [push]
+jobs:
+  wheels:
+    runs-on: windows-latest
+    steps:
+      - uses: pypa/cibuildwheel@v3.2.1
+        env:
+          CIBW_TEST_COMMAND: pytest

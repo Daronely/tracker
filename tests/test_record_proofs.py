@@ -178,6 +178,36 @@ class RecordTests(unittest.TestCase):
         self.assertNotIn("subfolder", page)
         self.assertEqual(build_windows_arm.proof_words(self.proofs()[0]), "not tested: the package is in a subfolder")
 
+    def test_the_new_harness_fields_and_tests_failed(self):
+        gh = FakeGh()
+        result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
+        fields = {"workflow_job": "wheels.yml:build_wheels", "workflow_env_applied": ["CIBW_TEST_COMMAND"],
+                  "skipped_env": ["CIBW_ENVIRONMENT"], "workflow_inputs": ["package-dir"], "workflow_note": None}  # fmt: skip
+        failed = {**result, **fields, "exit_code": 1, "wheels": [], "arm64_wheels": 0, "tests_passed": False,
+                  "outcome": "tests failed"}  # fmt: skip
+        gh.add(50, result=json.dumps(failed))
+        self.assertEqual(self.record(gh, 50), 0)
+        (proof,) = self.proofs()
+        self.assertEqual(
+            (proof["harness"], proof["outcome"], proof["workflow_job"]), (2, "tests failed", "wheels.yml:build_wheels")
+        )
+        self.assertEqual(proof["skipped_env"], ["CIBW_ENVIRONMENT"])
+        self.assertEqual(build_windows_arm.proof_words(proof), "built, but its own tests failed on ARM64")
+        bad = {
+            "a name that isn't CIBW_": {**failed, "workflow_env_applied": ["PATH"]},
+            "only some new fields": {k: v for k, v in failed.items() if k != "skipped_env"},
+            "a job ref that isn't file:job": {**failed, "workflow_job": "<b>"},
+            "tests failed without tests": {**failed, "tests_ran": False},
+            "no job and no note": {**failed, "workflow_job": None},
+        }
+        for i, (why, value) in enumerate(bad.items(), start=51):
+            with self.subTest(why):
+                gh.add(i, result=json.dumps(value))
+                self.assertEqual(self.record(gh, i), 1)
+        skipped_test = proof | {"outcome": "built", "tests_ran": False, "tests_passed": False,
+                                "skipped_env": ["CIBW_TEST_COMMAND"]}  # fmt: skip
+        self.assertIn("uses a workflow expression", build_windows_arm.proof_words(skipped_test))
+
     def test_bad_run_ids_are_usage_errors(self):
         self.assertEqual(record_proofs.main(["--data", str(self.data), "12; rm"], gh=FakeGh()), 2)
 
@@ -187,7 +217,9 @@ def proof(**changes):
         "key": "", "repo": "owner/repo", "pr": 36, "sha": OTHER, "dir": ".", "run_id": 7,
         "run_url": "https://github.com/wheelgap/tracker/actions/runs/7", "date": "2026-11-28T17:00:00Z",
         "outcome": "built", "arm64_wheels": 1, "tests_ran": True, "tests_passed": True, "seconds": 100,
-        "cibuildwheel": "4.3.5", "tests_summary": "=== 352 passed in 4.03s ===", "note": None,
+        "cibuildwheel": "4.3.5", "tests_summary": "=== 352 passed in 4.03s ===", "note": None, "harness": 2,
+        "workflow_job": "wheels.yml:build", "workflow_env_applied": ["CIBW_TEST_COMMAND"], "skipped_env": [],
+        "workflow_note": None,
     }  # fmt: skip
     base.update(changes)
     base["key"] = record_proofs.key(base["repo"], base["pr"], base["sha"])
@@ -227,15 +259,21 @@ class PageTests(unittest.TestCase):
         ]  # fmt: skip
         page = build_windows_arm.page(data(row()), {}, set(), proofs)
         self.assertIn("PR #36: built, and its own tests passed (352 passed) (", page)
-        self.assertIn("PR #40: didn&#x27;t build with its cibuildwheel config alone (", page)
+        self.assertIn("PR #40: didn&#x27;t build with its cibuildwheel settings alone (", page)
         self.assertNotIn("PR #40: build failed", page)
-        self.assertIn(f"default branch at {OTHER[:7]}: built (no test command configured)", page)
+        self.assertIn(
+            f"default branch at {OTHER[:7]}: built; tests not run (no test-command found in its pyproject, "
+            "cibuildwheel.toml or workflow)",
+            page,
+        )
         self.assertIn('href="https://github.com/wheelgap/tracker/actions/runs/8"', page)
         self.assertIn("<strong>1 of the 2 open Windows on ARM pull requests</strong>", page)
         self.assertIn("<title>Windows on ARM: where the top Python packages stand</title>", page)
         self.assertIn(
             "Of the top 1, 1 has an open pull request that adds it; 1 of those build on a real windows-11-arm runner "
-            "with the project&#x27;s own setup (1 with its own tests passing).",
+            "with the project&#x27;s own cibuildwheel settings (pyproject, cibuildwheel.toml and the CIBW_ variables "
+            "in its workflow; other workflow steps aren&#x27;t run), and 1 of those pass their own tests there, as "
+            "the run reported.",
             page,
         )
         # Without proofs the lede says nothing about building.

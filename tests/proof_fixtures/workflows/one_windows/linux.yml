@@ -1,0 +1,8 @@
+on: [push]
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: pypa/cibuildwheel@v3.2.1
+        env:
+          CIBW_TEST_COMMAND: linux-only
