@@ -83,6 +83,7 @@ SOURCES = {
     "cibuildwheel_docs_pr": "https://github.com/pypa/cibuildwheel/pull/2468",
     "maturin_action": "https://github.com/PyO3/maturin-action#readme",
     "maturin_generate_ci": "https://github.com/PyO3/maturin/blob/main/src/ci/github/__snapshot__/github_default.yml",
+    "pytorch_index": "https://download.pytorch.org/whl/cpu/",
 }
 
 # Statuses, in the page's order. `change` is what the upstream analysis found; `status` adds the lab's evidence.
@@ -92,13 +93,21 @@ STATUSES = {
     "lab-failed": "lab build failed",
     "proposed": "open PR upstream",
     "done-upstream": "already done upstream",
+    "released-elsewhere": "released elsewhere, not on PyPI",
     "manual": "needs a manual change",
     "custom": "custom build",
-    "no-repo": "no public repo",
+    "unmaintained": "unmaintained",
+    "not-linked": "repo not linked on PyPI",
     "blocked": "blocked",
     "not-checked": "not checked",
 }
-CHANGES = ("diff", "done-upstream", "manual", "custom", "no-repo", "blocked", "not-checked")
+CHANGES = (
+    "diff", "done-upstream", "released-elsewhere", "manual", "custom", "unmaintained", "not-linked", "blocked",
+    "not-checked",
+)  # fmt: skip
+# An open pull request upstream (status "proposed") outranks these findings, and no others: a finding that the change
+# is already made, released elsewhere, blocked or unmaintained says more than a pull request does.
+PROPOSED_OVER = ("diff", "manual", "custom")
 BUILDERS = ("cibuildwheel", "maturin", "custom")
 
 SAFE_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9._-]{0,200}[A-Za-z0-9])?", re.ASCII)
@@ -110,17 +119,40 @@ SAFE_PATH = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", re.ASCII)
 GITHUB_URL = re.compile(rf"https?://(?:www\.)?github\.com/({OWNER})/({REPO_NAME})(?:[/#?].*)?", re.ASCII)
 NOT_OWNERS = {"sponsors", "orgs", "users", "features", "topics", "apps", "marketplace", "settings", "about"}
 SOURCE_LABEL = re.compile(
-    r"(source|sources|source code|sourcecode|repository|repo|code|github|homepage|home|home page|source repository)",
+    r"(source|sources|source code|sourcecode|repository|repo|code|github|homepage|home|home page|source repository|"
+    r"download)",  # Download: tensorflow and ortools link only github.com/OWNER/REPO/tags or /releases there
     re.IGNORECASE,
 )
+# Repos PyPI doesn't link, each confirmed by hand on 2026-11-28 with `gh api repos/OWNER/REPO` (public, not
+# archived) and the package name in that repo's build config: {PyPI name: (owner/repo, directory of the package)}.
+REPO_OVERRIDES = {
+    "numpy-financial": ("numpy/numpy-financial", "."),  # pyproject.toml: name = "numpy-financial"
+    "capstone": ("capstone-engine/capstone", "bindings/python"),  # bindings/python/setup.py: name='capstone'
+    "ndindex": ("Quansight-Labs/ndindex", "."),  # pyproject.toml: name="ndindex"
+    "apache-beam": ("apache/beam", "sdks/python"),  # sdks/python/setup.py: PACKAGE_NAME = 'apache-beam'
+    "mitmproxy-rs": ("mitmproxy/mitmproxy_rs", "mitmproxy-rs"),  # mitmproxy-rs/pyproject.toml: name = "mitmproxy_rs"
+    "pylance": ("lance-format/lance", "python"),  # python/pyproject.toml: name = "pylance"
+    "osqp": ("osqp/osqp-python", "."),  # pyproject.toml: name = "osqp"
+    "openai-harmony": ("openai/harmony", "."),  # pyproject.toml: name = "openai-harmony"
+}
+# Wheel indexes besides PyPI that the tracker already knows serve these projects (site/check/driver.py's snapshot).
+PYTORCH_INDEX = "https://download.pytorch.org/whl/cpu/"
 # A URL the page may link to: only ones this script builds.
-SAFE_LINK = re.compile(r"https://(github\.com|pypi\.org)/[A-Za-z0-9._~/#?=&%+:@-]{1,500}", re.ASCII)
+SAFE_LINK = re.compile(
+    r"https://(github\.com|pypi\.org|download\.pytorch\.org)/[A-Za-z0-9._~/#?=&%+:@-]{1,500}", re.ASCII
+)
 
 METHOD = (
     "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no "
-    "win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top {top} by rank. nvidia-* CUDA packages "
-    "are blocked: there is no CUDA for Windows on ARM; so are archived repos. For the rest, the source repo is the GitHub repo the PyPI "
-    "project URLs (Source, Repository, Code, Homepage and the like) point at, only when they all agree. At the default "
+    "win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top {top} by rank. Blocked, from PyPI's own "
+    "data: a CUDA 12 package whose CUDA 13 counterpart ships win_arm64 (NVIDIA builds Windows on ARM for CUDA 13 "
+    "only), and a closed-source vendor build (a proprietary licence and no source repo), which only the publisher "
+    "can add. Released elsewhere: a PyTorch project whose win_arm64 wheels for the same release series are on "
+    "download.pytorch.org but not PyPI. The source repo is the GitHub repo the PyPI project URLs (Source, Repository, "
+    "Code, Homepage, Download and the like) point at, only when they all agree, or one in a short hand-checked list; "
+    "otherwise the repo isn't linked on PyPI. An archived repo whose description or README names its new GitHub home "
+    "is followed there (the package's directory in it); one that doesn't is blocked. A repo whose README says it's "
+    "unmaintained or deprecated, or with nothing pushed for 18 months, is unmaintained and gets no diff. At the default "
     "branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML "
     "and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin "
     "(PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 "
@@ -132,7 +164,9 @@ METHOD = (
     "runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus "
     "exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build "
     "and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A "
-    "repo with an open pull request about Windows on ARM (a title search) has status proposed, whatever else was found."
+    "repo with an open pull request about Windows on ARM (a title search) has status proposed when the finding is a "
+    "diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding "
+    "keeps its own status."
 )
 
 
@@ -162,9 +196,22 @@ def candidates(timeline: dict, top: int = TOP) -> list[dict]:
     return out[:top]
 
 
-def blocked(name: str) -> str | None:
-    if canonical(name).startswith("nvidia-"):
-        return "no CUDA on Windows on ARM"
+PROPRIETARY = re.compile(r"(?i)proprietary")
+
+
+def vendor_block(pypi: dict) -> str | None:
+    """Why a package with no source repo is blocked, from its PyPI data (fetch_one's `pypi`), or None.
+
+    A CUDA 12 package (NAME-cu12) whose CUDA 13 counterpart (NAME-cu13 or NAME) ships a win_arm64 wheel: NVIDIA builds
+    Windows on ARM for CUDA 13 only. Otherwise, a proprietary licence: a closed-source vendor build."""
+    counterpart = pypi.get("cuda13") or {}
+    if counterpart.get("win_arm64"):
+        return (f"CUDA 12 has no Windows on ARM build; the CUDA 13 packages do ({counterpart['name']} "
+                f"{counterpart['version']} ships win_arm64)")  # fmt: skip
+    licence = " ".join(str(pypi.get(k) or "") for k in ("license", "license_expression", "classifiers"))
+    if PROPRIETARY.search(licence):
+        who = str(pypi.get("author") or pypi.get("maintainer") or "the publisher").strip()[:60]
+        return f"closed-source vendor build (proprietary licence); only {who} can add a win_arm64 wheel"
     return None
 
 
@@ -227,7 +274,7 @@ def open_pull_requests(related: list[dict] | None) -> list[dict]:
 def final_status(change: str, lab: dict | None, related: list[dict] | None = None) -> str:
     """The page's status: the upstream finding; an open pull request about Windows on ARM in the repo, which a new
     one would duplicate; and for a diff, what the lab saw on windows-11-arm (Python 3.14)."""
-    if change in ("diff", "manual", "custom") and open_pull_requests(related):
+    if change in PROPOSED_OVER and open_pull_requests(related):
         return "proposed"
     if change != "diff":
         return change
@@ -351,7 +398,68 @@ def extra_paths(texts: list[str]) -> list[str]:
     return out[:10]
 
 
-def fetch_one(fetcher: Fetcher, row: dict, search: bool = True) -> dict:
+MOVED = re.compile(r"(?i)\b(moved|migrated|relocated|new home|now lives|now developed|has moved)\b")
+GITHUB_TREE = re.compile(
+    rf"https?://(?:www\.)?github\.com/({OWNER})/({REPO_NAME})(?:/tree/[^/\s)>\]]+/([^\s)>\]#?]+))?"
+)
+ANY_URL = re.compile(r"https?://[^\s)>\]]+")
+WHEEL_FILE = re.compile(r"([A-Za-z0-9_.]+)-([0-9][^-]*)-[^-]+-[^-]+-win_arm64\.whl")
+
+
+def pytorch_projects() -> set[str]:
+    """The projects download.pytorch.org serves, from the snapshot in site/check/driver.py (no import: parsed)."""
+    path = Path(__file__).resolve().parent.parent / "site" / "check" / "driver.py"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    block = re.search(r"PYTORCH_PROJECTS = \((.*?)\n\)", text, re.S)
+    return {canonical(n) for n in re.findall(r'"([A-Za-z0-9._-]+)"', block.group(1))} if block else set()
+
+
+def pypi_facts(fetcher: Fetcher, name: str, info: dict) -> dict:
+    """The PyPI data analyze() needs to say why a package is blocked: licence, author and, for a CUDA 12 package
+    (NAME-cu12), whether its CUDA 13 counterpart (NAME-cu13, or NAME) ships win_arm64 in its latest release."""
+    facts = {
+        "license": str(info.get("license") or "")[:200],
+        "license_expression": str(info.get("license_expression") or "")[:200],
+        "classifiers": " ".join(c for c in info.get("classifiers") or [] if isinstance(c, str) and "License" in c)[
+            :300
+        ],
+        "author": str(info.get("author") or "")[:100],
+        "maintainer": str(info.get("maintainer") or "")[:100],
+        "cuda13": None,
+    }
+    base = canonical(name)
+    if base.endswith("-cu12"):
+        for other in (base[:-5] + "-cu13", base[:-5]):
+            status, body = fetcher.get(f"https://pypi.org/pypi/{other}/json")
+            if status == 200:
+                data = json.loads(body)
+                files = [u.get("filename", "") for u in data.get("urls") or [] if isinstance(u, dict)]
+                found = {
+                    "name": other,
+                    "version": str((data.get("info") or {}).get("version") or ""),
+                    "win_arm64": any(f.endswith("win_arm64.whl") for f in files),
+                }
+                if facts["cuda13"] is None or (found["win_arm64"] and not facts["cuda13"]["win_arm64"]):
+                    facts["cuda13"] = found
+    return facts
+
+
+def moved_to(meta: dict, readme: str) -> str | None:
+    """The new home an archived repo names: a GitHub URL in its description, or one near "moved" in its README."""
+    description = str(meta.get("description") or "")
+    for text in (description, *readme.splitlines()[:40]):
+        if not MOVED.search(text):
+            continue
+        match = ANY_URL.search(text)
+        if match:
+            return match.group(0).rstrip(".,;:")
+    return None
+
+
+def fetch_one(fetcher: Fetcher, row: dict, search: bool = True, pytorch: set[str] | None = None) -> dict:
     """One package's bundle: what analyze() reads."""
     bundle = {
         "name": row["name"],
@@ -360,13 +468,15 @@ def fetch_one(fetcher: Fetcher, row: dict, search: bool = True) -> dict:
         "fetched": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "repo": None,
         "repos_seen": [],
+        "pypi": {},
+        "pytorch": None,
+        "moved": None,
+        "readme": "",
         "files": {},
         "absent": [],
         "related": [],
         "error": None,
     }
-    if blocked(row["name"]):
-        return bundle
     try:
         url = PYPI.replace("NAME", urllib.parse.quote(row["name"], safe="")).replace(
             "VERSION", urllib.parse.quote(row["version"], safe="")
@@ -376,29 +486,67 @@ def fetch_one(fetcher: Fetcher, row: dict, search: bool = True) -> dict:
             bundle["error"] = "not on PyPI"
             return bundle
         info = json.loads(body).get("info") or {}
+        bundle["pypi"] = pypi_facts(fetcher, row["name"], info)
+        if canonical(row["name"]) in (pytorch if pytorch is not None else pytorch_projects()):
+            index = f"{PYTORCH_INDEX}{canonical(row['name'])}/"
+            status, body = fetcher.get(index, accept="text/html")
+            if status == 200:
+                found = sorted({m.group(0) for m in WHEEL_FILE.finditer(urllib.parse.unquote(body))})
+                bundle["pytorch"] = {"url": index, "files": found[:300]}
         repo, seen = pick_repo(info)
         bundle["repos_seen"] = seen
+        subdir, override = ".", False
+        if repo is None and not seen and canonical(row["name"]) in REPO_OVERRIDES:
+            (repo, subdir), override = REPO_OVERRIDES[canonical(row["name"])], True
         if repo is None:
             return bundle
-        status, body = fetcher.get(f"{API}/repos/{repo}")
-        if status != 200:
-            return bundle  # gone or private: no public repo
-        meta = json.loads(body)
-        full = meta.get("full_name")
-        branch = meta.get("default_branch")
-        if not isinstance(full, str) or not FULL_NAME.fullmatch(full) or not isinstance(branch, str):
+
+        def resolve(name: str) -> dict | None:
+            status, body = fetcher.get(f"{API}/repos/{name}")
+            if status != 200:
+                return None  # gone or private
+            meta = json.loads(body)
+            full, branch = meta.get("full_name"), meta.get("default_branch")
+            if not isinstance(full, str) or not FULL_NAME.fullmatch(full) or not isinstance(branch, str):
+                return None
+            return meta
+
+        def readme(full: str, path: str) -> str:
+            where = f"{API}/repos/{full}/readme" + ("" if path == "." else f"/{urllib.parse.quote(path)}")
+            status, body = fetcher.get(where, accept="application/vnd.github.raw")
+            return body[:4000] if status == 200 else ""
+
+        meta = resolve(repo)
+        if meta is None:
             return bundle
+        text = readme(meta["full_name"], subdir)
+        if meta.get("archived"):
+            target = moved_to(meta, text)
+            if target:
+                bundle["moved"] = {"from": meta["full_name"], "to": target[:300]}
+                match = GITHUB_TREE.match(target)
+                new = resolve(f"{match.group(1)}/{match.group(2)}") if match else None
+                if new is None or new.get("archived"):
+                    return bundle  # moved off GitHub, or somewhere we can't read: analyze() says so
+                meta, subdir = new, (match.group(3) or ".").strip("/")
+                if not SAFE_PATH.fullmatch(subdir) or ".." in subdir.split("/"):
+                    subdir = "."
+                text = readme(meta["full_name"], subdir)
+        full, branch = meta["full_name"], meta["default_branch"]
         status, sha = fetcher.get(f"{API}/repos/{full}/commits/{urllib.parse.quote(branch, safe='')}",
                                   accept="application/vnd.github.sha")  # fmt: skip
         sha = sha.strip()
         if status != 200 or not SHA.fullmatch(sha):
             raise OSError(f"no commit for {full}@{branch}")
+        bundle["readme"] = text
         bundle["repo"] = {
             "full_name": full,
             "default_branch": branch,
             "sha": sha,
             "archived": bool(meta.get("archived")),
             "pushed_at": meta.get("pushed_at") if isinstance(meta.get("pushed_at"), str) else None,
+            "subdir": subdir,
+            "override": override,
         }
         status, body = fetcher.get(f"{API}/repos/{full}/contents/.github/workflows?ref={sha}")
         listing = json.loads(body) if status == 200 else []
@@ -420,7 +568,10 @@ def fetch_one(fetcher: Fetcher, row: dict, search: bool = True) -> dict:
 
         for path in names:
             raw(path)
-        for path in ["pyproject.toml", "cibuildwheel.toml", *extra_paths(list(bundle["files"].values()))]:
+        configs = ["pyproject.toml", "cibuildwheel.toml"]
+        if subdir != ".":
+            configs += [f"{subdir}/pyproject.toml", f"{subdir}/cibuildwheel.toml"]
+        for path in [*configs, *extra_paths(list(bundle["files"].values()))]:
             if path not in bundle["files"] and path not in bundle["absent"]:
                 raw(path)
         if search:
@@ -465,11 +616,12 @@ def fetch(timeline_path: Path, cache: Path, top: int = TOP) -> int:
     rows = candidates(json.loads(timeline_path.read_text(encoding="utf-8")), top)
     token = os.environ.get("GITHUB_TOKEN") or None
     fetcher = Fetcher(cache, token)
+    pytorch = pytorch_projects()
     bundles = cache / "bundles"
     bundles.mkdir(parents=True, exist_ok=True)
     # Files in parallel would be quicker, but searches must be spaced out anyway; 4 workers keeps under the limits.
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(lambda row: fetch_one(fetcher, row), rows))
+        results = list(pool.map(lambda row: fetch_one(fetcher, row, pytorch=pytorch), rows))
     failed = [b for b in results if b["error"] and b["error"].startswith("fetch failed")]
     for bundle in results:
         write_atomic(bundles / f"{bundle['name']}.json", json.dumps(bundle))
@@ -493,8 +645,10 @@ CIBW_RUN = re.compile(r"(?<![\w-])cibuildwheel(?![\w-])(?!\s*[=<>~!]=)")
 CIBW_PIN = re.compile(r"cibuildwheel\s*(?:==|~=|>=)\s*v?(\d+(?:\.\d+)*)")
 PUBLISH = re.compile(r"pypa/gh-action-pypi-publish|twine\s+upload|maturin\s+(publish|upload)|uv\s+publish")
 NOT_WINDOWS_IF = re.compile(
-    r"runner\.os\s*==\s*['\"](linux|macos)['\"]|matrix\.[\w.-]+\s*==\s*['\"](ubuntu|macos)[^'\"]*['\"]|"
-    r"startsWith\(\s*matrix\.[\w.-]+\s*,\s*['\"](ubuntu|macos)|contains\(\s*matrix\.[\w.-]+\s*,\s*['\"](ubuntu|macos|linux)",
+    r"runner\.os\s*==\s*['\"](linux|macos)['\"]|matrix\.[\w.-]+\s*==\s*['\"][^'\"]*(ubuntu|macos|linux|darwin|apple|musl)"
+    r"[^'\"]*['\"]|startsWith\(\s*matrix\.[\w.-]+\s*,\s*['\"](ubuntu|macos)|"
+    r"contains\(\s*matrix\.[\w.-]+\s*,\s*['\"](ubuntu|macos|linux|darwin|apple|musl)|"
+    r"endsWith\(\s*matrix\.[\w.-]+\s*,\s*['\"][^'\"]*(linux|darwin|musl|gnu)",
     re.IGNORECASE,
 )
 # Lines that say Windows on ARM is already built (outside comments).
@@ -652,6 +806,22 @@ class Workflow:
         jobs = self.data.get("jobs")
         self.jobs = jobs if isinstance(jobs, dict) else {}
         self.publishes = bool(PUBLISH.search(text))
+
+    def config_lines(self, job: "Job") -> list[tuple[int, int]]:
+        """0-based line ranges of a job's build configuration: runs-on, strategy, its job-level `with` and env, the
+        workflow's env, and the builder step's `with` and env. Scripts and step names aren't configuration."""
+        import yaml
+
+        node = child(child(self.node, "jobs"), job.id)
+        parts = [child(node, k) for k in ("runs-on", "strategy", "with", "env")] + [child(self.node, "env")]
+        steps = child(node, "steps")
+        if job.cibw_step is not None and isinstance(steps, yaml.SequenceNode):
+            raw = self.jobs[job.id].get("steps") if isinstance(self.jobs[job.id], dict) else None
+            if isinstance(raw, list) and len(raw) == len(steps.value):
+                at = next((i for i, step in enumerate(raw) if step is job.cibw_step), None)
+                if at is not None:
+                    parts += [child(steps.value[at], "with"), child(steps.value[at], "env")]
+        return [(n.start_mark.line, last_line(n)) for n in parts if n is not None]
 
     def job_lines(self, job_id: str) -> tuple[int, int]:
         """0-based [first, last] line of a job's mapping."""
@@ -960,7 +1130,7 @@ def x64_settings(env: dict, tool: dict) -> list[str]:
             continue
         for text in strings(value):
             if X64.search(text):
-                found.append(f"{key} = `{text[:100]}`")
+                found.append(f"{key} = `{snippet(text)}`")
                 break
     windows = tool.get("windows") if isinstance(tool.get("windows"), dict) else {}
     generic = {k: v for k, v in tool.items() if not isinstance(v, dict) or k == "environment"}
@@ -970,7 +1140,7 @@ def x64_settings(env: dict, tool: dict) -> list[str]:
                 continue
             for text in strings(value):
                 if X64.search(text):
-                    found.append(f"{where} {key} = `{text[:100]}`")
+                    found.append(f"{where} {key} = `{snippet(text)}`")
                     break
     for override in tool.get("overrides") or []:
         if not isinstance(override, dict):
@@ -983,6 +1153,12 @@ def x64_settings(env: dict, tool: dict) -> list[str]:
         elif arm and any(X64.search(t) for t in strings({k: v for k, v in override.items() if k != "select"})):
             found.append(f"the override for `{' '.join(patterns)[:80]}` names x64")
     return found
+
+
+def snippet(text: str) -> str:
+    """The line of `text` that names x64 (or its first line), on one line, short enough to quote."""
+    lines = [line for line in text.splitlines() if X64.search(line)] or text.splitlines() or [""]
+    return one_line(lines[0], 80)
 
 
 def step_label(step: dict, index: int) -> str:
@@ -1000,7 +1176,7 @@ def step_checks(job: Job, windows_values: list[str], runner_ref: str) -> tuple[l
                     continue  # read as cibuildwheel settings
                 hit = next((t for t in strings(value) if X64.search(t)), None)
                 if hit is not None:
-                    problems.append(f"{where} sets {str(key)[:40]} = `{hit[:60]}`, which names x64")
+                    problems.append(f"{where} sets {str(key)[:40]} = `{snippet(hit)}`, which names x64")
     for i, step in enumerate(job.steps):
         cond = step.get("if") if isinstance(step.get("if"), str) else ""
         if cond and NOT_WINDOWS_IF.search(cond) and "||" not in cond and "!" not in cond:
@@ -1023,12 +1199,18 @@ def step_checks(job: Job, windows_values: list[str], runner_ref: str) -> tuple[l
             continue
         if step is job.cibw_step:  # maturin-action: its inputs are checked with the matrix entry
             inputs = step.get("with") if isinstance(step.get("with"), dict) else {}
-            texts = [t for k, v in inputs.items() if k != "target" for t in strings(v)]
+            # Inputs for Linux or macOS only (before-script-linux, docker-options...) don't run on Windows.
+            texts = [
+                t
+                for k, v in inputs.items()
+                if k != "target" and not re.search(r"(?i)-(linux|macos)$|^docker|^container|^manylinux", str(k))
+                for t in strings(v)
+            ]
         else:
             texts = strings({k: v for k, v in step.items() if k not in ("if", "name")})
         hit = next((t for t in texts if X64.search(t)), None)
         if hit is not None:
-            problems.append(f"{step_label(step, i)} names x64 (`{hit.strip()[:80]}`), so it may need an ARM64 variant")
+            problems.append(f"{step_label(step, i)} names x64 (`{snippet(hit)}`), so it may need an ARM64 variant")
         elif re.search(r"(?i)windows", cond):
             notes.append(f"{step_label(step, i)} runs on Windows only (`if: {cond[:80]}`): check it works on ARM64")
         uses = step.get("uses") if isinstance(step.get("uses"), str) else ""
@@ -1222,9 +1404,11 @@ def cibw_change(job: Job, files: dict[str, str], scan: dict[str, dict] | None = 
     needs = None
     parsed = version_tuple(version) if version else None
     if parsed is not None and parsed < CIBW_MIN:
+        # The diff alone isn't the whole change: no diff, and the words say both parts.
         needs = ".".join(map(str, CIBW_MIN))
-        summary += f"; needs cibuildwheel ≥ {needs} (pinned {version})"
-    elif version is None:
+        raise Manual(f"{summary}, and update cibuildwheel from {version} to {needs} or later, the first release "
+                     "documented with windows-11-arm")  # fmt: skip
+    if version is None:
         notes.append("the cibuildwheel version couldn't be read: windows-11-arm needs cibuildwheel ≥ "
                      + ".".join(map(str, CIBW_MIN)))  # fmt: skip
     return {
@@ -1335,6 +1519,77 @@ def maturin_change(job: Job) -> dict:
     }
 
 
+# What a README's opening says about the project itself (not about an alternative it lists further down).
+STATE = r"(unmaintained|no longer (?:actively )?maintained|not (?:actively )?maintained|deprecated|obsolete)"
+README_HEAD = 1500  # characters: the title, badges and first paragraphs
+
+
+def unmaintained_line(head: str, name: str) -> str | None:
+    """The sentence near the top of a README that says this project is unmaintained or deprecated, or None."""
+    subjects = r"(?:this|the) (?:library|project|package|repo|repository|module|software|code)"
+    names = "|".join(re.escape(n) for n in {name, canonical(name), canonical(name).replace("-", "_")})
+    pattern = re.compile(
+        rf"(?i)(?:\b(?:{subjects})|(?<![\w-])(?:{names})(?![\w-]))[^.\n]{{0,60}}\b(?:is|has been|was)\b[^.\n]{{0,25}}"
+        rf"\b{STATE}\b|^\W*(?:\*\*|#+\s*|>\s*)?(?:{STATE})\b"
+    )
+    for sentence in re.split(r"(?<=[.!?])\s+|\n", head):
+        sentence = sentence.strip()
+        if pattern.search(sentence):
+            return re.split(r"[,;:(]", sentence)[0].strip()  # the clause that says it, without what follows
+    return None
+
+
+STALE_DAYS = 548  # 18 months without a push
+
+
+def one_line(text: str, limit: int = 600) -> str:
+    """Text on one line: whitespace (newlines from upstream files included) collapsed, and cut at `limit`."""
+    text = re.sub(r"\s+", " ", text).strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def unmaintained(bundle: dict) -> str | None:
+    """Why the repo looks unmaintained: its README's opening says so, or nothing was pushed for 18 months."""
+    line = unmaintained_line((bundle.get("readme") or "")[:README_HEAD], bundle["name"])
+    if line:
+        return f"its README says \u201c{one_line(line.strip(' #*>'), 160)}\u201d"
+    pushed = ((bundle.get("repo") or {}).get("pushed_at") or "")[:10]
+    fetched = str(bundle.get("fetched") or "")[:10]
+    try:
+        days = (dt.date.fromisoformat(fetched) - dt.date.fromisoformat(pushed)).days
+    except ValueError:
+        return None
+    return f"nothing has been pushed to the repo since {pushed}" if days > STALE_DAYS else None
+
+
+def release_key(version: str) -> tuple[int, ...]:
+    match = re.match(r"\d+(?:\.\d+)*", version)
+    return tuple(int(p) for p in match.group(0).split(".")) if match else ()
+
+
+def released_elsewhere(bundle: dict) -> dict | None:
+    """The newest win_arm64 wheel on download.pytorch.org from the latest release's series (same major.minor, not
+    newer), as {url, version, file}, or None."""
+    index = bundle.get("pytorch") or {}
+    latest = release_key(bundle["version"])
+    if len(latest) < 2 or not isinstance(index.get("url"), str) or not SAFE_LINK.fullmatch(index["url"]):
+        return None
+    best = None
+    for name in index.get("files") or []:
+        match = WHEEL_FILE.fullmatch(name)
+        if not match or canonical(match.group(1)) != canonical(bundle["name"]):
+            continue
+        key = release_key(match.group(2))
+        if key[:2] == latest[:2] and key <= latest and (best is None or key > best[0]):
+            best = (key, match.group(2), name)
+    return {"url": index["url"], "version": best[1], "file": best[2]} if best else None
+
+
+def mentions_package(text: str, subdir: str, name: str) -> bool:
+    names = {subdir, canonical(name), canonical(name).replace("-", "_")}
+    return any(n and n in text for n in names)
+
+
 def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
     """One package's record (without lab evidence and status, which analyze() adds). `scan` is {canonical name:
     {result, compiled, blockers} on 3.14 win-arm64} from the scan (scan_results())."""
@@ -1348,6 +1603,7 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
         "default_branch": None,
         "archived": False,
         "pushed_at": None,
+        "subdir": ".",
         "builder": None,
         "builder_version": None,
         "needs_builder": None,
@@ -1361,18 +1617,30 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
         "evidence": [],
         "related": [r for r in bundle.get("related") or [] if isinstance(r, dict)],
     }
-    why = blocked(bundle["name"])
-    if why:
-        return {**record, "change": "blocked", "summary": f"blocked: {why}"}
     if bundle.get("error"):
-        return {**record, "change": "not-checked", "summary": str(bundle["error"])[:300]}
+        return {**record, "change": "not-checked", "summary": one_line(str(bundle["error"]))}
+    elsewhere = released_elsewhere(bundle)
+    if elsewhere:
+        return {**record, "change": "released-elsewhere",
+                "evidence": [{"text": elsewhere["file"], "url": elsewhere["url"], "path": elsewhere["url"], "line": None}],
+                "summary": f"win_arm64 wheels for {elsewhere['version']} are on download.pytorch.org "
+                           f"({elsewhere['url']}), not on PyPI"
+                           + ("" if release_key(elsewhere["version"]) == release_key(bundle["version"])
+                              else f" (PyPI's latest is {bundle['version']})")}  # fmt: skip
+    why = vendor_block(bundle.get("pypi") or {})
+    if why:  # a closed-source or CUDA 12 build, whatever repo PyPI links (NVIDIA/cutlass's DSL libraries)
+        return {**record, "change": "blocked", "summary": f"blocked: {why}"}
     repo = bundle.get("repo")
+    moved = bundle.get("moved")
     if not repo:
+        if moved:
+            return {**record, "change": "not-checked",
+                    "summary": f"{moved['from']} is archived and says it moved to {moved['to']}: not analysed there"}  # fmt: skip
         seen = bundle.get("repos_seen") or []
-        summary = "no public GitHub repo found"
+        summary = "PyPI's project URLs don't link a GitHub repo for it"
         if len(seen) > 1:
-            summary += f" (the project URLs name {len(seen)} different repos)"
-        return {**record, "change": "no-repo", "summary": summary}
+            summary = f"PyPI's project URLs name {len(seen)} different GitHub repos, so none is taken"
+        return {**record, "change": "not-linked", "summary": summary}
     record.update({
         "repo": repo["full_name"],
         "repo_url": f"https://github.com/{repo['full_name']}",
@@ -1380,13 +1648,14 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
         "default_branch": repo["default_branch"],
         "archived": bool(repo.get("archived")),
         "pushed_at": repo.get("pushed_at") if isinstance(repo.get("pushed_at"), str) else None,
+        "subdir": repo.get("subdir") or ".",
     })  # fmt: skip
+    if moved:
+        record["notes"].append(f"{moved['from']} is archived and says it moved to {moved['to']}: read there")
+    if repo.get("override"):
+        record["notes"].append("PyPI doesn't link this repo; it's from the tracker's hand-checked list")
     if record["archived"]:
-        return {**record, "change": "blocked", "summary": "blocked: the repo is archived, so it takes no changes"}
-    pushed = record["pushed_at"]
-    fetched = str(bundle.get("fetched") or "")
-    if pushed and re.match(r"\d{4}-", fetched) and pushed[:10] < f"{int(fetched[:4]) - 1}{fetched[4:10]}":
-        record["notes"].append(f"nothing has been pushed to the repo since {pushed[:10]}: it may not be maintained")
+        return {**record, "change": "blocked", "summary": "blocked: the repo is archived and names no new home"}
     for r in record["related"]:
         if r.get("kind") == "pull request" and r.get("state") == "closed":
             record["notes"].append(f"a pull request about Windows on ARM was closed without merging (#{r.get('number')}): "
@@ -1394,11 +1663,27 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
         elif r.get("kind") == "pull request" and r.get("state") == "merged":
             record["notes"].append(f"a pull request about Windows on ARM was merged (#{r.get('number')}): check what "
                                    "it changed")  # fmt: skip
+    record = _analyze_repo(bundle, record, repo, scan)
+    record["summary"] = one_line(record["summary"])
+    record["notes"] = [one_line(n) for n in record["notes"]]
+    reason = unmaintained(bundle)
+    if reason and record["change"] in ("diff", "manual", "custom", "done-upstream"):
+        record["notes"].append(one_line(f"before the unmaintained check: {record['summary']}"))
+        record.update({"change": "unmaintained", "diff": None, "needs_builder": None,
+                       "summary": f"unmaintained: {reason}, so no change is suggested"})  # fmt: skip
+    return record
+
+
+def _analyze_repo(bundle: dict, record: dict, repo: dict, scan: dict[str, dict] | None) -> dict:
+    """analyze_bundle() for a readable, unarchived repo: what its workflows say."""
     files: dict[str, str] = bundle.get("files") or {}
+    subdir = repo.get("subdir") or "."
     workflows = []
     for path in sorted(files):
         if not path.startswith(".github/workflows/"):
             continue
+        if subdir != "." and not mentions_package(files[path], subdir, bundle["name"]):
+            continue  # a monorepo: only workflows that name this package's directory or name
         try:
             workflows.append(Workflow(path, files[path]))
         except ValueError as error:
@@ -1409,10 +1694,14 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
     wheel_jobs = [j for j in jobs if wheel_like(j)]
     # Evidence first: in a job that builds wheels (cibuildwheel, maturin or custom), or the cibuildwheel config.
     ranges: dict[str, list[tuple[int, int]]] = {}
+    config_ranges: dict[str, list[tuple[int, int]]] = {}
     for job in wheel_jobs:
         ranges.setdefault(job.workflow.path, []).append(job.workflow.job_lines(job.id))
+        config_ranges.setdefault(job.workflow.path, []).extend(job.workflow.config_lines(job))
     config = {p: t for p, t in files.items() if p.endswith(".toml")}
-    evidence = arm_evidence({**{w.path: w.text for w in workflows if w.path in ranges}, **config}, repo, ranges)
+    # Evidence only from build configuration: runners, matrices, builder inputs and env, not scripts or step names.
+    evidence = arm_evidence({**{w.path: w.text for w in workflows if w.path in config_ranges}, **config}, repo,
+                            config_ranges)  # fmt: skip
     for job in builders:  # maturin: an x64 runner cross-compiling an aarch64 Windows target
         if job.builder != "maturin" or not isinstance(job.matrix, dict):
             continue
@@ -1438,6 +1727,10 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None) -> dict:
                 "workflow": first["path"], "workflow_url": blob_url(repo, first["path"]),
                 "summary": f"Windows on ARM is commented out in {first['path']} line {first['line']} "
                            f"(`{first['text'][:120]}`): the maintainers have tried it, so find out why first"}  # fmt: skip
+    if subdir != "." and not workflows:
+        return {**record, "change": "custom", "builder": "custom",
+                "summary": f"custom build: no workflow in {repo['full_name']} names {subdir}, so its wheels are built "
+                           "by scripts or CI outside GitHub Actions"}  # fmt: skip
     if not windows_jobs:
         custom = [j for j in wheel_jobs if not j.builder and j.builds_windows()]
         custom = [j for j in custom if j.workflow.publishes] or custom
@@ -1629,13 +1922,20 @@ def check(data: object) -> list[str]:
         for field in ("notes", "evidence", "related"):
             if not isinstance(p.get(field), list):
                 problems.append(f"{where}.{field} isn't a list")
-        for item in (p.get("evidence") or []) + (p.get("related") or []):
-            if (
-                not isinstance(item, dict)
-                or not isinstance(item.get("url"), str)
-                or not SAFE_LINK.fullmatch(item["url"])
-            ):
-                problems.append(f"{where} has an evidence or related link that isn't a GitHub link")
+        for field, text in (("evidence", "text"), ("related", "title")):
+            for item in p.get(field) if isinstance(p.get(field), list) else []:
+                if not isinstance(item, dict) or not isinstance(item.get("url"), str):
+                    problems.append(f"{where}.{field} has an item without a link")
+                elif not SAFE_LINK.fullmatch(item["url"]):
+                    problems.append(f"{where}.{field} has a link that isn't a GitHub, PyPI or PyTorch index link")
+                elif not isinstance(item.get(text), str) or len(item[text]) > 500:
+                    problems.append(
+                        f"{where}.{field} has an item whose {text} isn't a string of at most 500 characters"
+                    )
+        if isinstance(p.get("summary"), str) and "\n" in p["summary"]:
+            problems.append(f"{where}.summary isn't one line")
+        if not all(isinstance(n, str) for n in p.get("notes") or []):
+            problems.append(f"{where}.notes has an item that isn't a string")
         if not isinstance(p.get("lab"), dict):
             problems.append(f"{where}.lab isn't an object")
     return problems

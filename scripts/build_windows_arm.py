@@ -39,9 +39,11 @@ BADGES = {
     "lab-failed": "s-missing",
     "proposed": "s-proposed",
     "done-upstream": "s-wheel",
+    "released-elsewhere": "s-bundled",
     "manual": "s-source",
     "custom": "s-unknown",
-    "no-repo": "s-unknown",
+    "unmaintained": "s-unknown",
+    "not-linked": "s-unknown",
     "blocked": "s-unknown",
     "not-checked": "s-unknown",
 }
@@ -50,11 +52,13 @@ EXPLAIN = {
     "ready-untested": "a one-line diff; no lab result for it yet",
     "lab-failed": "a one-line diff, but the lab's build on windows-11-arm failed",
     "proposed": "an open pull request upstream already proposes Windows on ARM: review or help that one",
-    "done-upstream": "windows-11-arm or ARM64 is already in the build, not released yet",
+    "done-upstream": "a wheel build on the default branch already targets Windows on ARM; no PyPI release has it yet",
+    "released-elsewhere": "win_arm64 wheels are published on another index (download.pytorch.org), not on PyPI",
     "manual": "the change isn't a clean insertion: described in words",
     "custom": "wheels aren't built with cibuildwheel or maturin-action",
-    "no-repo": "no unambiguous public GitHub repo",
-    "blocked": "nvidia-* CUDA packages (no CUDA on Windows on ARM) and archived repos",
+    "unmaintained": "the README says so, or nothing was pushed for 18 months: no change suggested",
+    "not-linked": "PyPI's project URLs don't name a GitHub repo, so none was read",
+    "blocked": "CUDA 12 builds (CUDA 13 has Windows on ARM), closed-source vendor builds, archived repos",
     "not-checked": "the repo couldn't be read this time",
 }
 
@@ -126,7 +130,7 @@ def _change_cell(record: dict) -> str:
         parts.append(f"<details><summary>The diff</summary>{diff_html(record['diff'])}</details>")
     if record.get("evidence"):
         items = "".join(
-            f"<li>{_link(item['url'], str(item.get('path', '')) + ':' + str(item.get('line', '')))}: "
+            f"<li>{_link(item['url'], str(item.get('path', '')) + (':' + str(item['line']) if item.get('line') else ''))}: "
             f"<code>{e(str(item.get('text', '')))}</code></li>"
             for item in record["evidence"][:5]
         )
@@ -221,15 +225,29 @@ def _method(data: dict) -> str:
         f"<li>The packages: the {data['candidates']:,} compiled packages in PyPI's top 5,000 whose latest release "
         f"has a win_amd64 wheel and no win_arm64 one, from the weekly "
         f'<a href="{ROOT}platforms/history/">platform history</a> data; this page covers the top '
-        f"{data['top']:,} by downloads. nvidia-* CUDA packages are blocked, since there is no CUDA for Windows on ARM, "
-        "and so are archived repos, which take no changes.</li>"
+        f"{data['top']:,} by downloads.</li>"
+        "<li>Blocked, from PyPI's own data: a CUDA 12 package (<code>-cu12</code>) whose CUDA 13 counterpart ships "
+        "a win_arm64 wheel, since NVIDIA builds Windows on ARM for CUDA 13 only; and a closed-source vendor build "
+        "(a proprietary licence on PyPI), which only its publisher can add. An archived repo that names no new home is "
+        "blocked too.</li>"
+        "<li>Released elsewhere: a PyTorch project whose win_arm64 wheels for the latest release series are on "
+        f"{_doc('pytorch_index', 'download.pytorch.org')} but not on PyPI.</li>"
+        "<li>The repo is the GitHub repo the package's PyPI project URLs (Source, Repository, Code, Homepage, "
+        "Download) point at, only when they all name the same one, or, for a few packages PyPI doesn't link, one from "
+        "a short list checked by hand (the row says so). Otherwise the row says the repo isn't linked on PyPI, which "
+        "doesn't mean there is none. An archived repo whose description or README names its new GitHub home is "
+        "followed there, reading only the workflows that name the package. Its workflows, pyproject.toml and "
+        f"cibuildwheel.toml are read at the default branch's latest commit (read {e(fetched)}; each diff names the file "
+        "at that commit). They are parsed as YAML and TOML, never run.</li>"
+        "<li>Unmaintained: the README's opening says the project is unmaintained or deprecated, or nothing has been "
+        "pushed for 18 months. No change is suggested for it.</li>"
+        "<li>Already done upstream needs a wheel build's configuration (its runners, matrix, or builder inputs and "
+        "settings) to target Windows on ARM; a script line, a step name or an upload step doesn't count.</li>"
         "<li>Each repo's issues and pull requests are searched by title for Windows on ARM. If one of its pull "
-        "requests is open, the status is &ldquo;open PR upstream&rdquo; whatever else was found: review or help that "
-        "one rather than open another. Closed and merged ones are listed too, and named under Check.</li>"
-        "<li>The repo is the GitHub repo the package's PyPI project URLs (Source, Repository, Code, Homepage) point "
-        "at, only when they all name the same one. Its workflows, pyproject.toml and cibuildwheel.toml are read at "
-        f"the default branch's latest commit (read {e(fetched)}; each diff names the file at that commit). They are "
-        "parsed as YAML and TOML, never run.</li>"
+        "requests is open and the finding is a diff, a manual change or a custom build, the status is &ldquo;open PR "
+        "upstream&rdquo;: review or help that one rather than open another. An already-done, released-elsewhere, "
+        "blocked or unmaintained finding keeps its own status. Closed and merged ones are listed too, and named under "
+        "Check.</li>"
         "<li>A diff is given only when it's a clean insertion into a literal list, and the edited file still parses "
         "and loads to the original plus that one item. It isn't given when cibuildwheel's Windows archs or build "
         "selection leave out ARM64, a Windows setting or step names x64, a step runs only on the x64 runner, both "
@@ -245,7 +263,7 @@ def _method(data: dict) -> str:
         f"), and the docs' GitHub Actions example lists <code>windows-11-arm</code> from v3.0.1 "
         f"({_doc('cibuildwheel_docs_pr', 'pypa/cibuildwheel#2468')}, "
         f"{_doc('cibuildwheel_example', 'the example')}), so a pin older than 3.0.1 is marked "
-        "&ldquo;needs ≥ 3.0.1&rdquo;.</li>"
+        "a change that also needs a cibuildwheel update, described in words rather than diffed.</li>"
         f"<li>maturin-action: its README has no Windows on ARM example, so the entry follows "
         f"{_doc('maturin_generate_ci', 'the workflow maturin generate-ci writes')}: <code>runner: "
         "windows-11-arm</code>, <code>target: aarch64</code> and, where the entries set setup-python's "

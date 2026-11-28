@@ -81,9 +81,11 @@ class StatusTests(unittest.TestCase):
         )
         self.assertEqual(lab["a"]["3.14 win-arm64"]["version"], "1.10")
 
-    def test_nvidia_is_blocked(self):
-        self.assertEqual(fixes.blocked("nvidia-cudnn-cu12"), "no CUDA on Windows on ARM")
-        self.assertIsNone(fixes.blocked("numpy"))
+    def test_vendor_block_from_pypi_data(self):
+        self.assertIsNone(fixes.vendor_block({"license": "MIT"}))
+        self.assertIn("CUDA 12", fixes.vendor_block({"cuda13": {"name": "a", "version": "1", "win_arm64": True}}))
+        self.assertIn("only NVIDIA can", fixes.vendor_block({"classifiers": "License :: Other/Proprietary License",
+                                                             "author": "NVIDIA"}))  # fmt: skip
 
 
 class RepoTests(unittest.TestCase):
@@ -164,7 +166,7 @@ class FetchTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temp:
             fetcher = fixes.Fetcher(Path(temp), "tok", opener=opener, sleep=lambda s: None)
-            bundle = fixes.fetch_one(fetcher, {"name": "pkg", "rank": 1, "version": "1.0"})
+            bundle = fixes.fetch_one(fetcher, {"name": "pkg", "rank": 1, "version": "1.0"}, pytorch=set())
             self.assertIsNone(bundle["error"])
             self.assertEqual(bundle["repo"]["sha"], SHA)
             self.assertEqual(list(bundle["files"]), [".github/workflows/w.yml"])  # the ../ path isn't fetched
@@ -175,18 +177,37 @@ class FetchTests(unittest.TestCase):
                 self.assertEqual(auth is not None, url.startswith("https://api.github.com/"), url)
             # A second run comes from the cache.
             count = len(calls)
-            fixes.fetch_one(fetcher, {"name": "pkg", "rank": 1, "version": "1.0"})
+            fixes.fetch_one(fetcher, {"name": "pkg", "rank": 1, "version": "1.0"}, pytorch=set())
             self.assertEqual(len(calls), count)
 
-    def test_nvidia_fetches_nothing(self):
+    def test_an_archived_repo_that_moved_is_followed(self):
+        meta = {"full_name": "g/old", "default_branch": "main", "archived": True,
+                "description": "This library has moved to https://github.com/g/mono/tree/main/packages/pkg"}  # fmt: skip
+        answers = {
+            "https://pypi.org/pypi/pkg/1.0/json": json.dumps({"info": {"project_urls": {"Homepage": "https://github.com/g/old"}}}),
+            "https://api.github.com/repos/g/old": json.dumps(meta),
+            "https://api.github.com/repos/g/mono": json.dumps({"full_name": "g/mono", "default_branch": "main"}),
+            "https://api.github.com/repos/g/mono/commits/main": SHA,
+        }  # fmt: skip
+
         def opener(request, timeout):
-            raise AssertionError("fetched")
+            if request.full_url not in answers:
+                raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, None)
+            return FakeResponse(answers[request.full_url].encode())
 
         with tempfile.TemporaryDirectory() as temp:
-            bundle = fixes.fetch_one(
-                fixes.Fetcher(Path(temp), None, opener=opener), {"name": "nvidia-nvtx-cu12", "rank": 1, "version": "1"}
-            )
-        self.assertIsNone(bundle["repo"])
+            bundle = fixes.fetch_one(fixes.Fetcher(Path(temp), None, opener=opener),
+                                     {"name": "pkg", "rank": 1, "version": "1.0"}, search=False, pytorch=set())  # fmt: skip
+        self.assertEqual(bundle["repo"]["full_name"], "g/mono")
+        self.assertEqual(bundle["repo"]["subdir"], "packages/pkg")
+        self.assertEqual(bundle["moved"]["from"], "g/old")
+        self.assertIn("packages/pkg/pyproject.toml", bundle["absent"])
+
+    def test_download_label_counts(self):
+        info = {
+            "project_urls": {"Download": "https://github.com/tensorflow/tensorflow/tags", "Homepage": "https://x.org"}
+        }
+        self.assertEqual(fixes.pick_repo(info)[0], "tensorflow/tensorflow")
 
 
 class CheckTests(unittest.TestCase):
@@ -200,6 +221,9 @@ class CheckTests(unittest.TestCase):
             "an evidence link off GitHub": record(evidence=[{"url": "https://evil.example/x", "text": "x"}]),
             "a bad name": record(name="../x"),
             "a bad sha": record(sha="HEAD"),
+            "a related title that isn't text": record(related=[{"url": "https://github.com/o/r/issues/1", "title": 5}]),
+            "evidence text that isn't text": record(evidence=[{"url": "https://github.com/o/r", "text": ["x"]}]),
+            "a summary over lines": record(summary="a\nb"),
         }
         for why, bad in cases.items():
             with self.subTest(why):
@@ -217,7 +241,7 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(fixes.check_against(unchecked, good))
         shrunk = data(*[record(f"p{i}") for i in range(5)])
         self.assertTrue(fixes.check_against(shrunk, good))
-        norepo = data(*[record(f"p{i}", change="no-repo", repo=None, repo_url=None) for i in range(10)])
+        norepo = data(*[record(f"p{i}", change="not-linked", repo=None, repo_url=None) for i in range(10)])
         self.assertTrue(fixes.check_against(norepo, good))
 
 

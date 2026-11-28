@@ -80,19 +80,23 @@ class InsertionTests(unittest.TestCase):
         self.assertEqual(removed, [])
         self.assertTrue(record["diff"].startswith("--- a/.github/workflows/cibw_matrix.yml\n+++ b/"))
 
-    def test_cibuildwheel_flow_list_keeps_its_quotes_and_flags_an_old_pin(self):
-        record = fixes.analyze_bundle(fixture("cibw_flow.yml"))
-        self.assertEqual(record["change"], "diff")
-        added, removed = self.assert_only_change(
-            "cibw_flow.yml",
-            record,
-            lambda d: d["jobs"]["wheels"]["strategy"]["matrix"]["os"].insert(2, "windows-11-arm"),
+    def test_an_old_cibuildwheel_pin_gives_words_not_a_diff(self):
+        record = fixes.analyze_bundle(fixture("cibw_flow.yml"))  # pip install cibuildwheel==2.21.3
+        self.assertEqual(record["change"], "manual")
+        self.assertIsNone(record["diff"])
+        self.assertIn("update cibuildwheel from 2.21.3 to 3.0.1 or later", record["summary"])
+
+    def test_cibuildwheel_flow_list_keeps_its_quotes(self):
+        text = (
+            (FIXTURES / "cibw_flow.yml")
+            .read_text(encoding="utf-8")
+            .replace("cibuildwheel==2.21.3", "cibuildwheel==3.2.1")
         )
+        record = fixes.analyze_bundle(bundle({".github/workflows/cibw_flow.yml": text}))
+        self.assertEqual(record["change"], "diff")
+        added = [line for line in record["diff"].split("\n") if line.startswith("+") and not line.startswith("+++")]
         self.assertEqual(added, ['+        os: ["ubuntu-latest", "windows-2022", "windows-11-arm", "macos-13"]'])
-        self.assertEqual(len(removed), 1)
-        self.assertEqual(record["builder_version"], "2.21.3")  # pip install cibuildwheel==2.21.3 in another step
-        self.assertEqual(record["needs_builder"], "3.0.1")
-        self.assertIn("needs cibuildwheel ≥ 3.0.1", record["summary"])
+        self.assertEqual(record["builder_version"], "3.2.1")  # pip install cibuildwheel==3.2.1 in another step
 
     def test_maturin_gets_an_aarch64_entry_next_to_x64(self):
         record = fixes.analyze_bundle(fixture("maturin.yml"))
@@ -136,7 +140,7 @@ class DetectionTests(unittest.TestCase):
 
     def test_test_skip_of_win_arm64_is_not_evidence(self):
         record = fixes.analyze_bundle(
-            fixture("cibw_flow.yml", **{"pyproject.toml": '[tool.cibuildwheel]\ntest-skip = "*-win_arm64"\n'})
+            fixture("cibw_matrix.yml", **{"pyproject.toml": '[tool.cibuildwheel]\ntest-skip = "*-win_arm64"\n'})
         )
         self.assertEqual(record["change"], "diff")
 
@@ -234,10 +238,67 @@ class DetectionTests(unittest.TestCase):
         self.assertIn("job `win`", record["summary"])
         self.assertEqual(fixes.analyze_bundle(bundle({}))["change"], "custom")
 
-    def test_nvidia_is_blocked_without_a_repo(self):
-        record = fixes.analyze_bundle({"name": "nvidia-cudnn-cu12", "rank": 1, "version": "9", "repo": None})
+    def test_blocked_reasons_come_from_pypi_data(self):
+        cuda12 = {"name": "nvidia-cudnn-cu12", "rank": 1, "version": "9", "repo": None,
+                  "pypi": {"cuda13": {"name": "nvidia-cudnn-cu13", "version": "9.28", "win_arm64": True}}}  # fmt: skip
+        record = fixes.analyze_bundle(cuda12)
         self.assertEqual(record["change"], "blocked")
-        self.assertIn("no CUDA on Windows on ARM", record["summary"])
+        self.assertIn("CUDA 12 has no Windows on ARM build; the CUDA 13 packages do", record["summary"])
+        vendor = {
+            **cuda12,
+            "name": "nvidia-x-cu13",
+            "pypi": {"license": "NVIDIA Proprietary Software", "author": "NVIDIA"},
+        }
+        self.assertIn("closed-source vendor build", fixes.analyze_bundle(vendor)["summary"])
+        self.assertNotIn("CUDA", fixes.analyze_bundle(vendor)["summary"])
+        # Without either, no claim: the repo just isn't linked.
+        plain = {**cuda12, "name": "nvidia-y", "pypi": {"license": "MIT"}}
+        self.assertEqual(fixes.analyze_bundle(plain)["change"], "not-linked")
+
+    def test_released_elsewhere_on_the_pytorch_index(self):
+        index = {"url": "https://download.pytorch.org/whl/cpu/torchvision/",
+                 "files": ["torchvision-0.29.1a0+cpu-cp313-cp313-win_arm64.whl",
+                           "torchvision-0.28.0+cpu-cp313-cp313-win_arm64.whl"]}  # fmt: skip
+        record = fixes.analyze_bundle({**bundle({}, name="torchvision"), "version": "0.29.2", "pytorch": index})
+        self.assertEqual(record["change"], "released-elsewhere")
+        self.assertIn("0.29.1a0+cpu are on download.pytorch.org", record["summary"])
+        self.assertIn("PyPI's latest is 0.29.2", record["summary"])
+        # Only the same series: 0.28 wheels don't count for 0.30.
+        later = {**bundle({}, name="torchvision"), "version": "0.30.0", "pytorch": index}
+        self.assertNotEqual(fixes.analyze_bundle(later)["change"], "released-elsewhere")
+
+    def test_unmaintained_readme_or_no_pushes_and_not_an_alternative(self):
+        text = (FIXTURES / "cibw_matrix.yml").read_text(encoding="utf-8")
+        dormant = {
+            **bundle({".github/workflows/w.yml": text}),
+            "readme": "# pkg\n\nThis library is unmaintained, use x.\n",
+        }
+        record = fixes.analyze_bundle(dormant)
+        self.assertEqual(record["change"], "unmaintained")
+        self.assertIsNone(record["diff"])
+        self.assertIn("This library is unmaintained", record["summary"])
+        old = bundle({".github/workflows/w.yml": text})
+        old["repo"] = {**old["repo"], "pushed_at": "2024-01-01T00:00:00Z"}
+        old["fetched"] = "2026-11-28T00:00:00+00:00"
+        self.assertEqual(fixes.analyze_bundle(old)["change"], "unmaintained")
+        # python-crfsuite's README lists an alternative that "is unmaintained": that isn't about the project.
+        alternative = (
+            "# pkg\n\nAlternatives\n* https://github.com/x/y - C API. At the time of writing\n  it is unmaintained.\n"
+        )
+        self.assertEqual(
+            fixes.analyze_bundle({**bundle({".github/workflows/w.yml": text}), "readme": alternative})["change"], "diff"
+        )
+
+    def test_evidence_must_be_build_configuration(self):
+        text = (FIXTURES / "cibw_matrix.yml").read_text(encoding="utf-8").replace(
+            "      - uses: actions/checkout@v4\n", "      - uses: actions/checkout@v4\n      - name: Build Windows ARM64 Wheels\n"
+            "        run: echo windows-11-arm\n")  # fmt: skip
+        # A step name and a script line aren't a build targeting Windows on ARM: the diff still stands.
+        self.assertEqual(fixes.analyze_bundle(bundle({".github/workflows/w.yml": text}))["change"], "diff")
+
+    def test_one_line_summaries(self):
+        self.assertEqual(fixes.one_line("a\n  b\tc"), "a b c")
+        self.assertEqual(fixes.snippet("X=1\ncase x86_64-*)\nY=2"), "case x86_64-*)")
 
     def test_broken_or_bomb_yaml_is_skipped_with_a_note(self):
         bomb = "a: &a [x, x, x, x, x, x, x, x, x]\n" + "".join(

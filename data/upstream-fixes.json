@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated": "2026-11-28T16:59:06+00:00",
- "fetched": "2026-11-28T16:59:01+00:00",
+ "generated": "2026-11-28T17:22:03+00:00",
+ "fetched": "2026-11-28T17:19:11+00:00",
  "timeline_generated": "2026-11-28T15:37:56+00:00",
  "builds_updated": "2026-11-22",
  "top": 120,
  "candidates": 310,
- "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top 120 by rank. nvidia-* CUDA packages are blocked: there is no CUDA for Windows on ARM; so are archived repos. For the rest, the source repo is the GitHub repo the PyPI project URLs (Source, Repository, Code, Homepage and the like) point at, only when they all agree. At the default branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin (PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 archs or an aarch64 Windows target is already in that build, the change is already done upstream. A diff is given only when it is a clean insertion into a literal list: windows-11-arm next to windows-latest, windows-2022 or windows-2025 in the build job's matrix (cibuildwheel), or a matrix entry with runner windows-11-arm and target aarch64 next to the x64 one (maturin-action), and only if nothing restricts Windows to x64 (cibuildwheel archs, build/skip selectors, x64-only steps or settings, steps that run only on the x64 runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A repo with an open pull request about Windows on ARM (a title search) has status proposed, whatever else was found.",
+ "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top 120 by rank. Blocked, from PyPI's own data: a CUDA 12 package whose CUDA 13 counterpart ships win_arm64 (NVIDIA builds Windows on ARM for CUDA 13 only), and a closed-source vendor build (a proprietary licence and no source repo), which only the publisher can add. Released elsewhere: a PyTorch project whose win_arm64 wheels for the same release series are on download.pytorch.org but not PyPI. The source repo is the GitHub repo the PyPI project URLs (Source, Repository, Code, Homepage, Download and the like) point at, only when they all agree, or one in a short hand-checked list; otherwise the repo isn't linked on PyPI. An archived repo whose description or README names its new GitHub home is followed there (the package's directory in it); one that doesn't is blocked. A repo whose README says it's unmaintained or deprecated, or with nothing pushed for 18 months, is unmaintained and gets no diff. At the default branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin (PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 archs or an aarch64 Windows target is already in that build, the change is already done upstream. A diff is given only when it is a clean insertion into a literal list: windows-11-arm next to windows-latest, windows-2022 or windows-2025 in the build job's matrix (cibuildwheel), or a matrix entry with runner windows-11-arm and target aarch64 next to the x64 one (maturin-action), and only if nothing restricts Windows to x64 (cibuildwheel archs, build/skip selectors, x64-only steps or settings, steps that run only on the x64 runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A repo with an open pull request about Windows on ARM (a title search) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status.",
  "sources": {
   "cibuildwheel_platforms": "https://cibuildwheel.pypa.io/en/stable/platforms/#windows-arm64",
   "cibuildwheel_archs": "https://cibuildwheel.pypa.io/en/stable/options/#archs",
@@ -15,7 +15,8 @@
   "cibuildwheel_changelog": "https://cibuildwheel.pypa.io/en/stable/changelog/",
   "cibuildwheel_docs_pr": "https://github.com/pypa/cibuildwheel/pull/2468",
   "maturin_action": "https://github.com/PyO3/maturin-action#readme",
-  "maturin_generate_ci": "https://github.com/PyO3/maturin/blob/main/src/ci/github/__snapshot__/github_default.yml"
+  "maturin_generate_ci": "https://github.com/PyO3/maturin/blob/main/src/ci/github/__snapshot__/github_default.yml",
+  "pytorch_index": "https://download.pytorch.org/whl/cpu/"
  },
  "statuses": {
   "ready": "ready",
@@ -23,9 +24,11 @@
   "lab-failed": "lab build failed",
   "proposed": "open PR upstream",
   "done-upstream": "already done upstream",
+  "released-elsewhere": "released elsewhere, not on PyPI",
   "manual": "needs a manual change",
   "custom": "custom build",
-  "no-repo": "no public repo",
+  "unmaintained": "unmaintained",
+  "not-linked": "repo not linked on PyPI",
   "blocked": "blocked",
   "not-checked": "not checked"
  },
@@ -33,11 +36,13 @@
   "ready": 0,
   "ready-untested": 1,
   "lab-failed": 0,
-  "proposed": 36,
-  "done-upstream": 15,
-  "manual": 11,
-  "custom": 17,
-  "no-repo": 22,
+  "proposed": 40,
+  "done-upstream": 16,
+  "released-elsewhere": 2,
+  "manual": 12,
+  "custom": 16,
+  "unmaintained": 4,
+  "not-linked": 11,
   "blocked": 18,
   "not-checked": 0
  },
@@ -52,6 +57,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T10:03:10Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -157,6 +163,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-27T19:03:39Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -239,6 +246,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-27T14:24:20Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -324,6 +332,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-01T23:48:15Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -385,6 +394,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-08T08:48:20Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -471,6 +481,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-26T00:12:23Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -517,24 +528,42 @@
    "rank": 195,
    "name": "google-crc32c",
    "version": "1.9.0",
-   "repo": "googleapis/python-crc32c",
-   "repo_url": "https://github.com/googleapis/python-crc32c",
-   "sha": "d659b4bf39491c385dba8aaaa361364b666d91eb",
+   "repo": "googleapis/google-cloud-python",
+   "repo_url": "https://github.com/googleapis/google-cloud-python",
+   "sha": "a4bec9040abfa267a1c4170dad6fe84bd6ccd12f",
    "default_branch": "main",
-   "archived": true,
-   "pushed_at": "2026-04-01T20:26:51Z",
-   "builder": null,
+   "archived": false,
+   "pushed_at": "2026-11-28T11:30:56Z",
+   "subdir": "packages/google-crc32c",
+   "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "blocked",
-   "summary": "blocked: the repo is archived, so it takes no changes",
-   "notes": [],
+   "change": "custom",
+   "summary": "custom build: no workflow in googleapis/google-cloud-python names packages/google-crc32c, so its wheels are built by scripts or CI outside GitHub Actions",
+   "notes": [
+    "googleapis/python-crc32c is archived and says it moved to https://github.com/googleapis/google-cloud-python/tree/main/packages/google-crc32c: read there"
+   ],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "enable windows arm64 build of google-crc32c",
+     "url": "https://github.com/googleapis/google-cloud-python/issues/18624",
+     "state": "open",
+     "kind": "issue",
+     "number": 18624
+    },
+    {
+     "title": "Add win_arm64 wheels to PyPI",
+     "url": "https://github.com/googleapis/google-cloud-python/issues/16516",
+     "state": "open",
+     "kind": "issue",
+     "number": 16516
+    }
+   ],
    "lab": {
     "3.14 win-arm64": {
      "version": "1.9.0",
@@ -557,7 +586,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/43743579096"
     }
    },
-   "status": "blocked"
+   "status": "custom"
   },
   {
    "rank": 210,
@@ -569,6 +598,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-27T14:24:20Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -654,6 +684,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-27T17:59:18Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -708,6 +739,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T16:39:06Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -762,6 +794,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2025-10-19T22:57:28Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -770,9 +803,7 @@
    "job": "build",
    "change": "manual",
    "summary": "add a matrix entry like the x64 one in job `build` in .github/workflows/ci-cd.yml with runner: windows-11-arm and target: aarch64, and decide what its `auditwheel: check` should be on ARM64",
-   "notes": [
-    "nothing has been pushed to the repo since 2025-10-19: it may not be maintained"
-   ],
+   "notes": [],
    "diff": null,
    "evidence": [],
    "related": [
@@ -825,14 +856,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -850,7 +882,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/44829506310"
     }
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 390,
@@ -862,6 +894,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-01T23:48:15Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -917,23 +950,31 @@
    "rank": 397,
    "name": "torch",
    "version": "2.15.0",
-   "repo": "pytorch/pytorch",
-   "repo_url": "https://github.com/pytorch/pytorch",
-   "sha": "947dc0d063ab6d93743892825c31f961e75eb575",
-   "default_branch": "main",
+   "repo": null,
+   "repo_url": null,
+   "sha": null,
+   "default_branch": null,
    "archived": false,
-   "pushed_at": "2026-11-28T16:40:17Z",
-   "builder": "custom",
+   "pushed_at": null,
+   "subdir": ".",
+   "builder": null,
    "builder_version": null,
    "needs_builder": null,
-   "workflow": ".github/workflows/_binary-build-flash-attention-wheel-windows.yml",
-   "workflow_url": "https://github.com/pytorch/pytorch/blob/947dc0d063ab6d93743892825c31f961e75eb575/.github/workflows/_binary-build-flash-attention-wheel-windows.yml",
-   "job": "build-wheel",
-   "change": "custom",
-   "summary": "custom build: the Windows wheels seem to come from job `build-wheel` in .github/workflows/_binary-build-flash-attention-wheel-windows.yml, which doesn't use cibuildwheel or maturin-action",
+   "workflow": null,
+   "workflow_url": null,
+   "job": null,
+   "change": "released-elsewhere",
+   "summary": "win_arm64 wheels for 2.15.0+cpu are on download.pytorch.org (https://download.pytorch.org/whl/cpu/torch/), not on PyPI",
    "notes": [],
    "diff": null,
-   "evidence": [],
+   "evidence": [
+    {
+     "text": "torch-2.15.0+cpu-cp311-cp311-win_arm64.whl",
+     "url": "https://download.pytorch.org/whl/cpu/torch/",
+     "path": "https://download.pytorch.org/whl/cpu/torch/",
+     "line": null
+    }
+   ],
    "related": [
     {
      "title": "`torch.linalg.qr` forward gradients disagree with finite differences for complex128 on Windows ARM64 with ArmPL",
@@ -975,7 +1016,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "custom"
+   "status": "released-elsewhere"
   },
   {
    "rank": 494,
@@ -987,6 +1028,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-26T06:21:51Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -1048,14 +1090,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1082,7 +1125,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/43743579096"
     }
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 516,
@@ -1094,6 +1137,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T13:03:44Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -1148,6 +1192,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-10-01T20:58:50Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -1211,6 +1256,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-25T02:22:25Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -1272,6 +1318,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-27T10:18:23Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -1335,6 +1382,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1342,7 +1390,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: closed-source vendor build (proprietary licence); only NVIDIA Corporation can add a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1363,6 +1411,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-17T17:20:16Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -1434,6 +1483,7 @@
    "default_branch": "develop",
    "archived": false,
    "pushed_at": "2026-11-27T00:04:48Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -1470,6 +1520,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-28T07:34:25Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -1523,6 +1574,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-25T22:09:29Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -1607,6 +1659,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-07-23T11:14:03Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -1653,6 +1706,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1660,7 +1714,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-cudnn-cu13 9.28.1.4 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1681,6 +1735,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1688,7 +1743,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-cuda-nvrtc 13.5.37 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1709,6 +1764,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1716,7 +1772,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-cufft 12.5.0.14 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1737,6 +1793,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1744,7 +1801,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-cusparse 12.9.4.2 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1765,6 +1822,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1772,7 +1830,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-cusolver 12.4.1.2 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1793,6 +1851,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1800,7 +1859,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-nvjitlink 13.5.37 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1815,31 +1874,29 @@
    "rank": 907,
    "name": "torchvision",
    "version": "0.29.2",
-   "repo": "pytorch/vision",
-   "repo_url": "https://github.com/pytorch/vision",
-   "sha": "4174d08e42fb04453a373a1208bb086913347adf",
-   "default_branch": "main",
+   "repo": null,
+   "repo_url": null,
+   "sha": null,
+   "default_branch": null,
    "archived": false,
-   "pushed_at": "2026-11-28T11:35:16Z",
-   "builder": "custom",
+   "pushed_at": null,
+   "subdir": ".",
+   "builder": null,
    "builder_version": null,
    "needs_builder": null,
-   "workflow": ".github/workflows/upload_wheels_r2.yml",
-   "workflow_url": "https://github.com/pytorch/vision/blob/4174d08e42fb04453a373a1208bb086913347adf/.github/workflows/upload_wheels_r2.yml",
-   "job": "get-matrix",
-   "change": "done-upstream",
-   "summary": "already on main (.github/workflows/upload_wheels_r2.yml line 64), but the latest PyPI release has no win_arm64 wheel yet",
-   "notes": [
-    "a pull request about Windows on ARM was merged (#9700): check what it changed",
-    "a pull request about Windows on ARM was merged (#9080): check what it changed"
-   ],
+   "workflow": null,
+   "workflow_url": null,
+   "job": null,
+   "change": "released-elsewhere",
+   "summary": "win_arm64 wheels for 0.29.1a0+cpu are on download.pytorch.org (https://download.pytorch.org/whl/cpu/torchvision/), not on PyPI (PyPI's latest is 0.29.2)",
+   "notes": [],
    "diff": null,
    "evidence": [
     {
-     "text": "\"Build Windows ARM64 Wheels\") echo \"architecture=arm64\" >> \"${GITHUB_OUTPUT}\" ;;",
-     "url": "https://github.com/pytorch/vision/blob/4174d08e42fb04453a373a1208bb086913347adf/.github/workflows/upload_wheels_r2.yml#L64",
-     "path": ".github/workflows/upload_wheels_r2.yml",
-     "line": 64
+     "text": "torchvision-0.29.1a0+cpu-cp311-cp311-win_arm64.whl",
+     "url": "https://download.pytorch.org/whl/cpu/torchvision/",
+     "path": "https://download.pytorch.org/whl/cpu/torchvision/",
+     "line": null
     }
    ],
    "related": [
@@ -1876,7 +1933,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "done-upstream"
+   "status": "released-elsewhere"
   },
   {
    "rank": 910,
@@ -1888,6 +1945,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1895,7 +1953,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-cuda-runtime 13.5.37 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1916,6 +1974,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1923,7 +1982,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-curand 10.4.5.25 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1944,6 +2003,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1951,7 +2011,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-cuda-cupti 13.5.25 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1972,6 +2032,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -1979,7 +2040,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: CUDA 12 has no Windows on ARM build; the CUDA 13 packages do (nvidia-nvtx 13.5.25 ships win_arm64)",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -2000,6 +2061,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-28T16:07:49Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -2043,6 +2105,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-19T10:51:02Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -2131,6 +2194,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-28T16:30:33Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -2194,6 +2258,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -2201,7 +2266,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: closed-source vendor build (proprietary licence); only NVIDIA Corporation can add a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -2216,29 +2281,66 @@
    "rank": 1040,
    "name": "tensorflow",
    "version": "2.21.0",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "tensorflow/tensorflow",
+   "repo_url": "https://github.com/tensorflow/tensorflow",
+   "sha": "4dd81abae49f421871449437149143ea332afb60",
+   "default_branch": "master",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-11-28T16:08:49Z",
+   "subdir": ".",
+   "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "custom",
+   "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
    "notes": [],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "Build Windows ARM64 LiteRT wheels and prebuilts with Bazel and MSVC.",
+     "url": "https://github.com/tensorflow/tensorflow/pull/129722",
+     "state": "open",
+     "kind": "pull request",
+     "number": 129722
+    },
+    {
+     "title": "Add GitHub Actions CMake presubmit workflow for Windows ARM64 cross-build.",
+     "url": "https://github.com/tensorflow/tensorflow/pull/129721",
+     "state": "open",
+     "kind": "pull request",
+     "number": 129721
+    },
+    {
+     "title": "Support Windows ARM64 CMake and Bazel builds with Qualcomm QNN.",
+     "url": "https://github.com/tensorflow/tensorflow/pull/129720",
+     "state": "open",
+     "kind": "pull request",
+     "number": 129720
+    },
+    {
+     "title": "Package Qualcomm NPU plugins in win_arm64 wheels and SDK.",
+     "url": "https://github.com/tensorflow/tensorflow/pull/129719",
+     "state": "open",
+     "kind": "pull request",
+     "number": 129719
+    },
+    {
+     "title": "Tensorflow not supported on Windows + ARM CPUs",
+     "url": "https://github.com/tensorflow/tensorflow/issues/84102",
+     "state": "open",
+     "kind": "issue",
+     "number": 84102
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "proposed"
   },
   {
    "rank": 1066,
@@ -2250,6 +2352,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-25T14:36:23Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": "v4.2",
    "needs_builder": null,
@@ -2295,6 +2398,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-20T14:23:03Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -2340,6 +2444,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2025-12-01T13:06:06Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -2394,6 +2499,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-07-22T14:39:20Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -2448,6 +2554,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T09:53:37Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -2500,6 +2607,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-18T20:15:51Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -2536,6 +2644,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-01T03:58:16Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": "v3.4.1",
    "needs_builder": null,
@@ -2572,6 +2681,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-10-28T15:21:58Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -2608,6 +2718,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-27T19:28:35Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": "v4.3.5",
    "needs_builder": null,
@@ -2646,6 +2757,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T02:53:25Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -2664,12 +2776,6 @@
      "url": "https://github.com/chroma-core/chroma/blob/de23e66316caa9edbc571427c9d9e617a8abf458/.github/workflows/_build_release_pypi.yml#L74",
      "path": ".github/workflows/_build_release_pypi.yml",
      "line": 74
-    },
-    {
-     "text": "- name: Windows ARM64 build toolchain",
-     "url": "https://github.com/chroma-core/chroma/blob/de23e66316caa9edbc571427c9d9e617a8abf458/.github/workflows/_build_release_pypi.yml#L111",
-     "path": ".github/workflows/_build_release_pypi.yml",
-     "line": 111
     },
     {
      "text": "matrix entry {\"os\": \"windows\", \"runner\": \"windows-11-arm\", \"target\": \"aarch64\"}",
@@ -2703,19 +2809,20 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2025-02-17T18:32:55Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
-   "builder_version": "2.16.2",
-   "needs_builder": "3.0.1",
+   "builder_version": null,
+   "needs_builder": null,
    "workflow": ".github/workflows/release.yml",
    "workflow_url": "https://github.com/grantjenks/py-tree-sitter-languages/blob/7f24b38af4904b50ad677bf2886d77d6977f6480/.github/workflows/release.yml",
    "job": "builds",
-   "change": "diff",
-   "summary": "add windows-11-arm to matrix.os of job `builds`; needs cibuildwheel ≥ 3.0.1 (pinned 2.16.2)",
+   "change": "unmaintained",
+   "summary": "unmaintained: its README says “This library is unmaintained”, so no change is suggested",
    "notes": [
-    "nothing has been pushed to the repo since 2025-02-17: it may not be maintained",
-    "a pull request about Windows on ARM was closed without merging (#87): find out why before proposing another"
+    "a pull request about Windows on ARM was closed without merging (#87): find out why before proposing another",
+    "before the unmaintained check: add windows-11-arm to matrix.os of job `builds`, and update cibuildwheel from 2.16.2 to 3.0.1 or later, the first release documented with windows-11-arm"
    ],
-   "diff": "--- a/.github/workflows/release.yml\n+++ b/.github/workflows/release.yml\n@@ -11,7 +11,7 @@\n     runs-on: ${{ matrix.os }}\n     strategy:\n       matrix:\n-        os: [ubuntu-latest, macos-latest, windows-latest]\n+        os: [ubuntu-latest, macos-latest, windows-latest, windows-11-arm]\n \n     steps:\n       - uses: actions/checkout@v4\n",
+   "diff": null,
    "evidence": [],
    "related": [
     {
@@ -2730,7 +2837,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "ready-untested"
+   "status": "unmaintained"
   },
   {
    "rank": 1430,
@@ -2742,6 +2849,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-07-11T10:53:37Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -2788,29 +2896,40 @@
    "rank": 1437,
    "name": "openai-harmony",
    "version": "0.0.8",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "openai/harmony",
+   "repo_url": "https://github.com/openai/harmony",
+   "sha": "abd677f7ac962629c808197caa1feb9e3e95d2b0",
+   "default_branch": "main",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-04-08T23:52:09Z",
+   "subdir": ".",
+   "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
+   "workflow": ".github/workflows/CI.yml",
+   "workflow_url": "https://github.com/openai/harmony/blob/abd677f7ac962629c808197caa1feb9e3e95d2b0/.github/workflows/CI.yml",
+   "job": "windows",
+   "change": "manual",
+   "summary": "setup-python's architecture in job `windows` in .github/workflows/CI.yml comes from the maturin target, and aarch64 isn't a setup-python architecture: give the entries a python_arch (x64, x86, arm64), as maturin generate-ci does, and add the windows-11-arm entry",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list"
+   ],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "Add CI support for Windows ARM64 Python wheels",
+     "url": "https://github.com/openai/harmony/pull/147",
+     "state": "open",
+     "kind": "pull request",
+     "number": 147
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "proposed"
   },
   {
    "rank": 1438,
@@ -2822,6 +2941,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T03:02:17Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -2885,29 +3005,59 @@
    "rank": 1472,
    "name": "ortools",
    "version": "9.15.6755",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "google/or-tools",
+   "repo_url": "https://github.com/google/or-tools",
+   "sha": "bf6d356392ad4230ae55230a2256407aa0de84a8",
+   "default_branch": "main",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-11-27T17:30:53Z",
+   "subdir": ".",
+   "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "custom",
+   "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
    "notes": [],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "Add Windows ARM64 Python build",
+     "url": "https://github.com/google/or-tools/pull/5384",
+     "state": "open",
+     "kind": "pull request",
+     "number": 5384
+    },
+    {
+     "title": "dotnet runtime win-arm64 build on Windows ARM64 or X64",
+     "url": "https://github.com/google/or-tools/pull/4978",
+     "state": "open",
+     "kind": "pull request",
+     "number": 4978
+    },
+    {
+     "title": "Added changes for building on Windows on ARM64. (build from 'arm64 Na…",
+     "url": "https://github.com/google/or-tools/pull/4889",
+     "state": "open",
+     "kind": "pull request",
+     "number": 4889
+    },
+    {
+     "title": ".NET Package for Windows ARM64",
+     "url": "https://github.com/google/or-tools/issues/3676",
+     "state": "closed",
+     "kind": "issue",
+     "number": 3676
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "proposed"
   },
   {
    "rank": 1494,
@@ -2919,6 +3069,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-10-22T19:23:28Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -2964,6 +3115,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-27T09:03:31Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3000,14 +3152,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3016,7 +3169,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 1545,
@@ -3028,6 +3181,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-25T14:22:37Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3066,6 +3220,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-28T15:09:36Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -3127,6 +3282,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-04-27T15:57:04Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3163,14 +3319,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3179,7 +3336,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 1592,
@@ -3191,6 +3348,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-24T10:48:16Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3237,29 +3395,54 @@
    "rank": 1640,
    "name": "osqp",
    "version": "1.1.3",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "osqp/osqp-python",
+   "repo_url": "https://github.com/osqp/osqp-python",
+   "sha": "dcc6384845e27b275fc41b2106dd2c379d5d5db4",
+   "default_branch": "master",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-06-17T19:05:38Z",
+   "subdir": ".",
+   "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
+   "workflow": ".github/workflows/build_default.yml",
+   "workflow_url": "https://github.com/osqp/osqp-python/blob/dcc6384845e27b275fc41b2106dd2c379d5d5db4/.github/workflows/build_default.yml",
+   "job": "build_wheels",
+   "change": "manual",
+   "summary": "the Windows build comes from a matrix include entry in job `build_wheels` in .github/workflows/build_default.yml: add an entry like it with windows-11-arm as the runner, and ARM64 (or auto) wherever the entry sets the archs",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list"
+   ],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "Trying build on windows arm64",
+     "url": "https://github.com/osqp/osqp-python/pull/212",
+     "state": "open",
+     "kind": "pull request",
+     "number": 212
+    },
+    {
+     "title": "Add wheel for Windows ARM64",
+     "url": "https://github.com/osqp/osqp-python/pull/205",
+     "state": "open",
+     "kind": "pull request",
+     "number": 205
+    },
+    {
+     "title": "[build] osqp support on windows arm64",
+     "url": "https://github.com/osqp/osqp-python/issues/200",
+     "state": "open",
+     "kind": "issue",
+     "number": 200
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "proposed"
   },
   {
    "rank": 1652,
@@ -3271,6 +3454,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2025-10-24T20:41:35Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3279,9 +3463,7 @@
    "job": "build_wheels",
    "change": "manual",
    "summary": "the Windows build comes from a matrix include entry in job `build_wheels` in .github/workflows/build-and-deploy.yml: add an entry like it with windows-11-arm as the runner, and ARM64 (or auto) wherever the entry sets the archs",
-   "notes": [
-    "nothing has been pushed to the repo since 2025-10-24: it may not be maintained"
-   ],
+   "notes": [],
    "diff": null,
    "evidence": [],
    "related": [
@@ -3309,6 +3491,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-27T12:53:10Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -3347,6 +3530,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-02T21:51:48Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -3385,14 +3569,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3401,7 +3586,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 1704,
@@ -3413,6 +3598,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-01T20:29:01Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3431,18 +3617,6 @@
      "url": "https://github.com/ethereum/c-kzg-4844/blob/a751e2d92abcd63b01d1400789789f5ea289a8b0/.github/workflows/python-release.yml#L21",
      "path": ".github/workflows/python-release.yml",
      "line": 21
-    },
-    {
-     "text": "arch: ${{ matrix.os == 'windows-11-arm' && 'arm64' || 'x64' }}",
-     "url": "https://github.com/ethereum/c-kzg-4844/blob/a751e2d92abcd63b01d1400789789f5ea289a8b0/.github/workflows/python-release.yml#L47",
-     "path": ".github/workflows/python-release.yml",
-     "line": 47
-    },
-    {
-     "text": "CIBW_ARCHS_WINDOWS: ${{ matrix.os == 'windows-11-arm' && 'ARM64' || 'AMD64' }}",
-     "url": "https://github.com/ethereum/c-kzg-4844/blob/a751e2d92abcd63b01d1400789789f5ea289a8b0/.github/workflows/python-release.yml#L70",
-     "path": ".github/workflows/python-release.yml",
-     "line": 70
     }
    ],
    "related": [
@@ -3464,29 +3638,32 @@
    "rank": 1730,
    "name": "numpy-financial",
    "version": "1.1.0",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "numpy/numpy-financial",
+   "repo_url": "https://github.com/numpy/numpy-financial",
+   "sha": "031ed55d322b7aad57311b9d63b589c79df942a1",
+   "default_branch": "main",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
-   "builder_version": null,
+   "pushed_at": "2026-11-04T15:31:21Z",
+   "subdir": ".",
+   "builder": "cibuildwheel",
+   "builder_version": "v3.2",
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
-   "diff": null,
+   "workflow": ".github/workflows/release.yml",
+   "workflow_url": "https://github.com/numpy/numpy-financial/blob/031ed55d322b7aad57311b9d63b589c79df942a1/.github/workflows/release.yml",
+   "job": "build_wheels",
+   "change": "diff",
+   "summary": "add windows-11-arm to matrix.os of job `build_wheels`",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list"
+   ],
+   "diff": "--- a/.github/workflows/release.yml\n+++ b/.github/workflows/release.yml\n@@ -15,7 +15,7 @@\n     runs-on: ${{ matrix.os }}\n     strategy:\n       matrix:\n-        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-14]\n+        os: [ubuntu-latest, windows-latest, windows-11-arm, macos-15-intel, macos-14]\n     steps:\n       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n         with:\n",
    "evidence": [],
    "related": [],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "ready-untested"
   },
   {
    "rank": 1760,
@@ -3498,6 +3675,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -3505,11 +3683,19 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: closed-source vendor build (proprietary licence); only NVIDIA Corporation can add a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "[FEA] nvidia-cutlass-dsl-libs-base for RTX Spark (Windows ARM64)",
+     "url": "https://github.com/NVIDIA/cutlass/issues/3790",
+     "state": "open",
+     "kind": "issue",
+     "number": 3790
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
@@ -3526,6 +3712,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T11:35:12Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -3571,6 +3758,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2025-06-10T17:40:55Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3579,9 +3767,7 @@
    "job": "windows_pyyaml",
    "change": "manual",
    "summary": "runs-on in job `windows_pyyaml` in .github/workflows/ci.yaml is an expression (`${{ matrix.runs-on || 'windows-2022' }}`): add windows-11-arm where it picks the Windows runner",
-   "notes": [
-    "nothing has been pushed to the repo since 2025-06-10: it may not be maintained"
-   ],
+   "notes": [],
    "diff": null,
    "evidence": [],
    "related": [],
@@ -3601,14 +3787,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3617,7 +3804,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 1801,
@@ -3629,6 +3816,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-24T21:42:51Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3674,6 +3862,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-04-13T08:08:29Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -3712,6 +3901,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-28T11:10:58Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -3748,6 +3938,7 @@
    "default_branch": "main",
    "archived": true,
    "pushed_at": "2026-06-05T20:31:17Z",
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -3755,7 +3946,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: the repo is archived, so it takes no changes",
+   "summary": "blocked: the repo is archived and names no new home",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3784,16 +3975,17 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2024-09-03T22:20:14Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
    "workflow": ".github/workflows/build-publish.yml",
    "workflow_url": "https://github.com/pganssle/zoneinfo/blob/666d80c27bda69541130758bbc7f1c9e035f79a0/.github/workflows/build-publish.yml",
    "job": "build_wheel",
-   "change": "custom",
-   "summary": "custom build: the Windows wheels seem to come from job `build_wheel` in .github/workflows/build-publish.yml, which doesn't use cibuildwheel or maturin-action",
+   "change": "unmaintained",
+   "summary": "unmaintained: nothing has been pushed to the repo since 2024-09-03, so no change is suggested",
    "notes": [
-    "nothing has been pushed to the repo since 2024-09-03: it may not be maintained"
+    "before the unmaintained check: custom build: the Windows wheels seem to come from job `build_wheel` in .github/workflows/build-publish.yml, which doesn't use cibuildwheel or maturin-action"
    ],
    "diff": null,
    "evidence": [],
@@ -3802,7 +3994,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "custom"
+   "status": "unmaintained"
   },
   {
    "rank": 1961,
@@ -3814,14 +4006,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3830,35 +4023,84 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 1972,
    "name": "pylance",
    "version": "14.0.3",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "lance-format/lance",
+   "repo_url": "https://github.com/lance-format/lance",
+   "sha": "adea3a6d5460cd2886375d2f43a53848bb86c2c2",
+   "default_branch": "main",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-11-28T16:55:51Z",
+   "subdir": "python",
+   "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
+   "workflow": ".github/workflows/pypi-publish.yml",
+   "workflow_url": "https://github.com/lance-format/lance/blob/adea3a6d5460cd2886375d2f43a53848bb86c2c2/.github/workflows/pypi-publish.yml",
+   "job": "windows",
+   "change": "done-upstream",
+   "summary": "already on main (.github/workflows/pypi-publish.yml line 200), but the latest PyPI release has no win_arm64 wheel yet",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list",
+    "a pull request about Windows on ARM was merged (#11060): check what it changed",
+    "a pull request about Windows on ARM was merged (#9739): check what it changed",
+    "a pull request about Windows on ARM was merged (#2512): check what it changed",
+    "a pull request about Windows on ARM was merged (#2510): check what it changed"
+   ],
    "diff": null,
-   "evidence": [],
-   "related": [],
+   "evidence": [
+    {
+     "text": "runner: windows-11-arm",
+     "url": "https://github.com/lance-format/lance/blob/adea3a6d5460cd2886375d2f43a53848bb86c2c2/.github/workflows/pypi-publish.yml#L200",
+     "path": ".github/workflows/pypi-publish.yml",
+     "line": 200
+    },
+    {
+     "text": "runs-on: windows-11-arm",
+     "url": "https://github.com/lance-format/lance/blob/adea3a6d5460cd2886375d2f43a53848bb86c2c2/.github/workflows/recover-beta-win-arm64-wheel.yml#L72",
+     "path": ".github/workflows/recover-beta-win-arm64-wheel.yml",
+     "line": 72
+    }
+   ],
+   "related": [
+    {
+     "title": "ci: recover missing Windows ARM64 beta wheels",
+     "url": "https://github.com/lance-format/lance/pull/11060",
+     "state": "merged",
+     "kind": "pull request",
+     "number": 11060
+    },
+    {
+     "title": "ci: add Windows ARM64 Rust build and Python Wheels",
+     "url": "https://github.com/lance-format/lance/pull/9739",
+     "state": "merged",
+     "kind": "pull request",
+     "number": 9739
+    },
+    {
+     "title": "feat: enable aarch64-pc-windows builds",
+     "url": "https://github.com/lance-format/lance/pull/2512",
+     "state": "merged",
+     "kind": "pull request",
+     "number": 2512
+    },
+    {
+     "title": "chore: upgrade aws-config for aarch64-pc-windows support",
+     "url": "https://github.com/lance-format/lance/pull/2510",
+     "state": "merged",
+     "kind": "pull request",
+     "number": 2510
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "done-upstream"
   },
   {
    "rank": 1999,
@@ -3870,14 +4112,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3886,7 +4129,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 2022,
@@ -3898,6 +4141,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-23T09:35:14Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -3941,18 +4185,19 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-03T00:12:32Z",
+   "subdir": ".",
    "builder": "maturin",
-   "builder_version": null,
+   "builder_version": "04ac600d27cdf7a9a280dadf7147097c42b757ad",
    "needs_builder": null,
    "workflow": ".github/workflows/release-prod.yaml",
    "workflow_url": "https://github.com/pinecone-io/python-sdk/blob/ccc6562f5f2ca2ab4de540712b84b09576f44f78/.github/workflows/release-prod.yaml",
    "job": "build",
-   "change": "manual",
-   "summary": "`Build wheel (maturin)` names x64 (`TARGET=\"${{ matrix.target }}\"\nPROTOC_VERSION=\"${{ env.PROTOC_VERSION }}\"\ncase \"$`), so it may need an ARM64 variant; `Validate wheel platform tags (x86_64 macOS cross-compile)` names x64 (`bad=0\nfor wheel in dist/*.whl; do\n  echo \"  $wheel\"\n  [[ \"$wheel\" == *\"x86_64\"* `), so it may need an ARM64 variant; `Note skipped install verification (x86_64-apple-darwin)` names x64 (`echo \"::notice::install verification skipped for x86_64-apple-darwin: cross-comp`), so it may need an ARM64 variant",
+   "change": "diff",
+   "summary": "add a matrix entry with runner: windows-11-arm and target: aarch64-pc-windows-msvc to job `build`",
    "notes": [
     "other jobs build Windows wheels too, unchanged here: job `build-wheels` in .github/workflows/dev-publish.yml; job `build` in .github/workflows/release-rc.yaml"
    ],
-   "diff": null,
+   "diff": "--- a/.github/workflows/release-prod.yaml\n+++ b/.github/workflows/release-prod.yaml\n@@ -328,6 +328,8 @@\n             target: aarch64-apple-darwin\n           - os: windows-latest\n             target: x86_64-pc-windows-msvc\n+          - os: windows-11-arm\n+            target: aarch64-pc-windows-msvc\n     runs-on: ${{ matrix.os }}\n     timeout-minutes: 30\n     steps:\n",
    "evidence": [],
    "related": [
     {
@@ -3979,6 +4224,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-08-05T07:37:38Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -4015,6 +4261,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-23T18:23:04Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -4043,6 +4290,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-24T16:58:22Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -4071,6 +4319,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-12T16:27:55Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -4099,16 +4348,17 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2024-09-02T19:35:39Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
    "workflow": ".github/workflows/ci.yml",
    "workflow_url": "https://github.com/rougier/freetype-py/blob/e9968d040cfba46610970e4090b2ad383a9638e7/.github/workflows/ci.yml",
    "job": "build",
-   "change": "manual",
-   "summary": "the Windows build comes from a matrix include entry in job `build` in .github/workflows/ci.yml: add an entry like it with windows-11-arm as the runner, and ARM64 (or auto) wherever the entry sets the archs",
+   "change": "unmaintained",
+   "summary": "unmaintained: nothing has been pushed to the repo since 2024-09-02, so no change is suggested",
    "notes": [
-    "nothing has been pushed to the repo since 2024-09-02: it may not be maintained"
+    "before the unmaintained check: the Windows build comes from a matrix include entry in job `build` in .github/workflows/ci.yml: add an entry like it with windows-11-arm as the runner, and ARM64 (or auto) wherever the entry sets the archs"
    ],
    "diff": null,
    "evidence": [],
@@ -4125,7 +4375,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "unmaintained"
   },
   {
    "rank": 2104,
@@ -4137,6 +4387,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -4144,11 +4395,19 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: closed-source vendor build (proprietary licence); only NVIDIA Corporation can add a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "[FEA] nvidia-cutlass-dsl-libs-base for RTX Spark (Windows ARM64)",
+     "url": "https://github.com/NVIDIA/cutlass/issues/3790",
+     "state": "open",
+     "kind": "issue",
+     "number": 3790
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
@@ -4165,54 +4424,18 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-24T15:51:32Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": ".github/workflows/build.yml",
-   "workflow_url": "https://github.com/statsig-io/statsig-server-core/blob/f456f13627132ba9f748048b3282f51acdfa3675/.github/workflows/build.yml",
-   "job": "build",
-   "change": "done-upstream",
-   "summary": "already on main (.github/workflows/build.yml line 68), but the latest PyPI release has no win_arm64 wheel yet",
+   "workflow": null,
+   "workflow_url": null,
+   "job": null,
+   "change": "manual",
+   "summary": "uses maturin, but no job that runs it has a Windows runner named literally in the YAML: find where the Windows wheels are built and add windows-11-arm there",
    "notes": [],
    "diff": null,
-   "evidence": [
-    {
-     "text": "- name: \"[Statsig Hosted Windows ARM64 Only] Setup Git (Portable)\"",
-     "url": "https://github.com/statsig-io/statsig-server-core/blob/f456f13627132ba9f748048b3282f51acdfa3675/.github/workflows/build.yml#L68",
-     "path": ".github/workflows/build.yml",
-     "line": 68
-    },
-    {
-     "text": "- name: \"[Statsig Hosted Windows ARM64 Only] Set up Node.js\"",
-     "url": "https://github.com/statsig-io/statsig-server-core/blob/f456f13627132ba9f748048b3282f51acdfa3675/.github/workflows/build.yml#L95",
-     "path": ".github/workflows/build.yml",
-     "line": 95
-    },
-    {
-     "text": "- name: \"[Statsig Hosted Windows ARM64 Only] Install pnpm\"",
-     "url": "https://github.com/statsig-io/statsig-server-core/blob/f456f13627132ba9f748048b3282f51acdfa3675/.github/workflows/build.yml#L101",
-     "path": ".github/workflows/build.yml",
-     "line": 101
-    },
-    {
-     "text": "- name: \"[Statsig Hosted Windows ARM64 Only] Install Rustup\"",
-     "url": "https://github.com/statsig-io/statsig-server-core/blob/f456f13627132ba9f748048b3282f51acdfa3675/.github/workflows/build.yml#L135",
-     "path": ".github/workflows/build.yml",
-     "line": 135
-    },
-    {
-     "text": "-Uri \"https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe\" `",
-     "url": "https://github.com/statsig-io/statsig-server-core/blob/f456f13627132ba9f748048b3282f51acdfa3675/.github/workflows/build.yml#L148",
-     "path": ".github/workflows/build.yml",
-     "line": 148
-    },
-    {
-     "text": "- name: \"[Statsig Hosted Windows ARM64 Only] Ensure Rust PATH\"",
-     "url": "https://github.com/statsig-io/statsig-server-core/blob/f456f13627132ba9f748048b3282f51acdfa3675/.github/workflows/build.yml#L166",
-     "path": ".github/workflows/build.yml",
-     "line": 166
-    }
-   ],
+   "evidence": [],
    "related": [
     {
      "title": "Windows ARM64 support",
@@ -4226,35 +4449,46 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "done-upstream"
+   "status": "manual"
   },
   {
    "rank": 2135,
    "name": "apache-beam",
    "version": "2.78.0",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "apache/beam",
+   "repo_url": "https://github.com/apache/beam",
+   "sha": "1c20e381bc85a54e1fe46921ca7c362a1f9a1a38",
+   "default_branch": "master",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-11-28T14:34:54Z",
+   "subdir": "sdks/python",
+   "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
+   "change": "custom",
+   "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list"
+   ],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "[Feature Request]: Provide wheel for Windows ARM64",
+     "url": "https://github.com/apache/beam/issues/34916",
+     "state": "open",
+     "kind": "issue",
+     "number": 34916
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "custom"
   },
   {
    "rank": 2141,
@@ -4266,6 +4500,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-09-29T07:59:18Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -4298,29 +4533,48 @@
    "rank": 2153,
    "name": "capstone",
    "version": "5.0.9",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "capstone-engine/capstone",
+   "repo_url": "https://github.com/capstone-engine/capstone",
+   "sha": "1c22fc0d6dfb0007d83591f93f97fc43bd890b38",
+   "default_branch": "next",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-11-26T16:24:02Z",
+   "subdir": "bindings/python",
+   "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
+   "workflow": ".github/workflows/build-wheels-publish.yml",
+   "workflow_url": "https://github.com/capstone-engine/capstone/blob/1c22fc0d6dfb0007d83591f93f97fc43bd890b38/.github/workflows/build-wheels-publish.yml",
+   "job": "build_and_test_wheels",
+   "change": "done-upstream",
+   "summary": "already on next (.github/workflows/build-wheels-publish.yml line 72), but the latest PyPI release has no win_arm64 wheel yet",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list",
+    "a pull request about Windows on ARM was merged (#3143): check what it changed"
+   ],
    "diff": null,
-   "evidence": [],
-   "related": [],
+   "evidence": [
+    {
+     "text": "- { os: windows-11-arm, arch: ARM64, cibw_build: 'cp*', cibw_skip: '*38* *39* *310*' }",
+     "url": "https://github.com/capstone-engine/capstone/blob/1c22fc0d6dfb0007d83591f93f97fc43bd890b38/.github/workflows/build-wheels-publish.yml#L72",
+     "path": ".github/workflows/build-wheels-publish.yml",
+     "line": 72
+    }
+   ],
+   "related": [
+    {
+     "title": "v5: Add Windows ARM64 build",
+     "url": "https://github.com/capstone-engine/capstone/pull/3143",
+     "state": "merged",
+     "kind": "pull request",
+     "number": 3143
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "done-upstream"
   },
   {
    "rank": 2160,
@@ -4332,6 +4586,7 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -4339,11 +4594,19 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: no CUDA on Windows on ARM",
+   "summary": "blocked: closed-source vendor build (proprietary licence); only NVIDIA Corporation can add a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "[FEA] nvidia-cutlass-dsl-libs-base for RTX Spark (Windows ARM64)",
+     "url": "https://github.com/NVIDIA/cutlass/issues/3790",
+     "state": "open",
+     "kind": "issue",
+     "number": 3790
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
@@ -4360,14 +4623,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "blocked",
+   "summary": "blocked: closed-source vendor build (proprietary licence); only the publisher can add a win_arm64 wheel",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4376,7 +4640,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "blocked"
   },
   {
    "rank": 2174,
@@ -4388,6 +4652,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-15T09:01:42Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": "3.3.1",
    "needs_builder": null,
@@ -4424,6 +4689,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-10-22T04:57:12Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -4462,6 +4728,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-26T13:22:49Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -4498,6 +4765,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-27T18:52:04Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -4526,6 +4794,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-03T14:26:18Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -4548,12 +4817,6 @@
      "url": "https://github.com/Toblerity/Fiona/blob/824c0138dc7c85c96db90e0f9134c4412f95800a/.github/workflows/build-wheels.yaml#L191",
      "path": ".github/workflows/build-wheels.yaml",
      "line": 191
-    },
-    {
-     "text": "if: matrix.python-version == '3.12' && !(runner.os == 'Linux' && runner.arch == 'ARM64') && !(runner.os == 'Windows' && runner.arch == 'ARM64')",
-     "url": "https://github.com/Toblerity/Fiona/blob/824c0138dc7c85c96db90e0f9134c4412f95800a/.github/workflows/build-wheels.yaml#L237",
-     "path": ".github/workflows/build-wheels.yaml",
-     "line": 237
     }
    ],
    "related": [],
@@ -4573,6 +4836,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T12:16:38Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -4601,6 +4865,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-28T10:06:12Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -4661,14 +4926,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4677,7 +4943,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 2366,
@@ -4689,6 +4955,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-25T13:17:47Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -4717,6 +4984,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-27T18:52:04Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -4745,6 +5013,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2026-11-25T13:51:44Z",
+   "subdir": ".",
    "builder": "maturin",
    "builder_version": null,
    "needs_builder": null,
@@ -4802,14 +5071,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4818,35 +5088,54 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 2428,
    "name": "ndindex",
    "version": "1.10.1",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "Quansight-Labs/ndindex",
+   "repo_url": "https://github.com/Quansight-Labs/ndindex",
+   "sha": "9fe29723ddd1dfdd271cbe3c6ebf7006f99872cc",
+   "default_branch": "main",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-11-17T21:40:50Z",
+   "subdir": ".",
+   "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
+   "workflow": ".github/workflows/publish-package.yml",
+   "workflow_url": "https://github.com/Quansight-Labs/ndindex/blob/9fe29723ddd1dfdd271cbe3c6ebf7006f99872cc/.github/workflows/publish-package.yml",
+   "job": "build_wheels",
+   "change": "done-upstream",
+   "summary": "already on main (.github/workflows/publish-package.yml line 78), but the latest PyPI release has no win_arm64 wheel yet",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list",
+    "a pull request about Windows on ARM was merged (#252): check what it changed"
+   ],
    "diff": null,
-   "evidence": [],
-   "related": [],
+   "evidence": [
+    {
+     "text": "- windows-11-arm",
+     "url": "https://github.com/Quansight-Labs/ndindex/blob/9fe29723ddd1dfdd271cbe3c6ebf7006f99872cc/.github/workflows/publish-package.yml#L78",
+     "path": ".github/workflows/publish-package.yml",
+     "line": 78
+    }
+   ],
+   "related": [
+    {
+     "title": "Add Windows ARM64 wheels and fix CI",
+     "url": "https://github.com/Quansight-Labs/ndindex/pull/252",
+     "state": "merged",
+     "kind": "pull request",
+     "number": 252
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "done-upstream"
   },
   {
    "rank": 2433,
@@ -4858,6 +5147,7 @@
    "default_branch": "develop",
    "archived": false,
    "pushed_at": "2025-11-01T12:01:39Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -4867,7 +5157,6 @@
    "change": "manual",
    "summary": "CIBW_ARCHS_WINDOWS is `AMD64 x86`: change it to `auto`, which is AMD64 and x86 on the x64 runner and ARM64 on windows-11-arm",
    "notes": [
-    "nothing has been pushed to the repo since 2025-11-01: it may not be maintained",
     "a pull request about Windows on ARM was closed without merging (#3622): find out why before proposing another"
    ],
    "diff": null,
@@ -4919,29 +5208,40 @@
    "rank": 2444,
    "name": "mitmproxy-rs",
    "version": "0.12.16",
-   "repo": null,
-   "repo_url": null,
-   "sha": null,
-   "default_branch": null,
+   "repo": "mitmproxy/mitmproxy_rs",
+   "repo_url": "https://github.com/mitmproxy/mitmproxy_rs",
+   "sha": "2a69ee21ff760e5c551ef5bd6ec42d78c57ccb77",
+   "default_branch": "main",
    "archived": false,
-   "pushed_at": null,
-   "builder": null,
+   "pushed_at": "2026-11-14T22:38:34Z",
+   "subdir": "mitmproxy-rs",
+   "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
-   "workflow": null,
-   "workflow_url": null,
-   "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
-   "notes": [],
+   "workflow": ".github/workflows/ci.yml",
+   "workflow_url": "https://github.com/mitmproxy/mitmproxy_rs/blob/2a69ee21ff760e5c551ef5bd6ec42d78c57ccb77/.github/workflows/ci.yml",
+   "job": "build",
+   "change": "custom",
+   "summary": "custom build: the Windows wheels seem to come from job `build` in .github/workflows/ci.yml, which doesn't use cibuildwheel or maturin-action",
+   "notes": [
+    "PyPI doesn't link this repo; it's from the tracker's hand-checked list"
+   ],
    "diff": null,
    "evidence": [],
-   "related": [],
+   "related": [
+    {
+     "title": "Build for windows-aarch64",
+     "url": "https://github.com/mitmproxy/mitmproxy_rs/pull/159",
+     "state": "open",
+     "kind": "pull request",
+     "number": 159
+    }
+   ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "proposed"
   },
   {
    "rank": 2488,
@@ -4953,14 +5253,15 @@
    "default_branch": null,
    "archived": false,
    "pushed_at": null,
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "no-repo",
-   "summary": "no public GitHub repo found",
+   "change": "not-linked",
+   "summary": "PyPI's project URLs don't link a GitHub repo for it",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4969,7 +5270,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "no-repo"
+   "status": "not-linked"
   },
   {
    "rank": 2530,
@@ -4981,6 +5282,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-11-26T07:10:24Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -5042,6 +5344,7 @@
    "default_branch": "master",
    "archived": true,
    "pushed_at": "2024-02-16T14:46:53Z",
+   "subdir": ".",
    "builder": null,
    "builder_version": null,
    "needs_builder": null,
@@ -5049,7 +5352,7 @@
    "workflow_url": null,
    "job": null,
    "change": "blocked",
-   "summary": "blocked: the repo is archived, so it takes no changes",
+   "summary": "blocked: the repo is archived and names no new home",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -5070,6 +5373,7 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2025-11-01T03:05:13Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -5079,7 +5383,6 @@
    "change": "custom",
    "summary": "custom build: the Windows wheels seem to come from job `build` in .github/workflows/build-msys2.yml, which doesn't use cibuildwheel or maturin-action",
    "notes": [
-    "nothing has been pushed to the repo since 2025-11-01: it may not be maintained",
     "a pull request about Windows on ARM was merged (#3583): check what it changed",
     "a pull request about Windows on ARM was merged (#3278): check what it changed",
     "a pull request about Windows on ARM was closed without merging (#3277): find out why before proposing another"
@@ -5139,6 +5442,7 @@
    "default_branch": "develop",
    "archived": false,
    "pushed_at": "2026-11-20T08:50:28Z",
+   "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
@@ -5167,6 +5471,7 @@
    "default_branch": "master",
    "archived": false,
    "pushed_at": "2026-08-11T14:24:09Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
@@ -5203,16 +5508,17 @@
    "default_branch": "main",
    "archived": false,
    "pushed_at": "2025-05-26T23:53:29Z",
+   "subdir": ".",
    "builder": "custom",
    "builder_version": null,
    "needs_builder": null,
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "custom",
-   "summary": "custom build: no GitHub Actions workflows, so the wheels are built elsewhere",
+   "change": "unmaintained",
+   "summary": "unmaintained: nothing has been pushed to the repo since 2025-05-26, so no change is suggested",
    "notes": [
-    "nothing has been pushed to the repo since 2025-05-26: it may not be maintained"
+    "before the unmaintained check: custom build: no GitHub Actions workflows, so the wheels are built elsewhere"
    ],
    "diff": null,
    "evidence": [],
@@ -5221,7 +5527,7 @@
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "custom"
+   "status": "unmaintained"
   }
  ]
 }
