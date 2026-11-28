@@ -179,10 +179,10 @@ METHOD = (
     "runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus "
     "exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build "
     "and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A "
-    "repo with an open pull request about Windows on ARM (a title search) that changes the wheel build (a workflow, CI, "
-    "packaging or top-level build file; not a bot's sync) has status proposed when the finding is a "
+    "repo with an open pull request about Windows on ARM (a title search) that isn't a draft or a bot's and changes "
+    "a file the wheel build uses (the workflow of a job that builds wheels (cibuildwheel, maturin-action or a custom wheel job), a script that job runs, or the package's build configuration (pyproject.toml, setup.py, setup.cfg, cibuildwheel.toml, Cargo.toml, CMakeLists.txt, meson.build)) has status proposed when the finding is a "
     "diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding "
-    "keeps its own status."
+    "keeps its own status. Other open ones are listed but not counted."
 )
 
 
@@ -736,7 +736,7 @@ def related(fetcher: Fetcher, full: str, target: str = "win_arm64") -> list[dict
             "kind": "pull request" if item.get("pull_request") else "issue",
             "number": int(item.get("number") or 0),
             "bot": bot,
-            **({"draft": bool(item.get("draft"))} if target == "freethreaded" else {}),
+            "draft": bool(item.get("draft")),
         })  # fmt: skip
     out.sort(key=lambda r: (r["state"] != "open", -r["number"]))
     if target == "freethreaded":
@@ -1109,29 +1109,6 @@ def unread_runners(builders: list[Job]) -> str | None:
         if re.search(r"(?i)fromJson\(", text):
             return f"the runners of {job.where} are computed at run time (fromJson), which this check doesn't read"
     return None
-
-
-BUILD_FILE = re.compile(
-    r"(?i)^(\.github|\.circleci|ci|build|packaging|bazel)/|^(azure-pipelines[^/]*|appveyor\.ya?ml|\.gitlab-ci\.ya?ml|"
-    r"\.bazelrc|MODULE\.bazel|WORKSPACE(\.bazel)?|BUILD(\.bazel)?|Makefile)$|"
-    r"(^|/)(pyproject\.toml|setup\.py|setup\.cfg|cibuildwheel\.toml)$|wheel"
-)
-
-
-def relevant_pr(pr: dict, read: set[str], subdir: str) -> bool:
-    """Whether an open pull request changes the wheel build: not a bot's sync, and it touches a workflow or other CI
-    file, a packaging file, a top-level build, ci, packaging or bazel folder, a root build file (CMakeLists.txt,
-    meson.build, Cargo.toml, Bazel files, Makefile) or a file this check read."""
-    if pr.get("bot") or not isinstance(pr.get("files"), list):
-        return False
-    roots = {".", subdir}
-    for name in pr["files"]:
-        folder, _, base = str(name).rpartition("/")
-        if BUILD_FILE.search(name) or name in read:
-            return True
-        if base in ("CMakeLists.txt", "meson.build", "Cargo.toml") and (folder or ".") in roots:
-            return True
-    return False
 
 
 def find_jobs(workflows: list[Workflow]) -> list[Job]:
@@ -1894,17 +1871,6 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None, target: st
         record["notes"].append("PyPI doesn't link this repo; it's from the tracker's hand-checked list")
     if record["archived"]:
         return {**record, "change": "blocked", "summary": "blocked: the repo is archived and names no new home"}
-    read = set(bundle.get("files") or {})
-    for r in record["related"]:
-        if target == "freethreaded":
-            continue  # after the analysis, which finds the files the wheel build uses (ft_relevance)
-        if r.get("kind") == "pull request" and r.get("state") == "open":
-            r["relevant"] = relevant_pr(r, read, record["subdir"])
-            r.pop("files", None)
-            if not r["relevant"]:
-                why = "a bot's sync" if r.get("bot") else "it doesn't change the wheel build"
-                record["notes"].append(f"open pull request #{r.get('number')} isn't counted: {why}")
-        r.pop("bot", None)
     for r in record["related"]:
         if r.get("kind") == "pull request" and r.get("state") == "closed":
             record["notes"].append(f"a pull request about {noun} was closed without merging (#{r.get('number')}): "
@@ -1914,9 +1880,10 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None, target: st
                                    "it changed")  # fmt: skip
     if target == "freethreaded":
         record = _analyze_repo_ft(bundle, record, repo)
-        ft_relevance(record, record.pop("_wheel_files", set()))
     else:
         record = _analyze_repo(bundle, record, repo, scan)
+    # After the analysis, which finds the files the wheel build uses.
+    pr_relevance(record, record.pop("_wheel_files", set()), target)
     record["summary"] = one_line(record["summary"])
     record["notes"] = [one_line(n) for n in record["notes"]]
     reason = unmaintained(bundle)
@@ -1945,6 +1912,7 @@ def _analyze_repo(bundle: dict, record: dict, repo: dict, scan: dict[str, dict] 
     windows_jobs = [j for j in jobs if j.builds_windows() and j.builder]
     builders = [j for j in jobs if j.builder]
     wheel_jobs = [j for j in jobs if wheel_like(j)]
+    record["_wheel_files"] = wheel_build_files(jobs, builders, workflows, files, subdir)
     # Evidence first: in a job that builds wheels (cibuildwheel, maturin or custom), or the cibuildwheel config.
     ranges: dict[str, list[tuple[int, int]]] = {}
     config_ranges: dict[str, list[tuple[int, int]]] = {}
@@ -2203,7 +2171,8 @@ FT_METHOD = (
     "windows-11-arm), with whether the import kept the GIL off (data/builds.json), not a run of the project's own "
     "workflow. Pull requests are searched for free-threading in their title or body (free-threaded, nogil, 3.13t, "
     "3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like); a repo with an open one whose title is about it and that "
-    "changes the wheel build (a workflow, CI, packaging or top-level build file; not a bot's) has status proposed "
+    "isn't a draft or a bot's, isn't only about another Python version and changes a file the wheel build uses "
+    "(the workflow of a job that builds wheels (cibuildwheel, maturin-action or a custom wheel job), a script that job runs, or the package's build configuration (pyproject.toml, setup.py, setup.cfg, cibuildwheel.toml, Cargo.toml, CMakeLists.txt, meson.build)) has status proposed "
     "when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or "
     "unmaintained finding keeps its own status. Closed and merged ones are listed only when their title is about it."
 )
@@ -2731,10 +2700,26 @@ BUILD_NAMES = ("pyproject.toml", "cibuildwheel.toml", "setup.py", "setup.cfg", "
                "meson.build")  # fmt: skip
 
 
-def ft_relevance(record: dict, wheel_files: set[str]) -> None:
-    """Which open free-threading pull requests count for "open PR upstream": not a bot's, not a draft, its title is
-    about free-threading, and it changes a file the wheel build uses (wheel_files: the workflows of the jobs that
-    build wheels, and the package's build files). The others are listed, with a note saying why they don't count."""
+def wheel_build_files(jobs: list[Job], builders: list[Job], workflows: list[Workflow], files: dict[str, str],
+                      subdir: str) -> set[str]:  # fmt: skip
+    """The files the wheel build uses: the workflows of the jobs that build wheels (cibuildwheel, maturin-action, or
+    a custom job wheel_like() finds), the scripts those jobs' steps name, the cibuildwheel config
+    files the workflows name, and the package's build files (pyproject.toml, setup.py, setup.cfg, cibuildwheel.toml,
+    Cargo.toml, CMakeLists.txt, meson.build) at the root, in its directory and in any cibuildwheel package-dir."""
+    wheel_jobs = builders + [j for j in jobs if wheel_like(j) and j not in builders]
+    out = {j.workflow.path for j in wheel_jobs}
+    for job in wheel_jobs:
+        runs = " ".join(str(step.get("run")) for step in job.steps if isinstance(step.get("run"), str))
+        out |= {path.removeprefix("./") for path in SCRIPT_PATH.findall(runs)}
+    folders = {".", subdir, *package_dirs(files)}
+    out |= {(name if folder == "." else f"{folder}/{name}") for folder in folders for name in BUILD_NAMES}
+    return out | set(extra_paths([w.text for w in workflows]))
+
+
+def pr_relevance(record: dict, wheel_files: set[str], target: str = "win_arm64") -> None:
+    """Which open pull requests count for "open PR upstream": not a bot's, not a draft, about the platform (Windows on
+    ARM: found by a title search; free-threaded: its title is about free-threading for 3.14), and it changes a file
+    the wheel build uses (wheel_build_files()). The others are listed, with a note saying why they don't count."""
     for r in record["related"]:
         files = r.pop("files", None)
         if r.get("kind") == "pull request" and r.get("state") == "open":
@@ -2743,12 +2728,15 @@ def ft_relevance(record: dict, wheel_files: set[str]) -> None:
                 why = "a bot's sync"
             elif r.get("draft"):
                 why = "it's a draft"
-            elif not FT_TEXT.search(str(r.get("title") or "")):
+            elif target == "freethreaded" and not FT_TEXT.search(str(r.get("title") or "")):
                 why = "only its description mentions free-threading"
-            elif OTHER_VERSION.search(str(r.get("title") or "")) and not V314.search(str(r.get("title") or "")):
+            elif target == "freethreaded" and OTHER_VERSION.search(str(r.get("title") or "")) and not V314.search(
+                str(r.get("title") or "")
+            ):
                 why = "its title is about another Python version (3.13 or 3.15), not 3.14"
             elif not (isinstance(files, list) and any(f in wheel_files for f in files)):
-                why = "it doesn't change a file the wheel build uses (only tests, docs or other code)"
+                why = ("it changes none of the files this check found the wheel build using (the workflows of "
+                       "the jobs that build wheels, the scripts they run, the build configuration)")
             r["relevant"] = why is None
             if why:
                 record["notes"].append(f"open pull request #{r.get('number')} isn't counted: {why}")
@@ -2785,13 +2773,7 @@ def _analyze_repo_ft(bundle: dict, record: dict, repo: dict) -> dict:
                    for line in lines)  # fmt: skip
 
     builders = [j for j in jobs if j.builder and not sdist_only(j) and runs_cibuildwheel(j)]
-    folders = {".", subdir, *package_dirs(files)}
-    record["_wheel_files"] = (
-        {j.workflow.path for j in builders}
-        | {j.workflow.path for j in jobs if wheel_like(j) and j.workflow.publishes}
-        | {(name if folder == "." else f"{folder}/{name}") for folder in folders for name in BUILD_NAMES}
-        | set(extra_paths([w.text for w in workflows]))
-    )
+    record["_wheel_files"] = wheel_build_files(jobs, builders, workflows, files, subdir)
     if subdir != "." and not workflows:
         return {**record, "change": "custom", "builder": "custom",
                 "summary": f"custom build: no workflow in {repo['full_name']} names {subdir}, so its wheels are built "

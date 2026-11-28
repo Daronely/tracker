@@ -300,19 +300,26 @@ class DetectionTests(unittest.TestCase):
         text = (FIXTURES / "cibw_matrix.yml").read_text(encoding="utf-8")
         pr = {"title": "Windows ARM64", "url": "https://github.com/owner/repo/pull/9", "state": "open",
               "kind": "pull request", "number": 9}  # fmt: skip
+        tests = "name: Tests\non: [push]\njobs:\n  test:\n    runs-on: windows-11-arm\n    steps:\n      - run: pytest\n"
+        script = text.replace("    steps:\n", "    steps:\n      - run: python build/build.py --arch arm64\n", 1)
         cases = [
-            ({**pr, "bot": True, "files": [".github/workflows/w.yml"]}, False),  # a bot's sync
-            ({**pr, "files": ["tensorflow/lite/CMakeLists.txt"]}, False),  # not the wheel build
-            ({**pr, "files": [".github/workflows/w.yml"]}, True),
-            ({**pr, "files": ["build/build.py"]}, True),
-            ({**pr, "files": ["CMakeLists.txt"]}, True),
+            ({**pr, "bot": True, "files": [".github/workflows/w.yml"]}, False, text),  # a bot's sync
+            ({**pr, "files": ["tensorflow/lite/CMakeLists.txt"]}, False, text),  # not the wheel build
+            ({**pr, "files": [".github/workflows/w.yml"]}, True, text),  # the builder job's workflow
+            ({**pr, "files": [".github/workflows/w.yml"], "draft": True}, False, text),  # a draft
+            ({**pr, "files": [".github/workflows/tests.yml"]}, False, text),  # a test-only workflow
+            ({**pr, "files": ["build/build.py"]}, False, text),  # a script no wheel job runs
+            ({**pr, "files": ["build/build.py"]}, True, script),  # a script the wheel job runs
+            ({**pr, "files": ["CMakeLists.txt"]}, True, text),
+            ({**pr, "files": ["pyproject.toml"]}, True, text),
         ]
-        for item, counted in cases:
-            with self.subTest(item["files"]):
-                record = fixes.add_lab(
-                    fixes.analyze_bundle({**bundle({".github/workflows/w.yml": text}), "related": [item]}), {}
-                )
+        for item, counted, workflow in cases:
+            with self.subTest(item["files"], draft=item.get("draft")):
+                files = {".github/workflows/w.yml": workflow, ".github/workflows/tests.yml": tests}
+                record = fixes.add_lab(fixes.analyze_bundle({**bundle(files), "related": [dict(item)]}), {})
                 self.assertEqual(record["status"] == "proposed", counted)
+                if not counted and not item.get("bot") and not item.get("draft"):
+                    self.assertTrue(any("changes none of the files this check found" in n for n in record["notes"]))
 
     def test_no_pushes_alone_isnt_unmaintained_with_an_open_pr_or_a_maintainer_comment(self):
         text = (FIXTURES / "cibw_matrix.yml").read_text(encoding="utf-8")

@@ -1,9 +1,9 @@
 {
  "schema": 1,
- "generated": "2026-11-28T17:33:56+00:00",
- "fetched": "2026-11-28T17:32:18+00:00",
- "timeline_generated": "2026-11-28T15:37:56+00:00",
- "builds_updated": "2026-11-22",
+ "generated": "2026-11-28T21:09:31+00:00",
+ "fetched": "2026-11-28T21:08:47+00:00",
+ "timeline_generated": "2026-11-28T20:18:19+00:00",
+ "builds_updated": "2026-11-28",
  "top": 120,
  "candidates": 310,
  "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a win_amd64 wheel and no win_arm64 one (one_config_away.win_arm64 in data/timeline.json), the top 120 by rank. Blocked, from PyPI's own data: a CUDA 12 package whose CUDA 13 counterpart ships win_arm64 (NVIDIA builds Windows on ARM for CUDA 13 only), and a closed-source vendor build (a proprietary licence and no source repo), which only the publisher can add. Released elsewhere: a PyTorch project whose win_arm64 wheels for the same release series are on download.pytorch.org but not PyPI. The source repo is the GitHub repo the PyPI project URLs (Source, Repository, Code, Homepage, Download and the like) point at, only when they all agree, or one in a short hand-checked list; otherwise the repo isn't linked on PyPI. An archived repo whose description or README names its new GitHub home is followed there (the package's directory in it); one that doesn't is blocked. A repo whose README says it's unmaintained or deprecated, or with nothing pushed for 18 months, no maintainer comment in a year and no open pull request about it, is unmaintained and gets no diff. At the default branch's HEAD commit, every .github/workflows file, pyproject.toml and cibuildwheel.toml are read (parsed as YAML and TOML, never run). The wheel builder is cibuildwheel (pypa/cibuildwheel or a cibuildwheel command) or maturin (PyO3/maturin-action) in the job that builds the Windows wheels, otherwise custom. If windows-11-arm, ARM64 archs or an aarch64 Windows target is already in that build, the change is already done upstream. A diff is given only when it is a clean insertion into a literal list: windows-11-arm next to windows-latest, windows-2022 or windows-2025 in the build job's matrix (cibuildwheel), or a matrix entry with runner windows-11-arm and target aarch64 next to the x64 one (maturin-action), and only if nothing restricts Windows to x64 (cibuildwheel archs, build/skip selectors, x64-only steps or settings, steps that run only on the x64 runner, artifact names both Windows jobs would share). The edited file must parse and load to the original plus exactly that item. Anything else is described in words. Lab evidence is the wheelgap build lab's sdist build and import on GitHub's windows-11-arm runner (data/builds.json), not a run of the project's own workflow. A repo with an open pull request about Windows on ARM (a title search) that changes the wheel build (a workflow, CI, packaging or top-level build file; not a bot's sync) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status.",
@@ -36,11 +36,11 @@
   "ready": 0,
   "ready-untested": 1,
   "lab-failed": 0,
-  "proposed": 40,
+  "proposed": 34,
   "done-upstream": 16,
   "released-elsewhere": 2,
   "manual": 12,
-  "custom": 18,
+  "custom": 24,
   "unmaintained": 2,
   "not-linked": 11,
   "blocked": 18,
@@ -98,35 +98,40 @@
      "url": "https://github.com/pyca/cryptography/pull/15833",
      "state": "closed",
      "kind": "pull request",
-     "number": 15833
+     "number": 15833,
+     "draft": false
     },
     {
      "title": "Revive Windows arm64 build and testing",
      "url": "https://github.com/pyca/cryptography/issues/15370",
      "state": "closed",
      "kind": "issue",
-     "number": 15370
+     "number": 15370,
+     "draft": false
     },
     {
      "title": "Promote Windows on ARM (win_arm64) to a fully supported platform",
      "url": "https://github.com/pyca/cryptography/pull/15350",
      "state": "merged",
      "kind": "pull request",
-     "number": 15350
+     "number": 15350,
+     "draft": false
     },
     {
      "title": "[CI][Wheels] Make the win_arm64 platform silent on failures",
      "url": "https://github.com/pyca/cryptography/pull/14346",
      "state": "merged",
      "kind": "pull request",
-     "number": 14346
+     "number": 14346,
+     "draft": false
     },
     {
      "title": "win arm64 support",
      "url": "https://github.com/pyca/cryptography/issues/14293",
      "state": "closed",
      "kind": "issue",
-     "number": 14293
+     "number": 14293,
+     "draft": false
     }
    ],
    "lab": {
@@ -172,7 +177,9 @@
    "job": null,
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
-   "notes": [],
+   "notes": [
+    "open pull request #48539 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -181,7 +188,8 @@
      "url": "https://github.com/apache/arrow/issues/49882",
      "state": "open",
      "kind": "issue",
-     "number": 49882
+     "number": 49882,
+     "draft": false
     },
     {
      "title": "GH-47195: [Python][CI] Add support for building PyArrow library on Windows ARM64",
@@ -189,28 +197,32 @@
      "state": "open",
      "kind": "pull request",
      "number": 48539,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "[Python] Support PyArrow on Windows ARM64",
      "url": "https://github.com/apache/arrow/issues/47195",
      "state": "open",
      "kind": "issue",
-     "number": 47195
+     "number": 47195,
+     "draft": false
     },
     {
      "title": "[Python] Failed to compile ARM64 PyArrow for Windows ARM",
      "url": "https://github.com/apache/arrow/issues/44310",
      "state": "open",
      "kind": "issue",
-     "number": 44310
+     "number": 44310,
+     "draft": false
     },
     {
      "title": "[C++] Bump bundled xsimd to 14.3.0 to fix Windows aarch64 build with mingw-w64 toolchains",
      "url": "https://github.com/apache/arrow/issues/52022",
      "state": "closed",
      "kind": "issue",
-     "number": 52022
+     "number": 52022,
+     "draft": false
     }
    ],
    "lab": {
@@ -235,7 +247,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/43743579096"
     }
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 92,
@@ -268,35 +280,40 @@
      "url": "https://github.com/grpc/grpc/issues/39362",
      "state": "open",
      "kind": "issue",
-     "number": 39362
+     "number": 39362,
+     "draft": false
     },
     {
      "title": "LINK Errors When Using arm64-windows-static-md Triplet with gRPC Package",
      "url": "https://github.com/grpc/grpc/issues/38659",
      "state": "open",
      "kind": "issue",
-     "number": 38659
+     "number": 38659,
+     "draft": false
     },
     {
      "title": "[CI][macOS] Fix darwin-arm64 bazel download and pyOpenSSL oauth2client",
      "url": "https://github.com/grpc/grpc/pull/43946",
      "state": "closed",
      "kind": "pull request",
-     "number": 43946
+     "number": 43946,
+     "draft": false
     },
     {
      "title": "[Python] Fix ARM64 Windows compiler patching with setuptools 84",
      "url": "https://github.com/grpc/grpc/pull/43785",
      "state": "closed",
      "kind": "pull request",
-     "number": 43785
+     "number": 43785,
+     "draft": false
     },
     {
      "title": "Building grpcio is failed to compile on ARM64 Windows platform",
      "url": "https://github.com/grpc/grpc/issues/43765",
      "state": "closed",
      "kind": "issue",
-     "number": 43765
+     "number": 43765,
+     "draft": false
     }
    ],
    "lab": {
@@ -352,6 +369,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1846,
+     "draft": false,
      "relevant": true
     },
     {
@@ -359,7 +377,8 @@
      "url": "https://github.com/psycopg/psycopg2/issues/1843",
      "state": "closed",
      "kind": "issue",
-     "number": 1843
+     "number": 1843,
+     "draft": false
     }
    ],
    "lab": {
@@ -425,28 +444,32 @@
      "url": "https://github.com/openai/tiktoken/issues/403",
      "state": "open",
      "kind": "issue",
-     "number": 403
+     "number": 403,
+     "draft": false
     },
     {
      "title": "Build wheels on Windows ARM64",
      "url": "https://github.com/openai/tiktoken/pull/634",
      "state": "merged",
      "kind": "pull request",
-     "number": 634
+     "number": 634,
+     "draft": false
     },
     {
      "title": "Add CI support for Windows ARM64",
      "url": "https://github.com/openai/tiktoken/pull/580",
      "state": "closed",
      "kind": "pull request",
-     "number": 580
+     "number": 580,
+     "draft": false
     },
     {
      "title": "Add support for building and testing tiktoken on Windows ARM64",
      "url": "https://github.com/openai/tiktoken/pull/501",
      "state": "closed",
      "kind": "pull request",
-     "number": 501
+     "number": 501,
+     "draft": false
     }
    ],
    "lab": {
@@ -479,16 +502,16 @@
    "version": "3.3.9",
    "repo": "psycopg/psycopg",
    "repo_url": "https://github.com/psycopg/psycopg",
-   "sha": "fa24785ed09f06cef6410908184aa44a123acfa1",
+   "sha": "7d44d227eada5aafecb28c26e8b3322a56298a9f",
    "default_branch": "master",
    "archived": false,
-   "pushed_at": "2026-11-26T00:12:23Z",
+   "pushed_at": "2026-11-28T20:20:08Z",
    "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
    "needs_builder": null,
    "workflow": ".github/workflows/packages-bin.yml",
-   "workflow_url": "https://github.com/psycopg/psycopg/blob/fa24785ed09f06cef6410908184aa44a123acfa1/.github/workflows/packages-bin.yml",
+   "workflow_url": "https://github.com/psycopg/psycopg/blob/7d44d227eada5aafecb28c26e8b3322a56298a9f/.github/workflows/packages-bin.yml",
    "job": "windows",
    "change": "manual",
    "summary": "the Windows build is its own job (job `windows` in .github/workflows/packages-bin.yml, runs-on: windows-2025): copy that job with runs-on: windows-11-arm",
@@ -504,6 +527,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1385,
+     "draft": false,
      "relevant": true
     },
     {
@@ -511,14 +535,16 @@
      "url": "https://github.com/psycopg/psycopg/issues/1087",
      "state": "open",
      "kind": "issue",
-     "number": 1087
+     "number": 1087,
+     "draft": false
     },
     {
      "title": "Build psycopg-binary wheels for Windows on Arm",
      "url": "https://github.com/psycopg/psycopg/pull/1471",
      "state": "closed",
      "kind": "pull request",
-     "number": 1471
+     "number": 1471,
+     "draft": false
     }
    ],
    "lab": {
@@ -557,14 +583,16 @@
      "url": "https://github.com/googleapis/google-cloud-python/issues/18624",
      "state": "open",
      "kind": "issue",
-     "number": 18624
+     "number": 18624,
+     "draft": false
     },
     {
      "title": "Add win_arm64 wheels to PyPI",
      "url": "https://github.com/googleapis/google-cloud-python/issues/16516",
      "state": "open",
      "kind": "issue",
-     "number": 16516
+     "number": 16516,
+     "draft": false
     }
    ],
    "lab": {
@@ -622,35 +650,40 @@
      "url": "https://github.com/grpc/grpc/issues/39362",
      "state": "open",
      "kind": "issue",
-     "number": 39362
+     "number": 39362,
+     "draft": false
     },
     {
      "title": "LINK Errors When Using arm64-windows-static-md Triplet with gRPC Package",
      "url": "https://github.com/grpc/grpc/issues/38659",
      "state": "open",
      "kind": "issue",
-     "number": 38659
+     "number": 38659,
+     "draft": false
     },
     {
      "title": "[CI][macOS] Fix darwin-arm64 bazel download and pyOpenSSL oauth2client",
      "url": "https://github.com/grpc/grpc/pull/43946",
      "state": "closed",
      "kind": "pull request",
-     "number": 43946
+     "number": 43946,
+     "draft": false
     },
     {
      "title": "[Python] Fix ARM64 Windows compiler patching with setuptools 84",
      "url": "https://github.com/grpc/grpc/pull/43785",
      "state": "closed",
      "kind": "pull request",
-     "number": 43785
+     "number": 43785,
+     "draft": false
     },
     {
      "title": "Building grpcio is failed to compile on ARM64 Windows platform",
      "url": "https://github.com/grpc/grpc/issues/43765",
      "state": "closed",
      "kind": "issue",
-     "number": 43765
+     "number": 43765,
+     "draft": false
     }
    ],
    "lab": {
@@ -686,7 +719,7 @@
    "sha": "c220b70b22b45035dce6a5f3a3b36c055fca3f15",
    "default_branch": "main",
    "archived": false,
-   "pushed_at": "2026-11-27T17:59:18Z",
+   "pushed_at": "2026-11-28T17:46:46Z",
    "subdir": ".",
    "builder": "custom",
    "builder_version": null,
@@ -705,7 +738,8 @@
      "url": "https://github.com/pymupdf/PyMuPDF/issues/4498",
      "state": "closed",
      "kind": "issue",
-     "number": 4498
+     "number": 4498,
+     "draft": false
     }
    ],
    "lab": {
@@ -738,10 +772,10 @@
    "version": "1.111.0",
    "repo": "BerriAI/litellm",
    "repo_url": "https://github.com/BerriAI/litellm",
-   "sha": "ccb97776b12b23392c77c0837d471b6dbcb3f5bd",
+   "sha": "0f39d0cc18555c0c93cdf3cbced9d0cdac827f10",
    "default_branch": "main",
    "archived": false,
-   "pushed_at": "2026-11-28T16:39:06Z",
+   "pushed_at": "2026-11-28T20:17:05Z",
    "subdir": ".",
    "builder": "custom",
    "builder_version": null,
@@ -760,7 +794,8 @@
      "url": "https://github.com/BerriAI/litellm/issues/37455",
      "state": "open",
      "kind": "issue",
-     "number": 37455
+     "number": 37455,
+     "draft": false
     }
    ],
    "lab": {
@@ -815,7 +850,8 @@
      "url": "https://github.com/fastuuid/fastuuid/issues/64",
      "state": "open",
      "kind": "issue",
-     "number": 64
+     "number": 64,
+     "draft": false
     },
     {
      "title": "Add support for building and release Windows ARM64 wheels",
@@ -823,6 +859,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 63,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -917,6 +954,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1846,
+     "draft": false,
      "relevant": true
     },
     {
@@ -924,7 +962,8 @@
      "url": "https://github.com/psycopg/psycopg2/issues/1843",
      "state": "closed",
      "kind": "issue",
-     "number": 1843
+     "number": 1843,
+     "draft": false
     }
    ],
    "lab": {
@@ -987,7 +1026,8 @@
      "state": "open",
      "kind": "issue",
      "number": 206869,
-     "bot": false
+     "bot": false,
+     "draft": false
     },
     {
      "title": "Reduce divergence between Windows x64 and ARM64 binary build pipelines",
@@ -995,7 +1035,8 @@
      "state": "open",
      "kind": "issue",
      "number": 206735,
-     "bot": false
+     "bot": false,
+     "draft": false
     },
     {
      "title": "Need a supported CPU quantization engine for native Windows ARM64 PyTorch wheels",
@@ -1003,7 +1044,8 @@
      "state": "open",
      "kind": "issue",
      "number": 206235,
-     "bot": false
+     "bot": false,
+     "draft": false
     },
     {
      "title": "[Windows ARM64] Support ATen NEON vector implementations with MSVC",
@@ -1011,7 +1053,8 @@
      "state": "open",
      "kind": "issue",
      "number": 206222,
-     "bot": false
+     "bot": false,
+     "draft": false
     },
     {
      "title": "Evaluate enabling SLEEF vector math for Windows ARM64 CPU kernels",
@@ -1019,7 +1062,8 @@
      "state": "open",
      "kind": "issue",
      "number": 205838,
-     "bot": false
+     "bot": false,
+     "draft": false
     }
    ],
    "lab": {
@@ -1057,6 +1101,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 2190,
+     "draft": false,
      "relevant": true
     },
     {
@@ -1064,7 +1109,8 @@
      "url": "https://github.com/confluentinc/confluent-kafka-python/issues/1981",
      "state": "open",
      "kind": "issue",
-     "number": 1981
+     "number": 1981,
+     "draft": false
     }
    ],
    "lab": {
@@ -1166,7 +1212,8 @@
      "url": "https://github.com/temporalio/sdk-python/issues/1592",
      "state": "open",
      "kind": "issue",
-     "number": 1592
+     "number": 1592,
+     "draft": false
     }
    ],
    "lab": {
@@ -1213,7 +1260,8 @@
    "change": "manual",
    "summary": "the build selection is set from an expression (`${{matrix.pyver}}-*`)",
    "notes": [
-    "other jobs build Windows wheels too, unchanged here: job `build-wheel-pypy` in .github/workflows/packages.yml"
+    "other jobs build Windows wheels too, unchanged here: job `build-wheel-pypy` in .github/workflows/packages.yml",
+    "open pull request #164 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
    ],
    "diff": null,
    "evidence": [],
@@ -1224,6 +1272,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 171,
+     "draft": false,
      "relevant": true
     },
     {
@@ -1232,7 +1281,8 @@
      "state": "open",
      "kind": "pull request",
      "number": 164,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     }
    ],
    "lab": {
@@ -1288,6 +1338,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1277,
+     "draft": false,
      "relevant": true
     },
     {
@@ -1295,7 +1346,8 @@
      "url": "https://github.com/anthropics/claude-agent-sdk-python/issues/687",
      "state": "closed",
      "kind": "issue",
-     "number": 687
+     "number": 687,
+     "draft": false
     }
    ],
    "lab": {
@@ -1353,6 +1405,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 3851,
+     "draft": false,
      "relevant": true
     },
     {
@@ -1360,7 +1413,8 @@
      "url": "https://github.com/apache/iceberg-python/issues/3473",
      "state": "open",
      "kind": "issue",
-     "number": 3473
+     "number": 3473,
+     "draft": false
     }
    ],
    "lab": {
@@ -1447,21 +1501,24 @@
      "url": "https://github.com/awslabs/aws-crt-python/issues/636",
      "state": "open",
      "kind": "issue",
-     "number": 636
+     "number": 636,
+     "draft": false
     },
     {
      "title": "feat: add support for windows-arm64",
      "url": "https://github.com/awslabs/aws-crt-python/pull/767",
      "state": "merged",
      "kind": "pull request",
-     "number": 767
+     "number": 767,
+     "draft": false
     },
     {
      "title": "Add Windows ARM64 wheel support",
      "url": "https://github.com/awslabs/aws-crt-python/pull/759",
      "state": "closed",
      "kind": "pull request",
-     "number": 759
+     "number": 759,
+     "draft": false
     }
    ],
    "lab": {
@@ -1516,7 +1573,8 @@
      "url": "https://github.com/semgrep/semgrep/issues/11867",
      "state": "open",
      "kind": "issue",
-     "number": 11867
+     "number": 11867,
+     "draft": false
     }
    ],
    "lab": {
@@ -1557,6 +1615,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 2099,
+     "draft": false,
      "relevant": true
     },
     {
@@ -1564,14 +1623,16 @@
      "url": "https://github.com/OpenNMT/CTranslate2/issues/1756",
      "state": "open",
      "kind": "issue",
-     "number": 1756
+     "number": 1756,
+     "draft": false
     },
     {
      "title": "Add Windows ARM64 wheels",
      "url": "https://github.com/OpenNMT/CTranslate2/pull/2086",
      "state": "closed",
      "kind": "pull request",
-     "number": 2086
+     "number": 2086,
+     "draft": true
     }
    ],
    "lab": {
@@ -1624,21 +1685,24 @@
      "url": "https://github.com/lightgbm-org/LightGBM/pull/7411",
      "state": "merged",
      "kind": "pull request",
-     "number": 7411
+     "number": 7411,
+     "draft": false
     },
     {
      "title": "[ci] [python-package] add Windows arm64 (win-arm64) support",
      "url": "https://github.com/lightgbm-org/LightGBM/pull/7410",
      "state": "closed",
      "kind": "pull request",
-     "number": 7410
+     "number": 7410,
+     "draft": true
     },
     {
      "title": "[ci] [python-package] support Windows on arm64",
      "url": "https://github.com/lightgbm-org/LightGBM/issues/6967",
      "state": "closed",
      "kind": "issue",
-     "number": 6967
+     "number": 6967,
+     "draft": false
     }
    ],
    "lab": {
@@ -1923,6 +1987,7 @@
      "kind": "pull request",
      "number": 8965,
      "bot": false,
+     "draft": false,
      "files": [
       ".github/workflows/tests.yml"
      ]
@@ -1933,7 +1998,8 @@
      "state": "merged",
      "kind": "pull request",
      "number": 9700,
-     "bot": false
+     "bot": false,
+     "draft": false
     },
     {
      "title": "Stray torchvision==0.27.1+df56172 (win_arm64-only) wheel on the stable /whl/cpu index breaks resolvers",
@@ -1941,7 +2007,8 @@
      "state": "closed",
      "kind": "issue",
      "number": 9519,
-     "bot": false
+     "bot": false,
+     "draft": false
     },
     {
      "title": "Add dependency installation script for windows arm64 builds",
@@ -1949,7 +2016,8 @@
      "state": "merged",
      "kind": "pull request",
      "number": 9080,
-     "bot": false
+     "bot": false,
+     "draft": false
     }
    ],
    "lab": {
@@ -2083,7 +2151,7 @@
    "sha": "e4462656e827790245c66d69e800cdfd8df0630a",
    "default_branch": "master",
    "archived": false,
-   "pushed_at": "2026-11-28T16:07:49Z",
+   "pushed_at": "2026-11-28T17:55:08Z",
    "subdir": ".",
    "builder": "custom",
    "builder_version": null,
@@ -2093,7 +2161,9 @@
    "job": null,
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
-   "notes": [],
+   "notes": [
+    "open pull request #68291 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -2103,21 +2173,23 @@
      "state": "open",
      "kind": "pull request",
      "number": 68291,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "Provide wheel for Windows ARM64",
      "url": "https://github.com/ray-project/ray/issues/52966",
      "state": "open",
      "kind": "issue",
-     "number": 52966
+     "number": 52966,
+     "draft": false
     }
    ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 1021,
@@ -2176,21 +2248,24 @@
      "url": "https://github.com/geopandas/pyogrio/pull/712",
      "state": "merged",
      "kind": "pull request",
-     "number": 712
+     "number": 712,
+     "draft": false
     },
     {
      "title": "Add Windows ARM64 wheel build and test support",
      "url": "https://github.com/geopandas/pyogrio/pull/698",
      "state": "closed",
      "kind": "pull request",
-     "number": 698
+     "number": 698,
+     "draft": false
     },
     {
      "title": "BLD: Add Windows ARM64 wheels",
      "url": "https://github.com/geopandas/pyogrio/pull/694",
      "state": "merged",
      "kind": "pull request",
-     "number": 694
+     "number": 694,
+     "draft": false
     }
    ],
    "lab": {
@@ -2217,7 +2292,7 @@
    "sha": "076c12d223f8f71d480daa9d6f0864fb5ba6c4e3",
    "default_branch": "master",
    "archived": false,
-   "pushed_at": "2026-11-28T16:30:33Z",
+   "pushed_at": "2026-11-28T20:22:57Z",
    "subdir": ".",
    "builder": "custom",
    "builder_version": null,
@@ -2238,14 +2313,16 @@
      "url": "https://github.com/jpype-project/jpype/issues/1504",
      "state": "open",
      "kind": "issue",
-     "number": 1504
+     "number": 1504,
+     "draft": false
     },
     {
      "title": "Add arm64 Windows to _jvmfinder.",
      "url": "https://github.com/jpype-project/jpype/pull/1372",
      "state": "merged",
      "kind": "pull request",
-     "number": 1372
+     "number": 1372,
+     "draft": false
     }
    ],
    "lab": {
@@ -2335,6 +2412,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 129722,
+     "draft": true,
      "relevant": false
     },
     {
@@ -2343,6 +2421,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 129721,
+     "draft": true,
      "relevant": false
     },
     {
@@ -2351,6 +2430,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 129720,
+     "draft": true,
      "relevant": false
     },
     {
@@ -2359,6 +2439,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 129719,
+     "draft": true,
      "relevant": false
     },
     {
@@ -2366,7 +2447,8 @@
      "url": "https://github.com/tensorflow/tensorflow/issues/84102",
      "state": "open",
      "kind": "issue",
-     "number": 84102
+     "number": 84102,
+     "draft": false
     }
    ],
    "lab": {
@@ -2404,6 +2486,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 36,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -2451,6 +2534,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 915,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -2498,6 +2582,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 67,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -2554,6 +2639,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 521,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -2590,7 +2676,7 @@
    "sha": "bd81a9965b8f3e8e495063c0dd6539b9c918baac",
    "default_branch": "main",
    "archived": false,
-   "pushed_at": "2026-11-28T09:53:37Z",
+   "pushed_at": "2026-11-28T20:05:36Z",
    "subdir": ".",
    "builder": "custom",
    "builder_version": null,
@@ -2612,6 +2698,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 40345,
+     "draft": false,
      "relevant": true
     },
     {
@@ -2619,14 +2706,16 @@
      "url": "https://github.com/jax-ml/jax/issues/28709",
      "state": "open",
      "kind": "issue",
-     "number": 28709
+     "number": 28709,
+     "draft": false
     },
     {
      "title": "Deactivate multiprocess array_test_cpu since it fails on windows, arm64, and x86 no-gil.",
      "url": "https://github.com/jax-ml/jax/pull/32814",
      "state": "closed",
      "kind": "pull request",
-     "number": 32814
+     "number": 32814,
+     "draft": false
     }
    ],
    "lab": {
@@ -2663,12 +2752,31 @@
      "url": "https://github.com/firecrawl/anydoc/issues/205",
      "state": "open",
      "kind": "issue",
-     "number": 205
+     "number": 205,
+     "draft": false
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.2.5",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 3 min and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.2.5",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 3 min and imports, GIL stays off",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "manual"
   },
@@ -2701,12 +2809,31 @@
      "state": "open",
      "kind": "pull request",
      "number": 983,
+     "draft": false,
      "relevant": true
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "4.49.1",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 48 s and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "4.49.1",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "gil",
+     "verdict": "builds in 41 s, but importing it turns the GIL back on",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "proposed"
   },
@@ -2739,12 +2866,31 @@
      "state": "open",
      "kind": "pull request",
      "number": 50,
+     "draft": false,
      "relevant": true
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.6.12",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 42 s and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.6.12",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 43 s and imports, GIL stays off",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "proposed"
   },
@@ -2779,12 +2925,31 @@
      "state": "open",
      "kind": "pull request",
      "number": 462,
+     "draft": false,
      "relevant": true
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "5.1.4",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 22 s and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "5.1.4",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "gil",
+     "verdict": "builds in 15 s, but importing it turns the GIL back on",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "proposed"
   },
@@ -2831,12 +2996,31 @@
      "url": "https://github.com/chroma-core/chroma/pull/7447",
      "state": "merged",
      "kind": "pull request",
-     "number": 7447
+     "number": 7447,
+     "draft": false
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "1.5.9",
+     "outcome": "failed",
+     "import": null,
+     "reason": "compile error",
+     "kind": "fails",
+     "verdict": "fails to build: compile error",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "1.5.9",
+     "outcome": "failed",
+     "import": null,
+     "reason": "compile error",
+     "kind": "fails",
+     "verdict": "fails to build: compile error",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "done-upstream"
   },
@@ -2871,7 +3055,8 @@
      "url": "https://github.com/grantjenks/py-tree-sitter-languages/pull/87",
      "state": "closed",
      "kind": "pull request",
-     "number": 87
+     "number": 87,
+     "draft": false
     }
    ],
    "lab": {
@@ -2917,19 +3102,39 @@
      "url": "https://github.com/sergey-dryabzhinsky/python-zstd/pull/274",
      "state": "merged",
      "kind": "pull request",
-     "number": 274
+     "number": 274,
+     "draft": false
     },
     {
      "title": "Add arm64 windows support",
      "url": "https://github.com/sergey-dryabzhinsky/python-zstd/issues/273",
      "state": "closed",
      "kind": "issue",
-     "number": 273
+     "number": 273,
+     "draft": false
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "1.5.7.2",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 34 s and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "1.5.7.2",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "gil",
+     "verdict": "builds in 25 s, but importing it turns the GIL back on",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "done-upstream"
   },
@@ -2964,12 +3169,31 @@
      "state": "open",
      "kind": "pull request",
      "number": 147,
+     "draft": false,
      "relevant": true
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.0.8",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 3 min and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.0.8",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "gil",
+     "verdict": "builds in 5 min, but importing it turns the GIL back on",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "proposed"
   },
@@ -3006,40 +3230,63 @@
      "url": "https://github.com/lancedb/lancedb/pull/4637",
      "state": "merged",
      "kind": "pull request",
-     "number": 4637
+     "number": 4637,
+     "draft": false
     },
     {
      "title": "ci: run only lib and integration tests on the Windows arm64 Rust leg",
      "url": "https://github.com/lancedb/lancedb/pull/4620",
      "state": "closed",
      "kind": "pull request",
-     "number": 4620
+     "number": 4620,
+     "draft": false
     },
     {
      "title": "ci: Windows arm64 Rust leg spends ~1 h compiling examples and running doctests covered on other platforms",
      "url": "https://github.com/lancedb/lancedb/issues/4619",
      "state": "closed",
      "kind": "issue",
-     "number": 4619
+     "number": 4619,
+     "draft": false
     },
     {
      "title": "ci(python): add win_arm64 wheel build",
      "url": "https://github.com/lancedb/lancedb/pull/3676",
      "state": "closed",
      "kind": "pull request",
-     "number": 3676
+     "number": 3676,
+     "draft": false
     },
     {
      "title": "ci: fix pypi publish on mac/windows/arm",
      "url": "https://github.com/lancedb/lancedb/pull/3449",
      "state": "merged",
      "kind": "pull request",
-     "number": 3449
+     "number": 3449,
+     "draft": false
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.41.0",
+     "outcome": "failed",
+     "import": null,
+     "reason": "compile error",
+     "kind": "fails",
+     "verdict": "fails to build: compile error",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.41.0",
+     "outcome": "failed",
+     "import": null,
+     "reason": "compile error",
+     "kind": "fails",
+     "verdict": "fails to build: compile error",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "custom"
   },
@@ -3063,8 +3310,9 @@
    "change": "custom",
    "summary": "custom build: no GitHub Actions job builds Windows wheels with cibuildwheel or maturin-action",
    "notes": [
-    "open pull request #4978 isn't counted: it doesn't change the wheel build",
-    "open pull request #4889 isn't counted: it doesn't change the wheel build"
+    "open pull request #5384 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)",
+    "open pull request #4978 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)",
+    "open pull request #4889 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
    ],
    "diff": null,
    "evidence": [],
@@ -3075,7 +3323,8 @@
      "state": "open",
      "kind": "pull request",
      "number": 5384,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "dotnet runtime win-arm64 build on Windows ARM64 or X64",
@@ -3083,6 +3332,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 4978,
+     "draft": false,
      "relevant": false
     },
     {
@@ -3091,6 +3341,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 4889,
+     "draft": false,
      "relevant": false
     },
     {
@@ -3098,14 +3349,15 @@
      "url": "https://github.com/google/or-tools/issues/3676",
      "state": "closed",
      "kind": "issue",
-     "number": 3676
+     "number": 3676,
+     "draft": false
     }
    ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 1494,
@@ -3144,12 +3396,31 @@
      "url": "https://github.com/scrapinghub/python-crfsuite/pull/169",
      "state": "merged",
      "kind": "pull request",
-     "number": 169
+     "number": 169,
+     "draft": false
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.9.12",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 35 s and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.9.12",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "gil",
+     "verdict": "builds in 28 s, but importing it turns the GIL back on",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "done-upstream"
   },
@@ -3182,6 +3453,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 161,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3251,12 +3523,31 @@
      "state": "open",
      "kind": "pull request",
      "number": 1663,
+     "draft": false,
      "relevant": true
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.18.1",
+     "outcome": "failed",
+     "import": null,
+     "reason": "compile error",
+     "kind": "fails",
+     "verdict": "fails to build: compile error",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.18.1",
+     "outcome": "failed",
+     "import": null,
+     "reason": "compile error",
+     "kind": "fails",
+     "verdict": "fails to build: compile error",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "proposed"
   },
@@ -3289,6 +3580,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 3181,
+     "draft": false,
      "relevant": true
     },
     {
@@ -3296,7 +3588,8 @@
      "url": "https://github.com/catboost/catboost/issues/3104",
      "state": "open",
      "kind": "issue",
-     "number": 3104
+     "number": 3104,
+     "draft": false
     }
    ],
    "lab": {
@@ -3352,12 +3645,31 @@
      "state": "open",
      "kind": "pull request",
      "number": 230,
+     "draft": false,
      "relevant": true
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "2.3.1",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 20 s and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "2.3.1",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "gil",
+     "verdict": "builds in 22 s, but importing it turns the GIL back on",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "proposed"
   },
@@ -3385,8 +3697,26 @@
    "evidence": [],
    "related": [],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.1.8",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 55 s and imports",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.1.8",
+     "outcome": "built",
+     "import": "ok",
+     "reason": null,
+     "kind": "works",
+     "verdict": "builds from source in 56 s and imports, GIL stays off",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "not-linked"
   },
@@ -3421,6 +3751,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 872,
+     "draft": false,
      "relevant": true
     },
     {
@@ -3429,6 +3760,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 861,
+     "draft": false,
      "relevant": true
     },
     {
@@ -3436,12 +3768,31 @@
      "url": "https://github.com/zarr-developers/numcodecs/pull/857",
      "state": "closed",
      "kind": "pull request",
-     "number": 857
+     "number": 857,
+     "draft": false
     }
    ],
    "lab": {
-    "3.14 win-arm64": null,
-    "3.14t win-arm64": null
+    "3.14 win-arm64": {
+     "version": "0.17.1",
+     "outcome": "failed",
+     "import": null,
+     "reason": "needs a system library",
+     "kind": "fails",
+     "verdict": "fails to build: needs a system library",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    },
+    "3.14t win-arm64": {
+     "version": "0.17.1",
+     "outcome": "failed",
+     "import": null,
+     "reason": "needs a system library",
+     "kind": "fails",
+     "verdict": "fails to build: needs a system library",
+     "date": "2026-11-28",
+     "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
+    }
    },
    "status": "proposed"
   },
@@ -3476,6 +3827,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 212,
+     "draft": false,
      "relevant": true
     },
     {
@@ -3484,6 +3836,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 205,
+     "draft": false,
      "relevant": true
     },
     {
@@ -3491,7 +3844,8 @@
      "url": "https://github.com/osqp/osqp-python/issues/200",
      "state": "open",
      "kind": "issue",
-     "number": 200
+     "number": 200,
+     "draft": false
     }
    ],
    "lab": {
@@ -3529,6 +3883,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 79,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3568,7 +3923,8 @@
      "url": "https://github.com/biopython/biopython/pull/5296",
      "state": "merged",
      "kind": "pull request",
-     "number": 5296
+     "number": 5296,
+     "draft": false
     }
    ],
    "lab": {
@@ -3607,7 +3963,8 @@
      "url": "https://github.com/shellcheck-py/shellcheck-py/pull/109",
      "state": "merged",
      "kind": "pull request",
-     "number": 109
+     "number": 109,
+     "draft": false
     }
    ],
    "lab": {
@@ -3682,7 +4039,8 @@
      "url": "https://github.com/ethereum/c-kzg-4844/pull/666",
      "state": "merged",
      "kind": "pull request",
-     "number": 666
+     "number": 666,
+     "draft": false
     }
    ],
    "lab": {
@@ -3751,7 +4109,8 @@
      "state": "open",
      "kind": "issue",
      "number": 3790,
-     "bot": false
+     "bot": false,
+     "draft": false
     }
    ],
    "lab": {
@@ -3780,7 +4139,9 @@
    "change": "custom",
    "summary": "custom build: the Windows wheels seem to come from job `test-py3-none-wheel` in .github/workflows/build_wheels_windows.yml, which doesn't use cibuildwheel or maturin-action",
    "notes": [
-    ".github/workflows/bandit.yml couldn't be read: not a mapping"
+    ".github/workflows/bandit.yml couldn't be read: not a mapping",
+    "open pull request #4223 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)",
+    "open pull request #3916 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
    ],
    "diff": null,
    "evidence": [],
@@ -3791,7 +4152,8 @@
      "state": "open",
      "kind": "pull request",
      "number": 4223,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "Add installation script for windows arm64 dependencies",
@@ -3799,14 +4161,15 @@
      "state": "open",
      "kind": "pull request",
      "number": 3916,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     }
    ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 1781,
@@ -3903,7 +4266,8 @@
      "url": "https://github.com/bigcat88/pillow_heif/pull/435",
      "state": "merged",
      "kind": "pull request",
-     "number": 435
+     "number": 435,
+     "draft": false
     }
    ],
    "lab": {
@@ -3943,6 +4307,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 243,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3961,7 +4326,7 @@
    "sha": "b1075ec9b8e8bcbc0733f14132965e1ba0d45049",
    "default_branch": "master",
    "archived": false,
-   "pushed_at": "2026-11-28T11:10:58Z",
+   "pushed_at": "2026-11-28T19:53:29Z",
    "subdir": ".",
    "builder": "cibuildwheel",
    "builder_version": null,
@@ -3981,6 +4346,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 3564,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -4019,7 +4385,8 @@
      "state": "merged",
      "kind": "pull request",
      "number": 286,
-     "bot": false
+     "bot": false,
+     "draft": false
     }
    ],
    "lab": {
@@ -4097,7 +4464,7 @@
    "sha": "adea3a6d5460cd2886375d2f43a53848bb86c2c2",
    "default_branch": "main",
    "archived": false,
-   "pushed_at": "2026-11-28T16:55:51Z",
+   "pushed_at": "2026-11-28T20:25:35Z",
    "subdir": "python",
    "builder": "custom",
    "builder_version": null,
@@ -4135,28 +4502,32 @@
      "url": "https://github.com/lance-format/lance/pull/11060",
      "state": "merged",
      "kind": "pull request",
-     "number": 11060
+     "number": 11060,
+     "draft": false
     },
     {
      "title": "ci: add Windows ARM64 Rust build and Python Wheels",
      "url": "https://github.com/lance-format/lance/pull/9739",
      "state": "merged",
      "kind": "pull request",
-     "number": 9739
+     "number": 9739,
+     "draft": false
     },
     {
      "title": "feat: enable aarch64-pc-windows builds",
      "url": "https://github.com/lance-format/lance/pull/2512",
      "state": "merged",
      "kind": "pull request",
-     "number": 2512
+     "number": 2512,
+     "draft": false
     },
     {
      "title": "chore: upgrade aws-config for aarch64-pc-windows support",
      "url": "https://github.com/lance-format/lance/pull/2510",
      "state": "merged",
      "kind": "pull request",
-     "number": 2510
+     "number": 2510,
+     "draft": false
     }
    ],
    "lab": {
@@ -4213,7 +4584,9 @@
    "job": "install-and-test",
    "change": "custom",
    "summary": "custom build: the Windows wheels seem to come from job `install-and-test` in .github/workflows/windows_cuda_wheel.yaml, which doesn't use cibuildwheel or maturin-action",
-   "notes": [],
+   "notes": [
+    "open pull request #1673 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -4223,21 +4596,23 @@
      "state": "open",
      "kind": "pull request",
      "number": 1673,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "Windows ARM64 CUDA Support and Publishing",
      "url": "https://github.com/meta-pytorch/torchcodec/issues/1672",
      "state": "open",
      "kind": "issue",
-     "number": 1672
+     "number": 1672,
+     "draft": false
     }
    ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 2031,
@@ -4270,6 +4645,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 699,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -4308,6 +4684,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 266,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -4433,6 +4810,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 210,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -4471,7 +4849,8 @@
      "state": "open",
      "kind": "issue",
      "number": 3790,
-     "bot": false
+     "bot": false,
+     "draft": false
     }
    ],
    "lab": {
@@ -4508,7 +4887,8 @@
      "url": "https://github.com/statsig-io/statsig-server-core/issues/75",
      "state": "open",
      "kind": "issue",
-     "number": 75
+     "number": 75,
+     "draft": false
     }
    ],
    "lab": {
@@ -4547,7 +4927,8 @@
      "url": "https://github.com/apache/beam/issues/34916",
      "state": "open",
      "kind": "issue",
-     "number": 34916
+     "number": 34916,
+     "draft": false
     }
    ],
    "lab": {
@@ -4586,7 +4967,8 @@
      "url": "https://github.com/huggingface/hf_transfer/pull/102",
      "state": "closed",
      "kind": "pull request",
-     "number": 102
+     "number": 102,
+     "draft": false
     }
    ],
    "lab": {
@@ -4633,7 +5015,8 @@
      "url": "https://github.com/capstone-engine/capstone/pull/3143",
      "state": "merged",
      "kind": "pull request",
-     "number": 3143
+     "number": 3143,
+     "draft": false
     }
    ],
    "lab": {
@@ -4671,7 +5054,8 @@
      "state": "open",
      "kind": "issue",
      "number": 3790,
-     "bot": false
+     "bot": false,
+     "draft": false
     }
    ],
    "lab": {
@@ -4738,6 +5122,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 147,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -4777,7 +5162,8 @@
      "url": "https://github.com/JessicaTegner/pypandoc/pull/405",
      "state": "closed",
      "kind": "pull request",
-     "number": 405
+     "number": 405,
+     "draft": true
     }
    ],
    "lab": {
@@ -4815,6 +5201,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 299,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -4962,21 +5349,24 @@
      "url": "https://github.com/liberfa/pyerfa/pull/186",
      "state": "merged",
      "kind": "pull request",
-     "number": 186
+     "number": 186,
+     "draft": false
     },
     {
      "title": "Add windows arm64 support",
      "url": "https://github.com/liberfa/pyerfa/pull/183",
      "state": "merged",
      "kind": "pull request",
-     "number": 183
+     "number": 183,
+     "draft": false
     },
     {
      "title": "Add support for windows arm64",
      "url": "https://github.com/liberfa/pyerfa/issues/182",
      "state": "closed",
      "kind": "issue",
-     "number": 182
+     "number": 182,
+     "draft": false
     }
    ],
    "lab": {
@@ -5121,7 +5511,8 @@
      "url": "https://github.com/y-crdt/pycrdt/pull/499",
      "state": "merged",
      "kind": "pull request",
-     "number": 499
+     "number": 499,
+     "draft": false
     }
    ],
    "lab": {
@@ -5197,7 +5588,8 @@
      "url": "https://github.com/Quansight-Labs/ndindex/pull/252",
      "state": "merged",
      "kind": "pull request",
-     "number": 252
+     "number": 252,
+     "draft": false
     }
    ],
    "lab": {
@@ -5226,7 +5618,8 @@
    "change": "manual",
    "summary": "CIBW_ARCHS_WINDOWS is `AMD64 x86`: change it to `auto`, which is AMD64 and x86 on the x64 runner and ARM64 on windows-11-arm",
    "notes": [
-    "a pull request about Windows on ARM was closed without merging (#3622): find out why before proposing another"
+    "a pull request about Windows on ARM was closed without merging (#3622): find out why before proposing another",
+    "open pull request #3625 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
    ],
    "diff": null,
    "evidence": [],
@@ -5237,6 +5630,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 3676,
+     "draft": false,
      "relevant": true
     },
     {
@@ -5245,28 +5639,32 @@
      "state": "open",
      "kind": "pull request",
      "number": 3625,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "Support for Windows on ARM64 gensim wheels.",
      "url": "https://github.com/piskvorky/gensim/issues/3621",
      "state": "open",
      "kind": "issue",
-     "number": 3621
+     "number": 3621,
+     "draft": false
     },
     {
      "title": "gensim on Windows arm64 system probably downloads unsupported NumPy version during building from source",
      "url": "https://github.com/piskvorky/gensim/issues/3539",
      "state": "open",
      "kind": "issue",
-     "number": 3539
+     "number": 3539,
+     "draft": false
     },
     {
      "title": "Add support for building gensim Win-ARM64 python wheels",
      "url": "https://github.com/piskvorky/gensim/pull/3622",
      "state": "closed",
      "kind": "pull request",
-     "number": 3622
+     "number": 3622,
+     "draft": false
     }
    ],
    "lab": {
@@ -5306,6 +5704,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 159,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -5383,21 +5782,24 @@
      "url": "https://github.com/PyTables/PyTables/pull/1354",
      "state": "merged",
      "kind": "pull request",
-     "number": 1354
+     "number": 1354,
+     "draft": false
     },
     {
      "title": "chore: build windows arm64",
      "url": "https://github.com/PyTables/PyTables/pull/1281",
      "state": "merged",
      "kind": "pull request",
-     "number": 1281
+     "number": 1281,
+     "draft": false
     },
     {
      "title": "Fix build error on win-arm64",
      "url": "https://github.com/PyTables/PyTables/pull/989",
      "state": "merged",
      "kind": "pull request",
-     "number": 989
+     "number": 989,
+     "draft": false
     }
    ],
    "lab": {
@@ -5467,35 +5869,40 @@
      "url": "https://github.com/pygame/pygame/issues/4287",
      "state": "open",
      "kind": "issue",
-     "number": 4287
+     "number": 4287,
+     "draft": false
     },
     {
      "title": "Fix build errors on win_arm64",
      "url": "https://github.com/pygame/pygame/pull/3583",
      "state": "merged",
      "kind": "pull request",
-     "number": 3583
+     "number": 3583,
+     "draft": false
     },
     {
      "title": "Add support for Windows ARM64",
      "url": "https://github.com/pygame/pygame/pull/3278",
      "state": "merged",
      "kind": "pull request",
-     "number": 3278
+     "number": 3278,
+     "draft": false
     },
     {
      "title": "Add support for Windows ARM",
      "url": "https://github.com/pygame/pygame/pull/3277",
      "state": "closed",
      "kind": "pull request",
-     "number": 3277
+     "number": 3277,
+     "draft": false
     },
     {
      "title": "Add support for Windows on ARM",
      "url": "https://github.com/pygame/pygame/issues/3267",
      "state": "closed",
      "kind": "issue",
-     "number": 3267
+     "number": 3267,
+     "draft": false
     }
    ],
    "lab": {
@@ -5552,7 +5959,9 @@
    "job": "build_wheels_windows",
    "change": "custom",
    "summary": "custom build: the Windows wheels seem to come from job `build_wheels_windows` in .github/workflows/wc-build.yml, which doesn't use cibuildwheel or maturin-action",
-   "notes": [],
+   "notes": [
+    "open pull request #65 isn't counted: it changes none of the files this check found the wheel build using (the workflows of the jobs that build wheels, the scripts they run, the build configuration)"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -5562,14 +5971,15 @@
      "state": "open",
      "kind": "pull request",
      "number": 65,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     }
    ],
    "lab": {
     "3.14 win-arm64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 2594,
