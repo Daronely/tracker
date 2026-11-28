@@ -95,16 +95,22 @@ def proof_words(proof: dict) -> str:
     else:
         text = "builds for 3.14t; tests not run (no test-command found in its pyproject, cibuildwheel.toml or workflow)"
     gil = proof.get("gil_enabled_after_import")
-    if gil is False:
-        return text + ", and importing it keeps the GIL off"
+    total, imported = proof.get("extensions_total"), proof.get("extensions_checked")
     if gil is True:
         module = proof.get("gil_module")
         return text + ", but importing it turns the GIL back on" + (f" (module {module})" if module else "")
+    if gil is False and imported == total:
+        return text + ", and importing it keeps the GIL off"
+    if gil is False:
+        return (text + f", and importing it keeps the GIL off for {imported} of {total} extension modules (the rest "
+                "couldn't be imported)")  # fmt: skip
     checked = proof.get("import_check")
     if checked == "install failed":
         return text + "; the import wasn't checked (installing it with its dependencies failed)"
     if checked == "failed":
-        return text + "; but it didn't import"
+        return text + ", but it didn't import"
+    if checked == "ok" and total:
+        return text + "; none of its extension modules could be imported, so the GIL wasn't measured"
     return text + "; the import wasn't checked"
 
 
@@ -210,14 +216,20 @@ def _method(data: dict) -> str:
         "[tool.cibuildwheel]) leaves cp314t in "
         f"({_doc('cibuildwheel_build_skip', 'options: build and skip')}).</li>"
         "<li>maturin-action: already done upstream means its args name a 3.14t interpreter, or pass "
-        "<code>--find-interpreter</code> on a Linux runner, with PyO3 0.23 or later. A PyO3 build with an abi3 "
+        "<code>--find-interpreter</code> on a Linux runner, with PyO3 0.25 or later (0.23 added free-threaded "
+        "builds, 0.25 Python 3.14). A PyO3 build with an abi3 "
         "feature, or an older PyO3, is described in words: PyO3 ignores abi3 (with a warning) when it builds for a "
         f"free-threaded interpreter ({_doc('pyo3_free_threading', 'PyO3')}).</li>"
         "<li>A diff is given only for a clean literal edit: removing the skip patterns that leave out cp314t, adding "
         "<code>cp314t-*</code> next to <code>cp314-*</code> in a build list, or adding <code>python3.14t</code> next "
         "to <code>python3.14</code> in maturin-action's <code>-i</code> list on Linux runners. The edited file must "
-        "still parse and load to the original with exactly that change. A comment next to the skip is shown under "
-        "Check: it often says why. Anything else is described in words.</li>"
+        "still parse and load to the original with exactly that change. A comment about free-threading next to "
+        "the skip is shown under Check: it often says why. Anything else is described in words.</li>"
+        "<li>The limited API: a package whose setup.py, setup.cfg or pyproject.toml declares it "
+        "(<code>Py_LIMITED_API</code>, <code>py_limited_api</code>, meson-python's <code>limited-api</code>, "
+        "scikit-build-core's <code>wheel.py-api</code>) without a <code>Py_GIL_DISABLED</code> check in that file "
+        "gets words, not a diff: the free-threaded build doesn't support the limited API "
+        f"({_doc('cpython_extensions', 'CPython docs')}), so it must be turned off there first.</li>"
         "<li>Each repo's pull requests are searched for free-threading in their title or body (free-threaded, "
         "nogil, 3.13t, 3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like). If one is open, its title is about "
         "free-threading, it changes the wheel build (a workflow, CI, packaging or top-level build file) and isn't "
@@ -251,9 +263,11 @@ def _proofs_method() -> str:
         "the project's CIBW_ENABLE. It runs at one commit: on the default branch, or the head of an open pull "
         "request.</p>"
         "<p>After the build, in the same job, the cp314t wheel is installed with its dependencies into a fresh "
-        "free-threaded 3.14t environment with <code>PYTHON_GIL</code> unset, and its modules are imported as the "
-        "build lab does; the run records whether the GIL was enabled after the imports "
-        "(<code>sys._is_gil_enabled()</code>) and which module CPython's warning names.</p>"
+        "free-threaded 3.14t environment with <code>PYTHON_GIL</code> unset. Its top modules are imported as the "
+        "build lab does, then each extension module in a fresh interpreter of its own; the run records how many "
+        "extension modules imported, whether any import enabled the GIL (<code>sys._is_gil_enabled()</code>) and "
+        "which module did. &ldquo;Keeps the GIL off&rdquo; means every extension module imported and none turned "
+        "it on; otherwise the row says how many were measured.</p>"
         "<p>The project's own code runs in the job that writes the result, so a result is what the run reported. "
         "Only runs given a single project are recorded, each checked against the run's plan, the runner GitHub "
         "says it ran on, and the runner's own log of the checkout. A pass means: at that commit, the 3.14t wheels "

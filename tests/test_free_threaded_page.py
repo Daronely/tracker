@@ -71,10 +71,12 @@ class PageTests(unittest.TestCase):
             "tests_passed": True, "seconds": 60, "cibuildwheel": "4.3.5",
             "tests_summary": "=== 12 passed in 1.00s ===", "note": None, "harness": 2, "workflow_job": "w.yml:b",
             "workflow_env_applied": [], "skipped_env": [], "workflow_note": None, "import_check": "ok",
-            "gil_enabled_after_import": True, "gil_module": "pkg._speedups",
+            "gil_enabled_after_import": True, "gil_module": "pkg._speedups", "extensions_total": 2,
+            "extensions_checked": 2,
         }  # fmt: skip
         windows = {**proof, "key": "owner/repo@" + SHA, "target": "win_arm64", "arm64_wheels": 1}
-        for k in ("cp314t_wheels", "import_check", "gil_enabled_after_import", "gil_module"):
+        for k in ("cp314t_wheels", "import_check", "gil_enabled_after_import", "gil_module", "extensions_total",
+                  "extensions_checked"):
             del windows[k]
         self.assertEqual(__import__("scripts.record_proofs").record_proofs.check(
             {"schema": 1, "proofs": [proof, windows]}), [])  # fmt: skip

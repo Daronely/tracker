@@ -229,7 +229,8 @@ def ft_run(gh, run_id, **result_changes):
     result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
     del result["arm64_wheels"]
     result.update({"target": "freethreaded", "runner": "ubuntu-24.04", "wheels": [FT_WHEEL], "cp314t_wheels": 1,
-                   "import_check": "ok", "gil_enabled_after_import": False, "gil_module": None, **result_changes})  # fmt: skip
+                   "import_check": "ok", "gil_enabled_after_import": False, "gil_module": None,
+                   "extensions_total": 2, "extensions_checked": 2, **result_changes})  # fmt: skip
     plan = (FIXTURES / "plan.log").read_text(encoding="utf-8")
     line = next(x for x in plan.splitlines() if "  PROJECTS: " in x)
     plan = plan.replace(line, line + "\n" + line.split("  PROJECTS: ")[0] + "  TARGET: freethreaded")
@@ -266,6 +267,13 @@ class FreeThreadedRecordTests(unittest.TestCase):
         on = ft | {"gil_enabled_after_import": True, "gil_module": "soxr.cysoxr"}
         self.assertEqual(build_free_threaded.proof_words(on), "builds for 3.14t, its own tests pass, but importing it "
                          "turns the GIL back on (module soxr.cysoxr)")  # fmt: skip
+        # Some extension modules couldn't be imported: no claim about the ones that weren't measured.
+        part = ft | {"extensions_total": 5, "extensions_checked": 3}
+        self.assertEqual(build_free_threaded.proof_words(part), "builds for 3.14t, its own tests pass, and importing "
+                         "it keeps the GIL off for 3 of 5 extension modules (the rest couldn't be imported)")  # fmt: skip
+        none = ft | {"extensions_checked": 0, "gil_enabled_after_import": None}
+        self.assertIn("none of its extension modules could be imported, so the GIL wasn't measured",
+                      build_free_threaded.proof_words(none))  # fmt: skip
         # Each page shows only its own target's proofs.
         record = row(related=[])
         self.assertEqual([p["target"] for p in build_windows_arm.proofs_for(record | {"repo": "dofuuz/python-soxr"},
@@ -278,6 +286,10 @@ class FreeThreadedRecordTests(unittest.TestCase):
             "no import check after a build": {"import_check": None, "gil_enabled_after_import": None},
             "a module name with markup": {"gil_enabled_after_import": True, "gil_module": "<b>"},
             "an unknown import check": {"import_check": "maybe", "gil_enabled_after_import": None},
+            "more checked than shipped": {"extensions_checked": 3},
+            "a GIL answer with nothing measured": {"extensions_checked": 0},
+            "no GIL answer after a measured import": {"gil_enabled_after_import": None},
+            "counts without an import": {"import_check": "install failed", "gil_enabled_after_import": None},
             "the wrong runner": {"runner": "windows-11-arm"},
             "a Windows count": {"arm64_wheels": 0},
             "a count that doesn't match": {"cp314t_wheels": 2},
@@ -303,7 +315,8 @@ class FreeThreadedRecordTests(unittest.TestCase):
     def test_a_windows_result_with_the_new_fields(self):
         gh = FakeGh()
         result = json.loads((FIXTURES / "result.json").read_text(encoding="utf-8"))
-        new = {**result, "target": "win_arm64", "import_check": None, "gil_enabled_after_import": None, "gil_module": None}
+        new = {**result, "target": "win_arm64", "import_check": None, "gil_enabled_after_import": None, "gil_module": None,
+               "extensions_total": None, "extensions_checked": None}
         gh.add(91, result=json.dumps(new))
         self.assertEqual(self.record(gh, 91), 0)
         gh.add(92, result=json.dumps({**new, "gil_enabled_after_import": False}))
@@ -318,7 +331,8 @@ class FreeThreadedRecordTests(unittest.TestCase):
     def test_a_failed_ft_build_has_no_import_check(self):
         gh = FakeGh()
         ft_run(gh, 96, exit_code=1, wheels=[], cp314t_wheels=0, tests_passed=False, outcome="failed",
-               import_check=None, gil_enabled_after_import=None)  # fmt: skip
+               import_check=None, gil_enabled_after_import=None, extensions_total=None,
+               extensions_checked=None)  # fmt: skip
         self.assertEqual(self.record(gh, 96), 0)
         (proof,) = json.loads(self.data.read_text(encoding="utf-8"))["proofs"]
         from scripts import build_free_threaded

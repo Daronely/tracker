@@ -61,7 +61,8 @@ BASE_KEYS = {
 }  # fmt: skip
 RESULT_KEYS = BASE_KEYS | {"arm64_wheels"}  # win_arm64; freethreaded has cp314t_wheels instead
 # Added with targets: optional for win_arm64 results from before (all four or none), required for freethreaded.
-TARGET_KEYS = {"target", "import_check", "gil_enabled_after_import", "gil_module"}
+TARGET_KEYS = {"target", "import_check", "gil_enabled_after_import", "gil_module", "extensions_total",
+               "extensions_checked"}  # fmt: skip
 OUTCOMES = ("built", "tests failed", "failed")  # "nothing selected" runs aren't recorded
 # Added to upstream-proof.yml after its first runs: the pytest summary, and (harness 2) the project's workflow-level
 # cibuildwheel settings the run applied.
@@ -236,18 +237,33 @@ def validate_result(result: object, row: dict) -> dict:
         raise Refused("result.json's outcome doesn't match its exit code and wheels")
     if result["outcome"] == "tests failed" and not (result["tests_ran"] and result["exit_code"] != 0):
         raise Refused("result.json says the tests failed, but they didn't run or the run succeeded")
-    checked, gil, module = (result.get(k) for k in ("import_check", "gil_enabled_after_import", "gil_module"))
-    if target == "win_arm64" and (checked, gil, module) != (None, None, None):
+    fields = {k: result.get(k) for k in TARGET_KEYS - {"target"}}
+    if target == "win_arm64" and any(v is not None for v in fields.values()):
         raise Refused("result.json has import check fields for win_arm64")
     if target == "freethreaded":
-        # The import check runs exactly when the cp314t wheel built; the GIL is known only after a good import.
-        if (checked is not None) != (result["outcome"] == "built") or checked not in (None, *IMPORT_CHECKS):
-            raise Refused("result.json's import_check doesn't match its outcome")
-        if gil is not None and (not isinstance(gil, bool) or checked != "ok"):
-            raise Refused("result.json's gil_enabled_after_import isn't true, false or null after a good import")
-        if module is not None and not (gil is True and isinstance(module, str) and GIL_MODULE.fullmatch(module)):
-            raise Refused("result.json's gil_module isn't a module name, or the GIL stayed off")
+        problem = import_problem(result["outcome"], fields)
+        if problem:
+            raise Refused(f"result.json's {problem}")
     return result
+
+
+def import_problem(outcome: str, f: dict) -> str | None:
+    """What's inconsistent in a free-threaded result's import check fields, or None. The check runs exactly when the
+    cp314t wheel built; the GIL is reported only after a good import of at least one extension module."""
+    checked, gil, module = f["import_check"], f["gil_enabled_after_import"], f["gil_module"]
+    total, imported = f["extensions_total"], f["extensions_checked"]
+    if (checked is not None) != (outcome == "built") or checked not in (None, *IMPORT_CHECKS):
+        return "import_check doesn't match its outcome"
+    counted = checked in ("ok", "failed")
+    if counted != (_is_int(total) and _is_int(imported)) or (not counted and (total, imported) != (None, None)):
+        return "extension counts don't match its import check"
+    if counted and not 0 <= imported <= total <= 10_000:
+        return "extension counts are out of range"
+    if (gil is not None) != (checked == "ok" and imported > 0) or (gil is not None and not isinstance(gil, bool)):
+        return "gil_enabled_after_import isn't true or false exactly after a good import of an extension module"
+    if module is not None and not (gil is True and isinstance(module, str) and GIL_MODULE.fullmatch(module)):
+        return "gil_module isn't a module name, or the GIL stayed off"
+    return None
 
 
 def prove_run(gh: Gh, run_id: int) -> dict:
@@ -320,6 +336,8 @@ def prove_run(gh: Gh, run_id: int) -> dict:
             "import_check": result["import_check"],
             "gil_enabled_after_import": result["gil_enabled_after_import"],
             "gil_module": result["gil_module"],
+            "extensions_total": result["extensions_total"],
+            "extensions_checked": result["extensions_checked"],
         }
     )
     return {
@@ -364,7 +382,8 @@ COMMON_FIELDS = {
 TARGET_FIELDS = {
     "win_arm64": {"arm64_wheels": int},
     "freethreaded": {"cp314t_wheels": int, "import_check": (str, type(None)),
-                     "gil_enabled_after_import": (bool, type(None)), "gil_module": (str, type(None))},
+                     "gil_enabled_after_import": (bool, type(None)), "gil_module": (str, type(None)),
+                     "extensions_total": (int, type(None)), "extensions_checked": (int, type(None))},
 }  # fmt: skip
 PROOF_FIELDS = {**COMMON_FIELDS, **TARGET_FIELDS["win_arm64"]}  # a Windows on ARM record
 
@@ -404,13 +423,7 @@ def check(data: object) -> list[str]:
             problems.append(f"proofs[{i}].note is unknown")
         if proof["run_url"] != RUN_URL.format(id=proof["run_id"]):
             problems.append(f"proofs[{i}].run_url isn't its run's URL")
-        if proof["target"] == "freethreaded" and (
-            proof["import_check"] not in (None, *IMPORT_CHECKS)
-            or (proof["import_check"] is not None) != (proof["outcome"] == "built")
-            or (proof["gil_enabled_after_import"] is not None and proof["import_check"] != "ok")
-            or (proof["gil_module"] is not None and not (proof["gil_enabled_after_import"] is True
-                                                         and GIL_MODULE.fullmatch(proof["gil_module"])))
-        ):  # fmt: skip
+        if proof["target"] == "freethreaded" and import_problem(proof["outcome"], proof):
             problems.append(f"proofs[{i}] has inconsistent import check fields")
         if proof["key"] != key(proof["repo"], proof["pr"], proof["sha"], proof["target"]) or proof["key"] in keys:
             problems.append(f"proofs[{i}] has a bad or repeated key")

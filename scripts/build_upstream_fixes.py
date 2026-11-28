@@ -446,6 +446,21 @@ TARGET_NOUN = {"win_arm64": "Windows on ARM", "freethreaded": "free-threading"}
 CARGO_PATH = re.compile(r"(?:--manifest-path[ =]|manifest-path\s*=\s*)['\"]?([A-Za-z0-9._/-]{1,200}Cargo\.toml)")
 
 
+PACKAGE_DIR = re.compile(r"package-dir\s*[:=]\s*['\"]?([A-Za-z0-9._/-]{1,200})")
+
+
+def package_dirs(files: dict[str, str]) -> list[str]:
+    """The literal cibuildwheel package-dir values the workflows give (not the repo root)."""
+    out = []
+    for path, text in files.items():
+        if path.startswith(".github/"):
+            for value in PACKAGE_DIR.findall(text):
+                value = value.strip("/").removeprefix("./")
+                if value and value != "." and SAFE_PATH.fullmatch(value) and ".." not in value.split("/"):
+                    out.append(value)
+    return out[:3]
+
+
 def cargo_paths(files: dict[str, str]) -> list[str]:
     """The Cargo.toml files the workflows (maturin --manifest-path) and pyproject.toml ([tool.maturin] manifest-path)
     name, as literal paths inside the repo."""
@@ -566,6 +581,8 @@ def fetch_one(
 
         def resolve(name: str) -> dict | None:
             status, body = fetcher.get(f"{API}/repos/{name}")
+            if status == 404 and name == repo and not override:
+                bundle["repo_404"] = name  # PyPI links it, and GitHub says it doesn't exist or isn't public
             if status != 200:
                 return None  # gone or private
             meta = json.loads(body)
@@ -638,7 +655,11 @@ def fetch_one(
             if path not in bundle["files"] and path not in bundle["absent"]:
                 raw(path)
         if target == "freethreaded":
-            cargo = ["Cargo.toml"] + ([f"{subdir}/Cargo.toml"] if subdir != "." else [])
+            # PyO3's version, and whether the build declares the limited API (setup.py, setup.cfg).
+            cargo = []
+            for folder in dict.fromkeys([".", subdir, *package_dirs(bundle["files"])]):
+                prefix = "" if folder == "." else f"{folder}/"
+                cargo += [f"{prefix}Cargo.toml", f"{prefix}setup.py", f"{prefix}setup.cfg", f"{prefix}pyproject.toml"]
             for path in [*cargo, *cargo_paths(bundle["files"])]:
                 if path not in bundle["files"] and path not in bundle["absent"]:
                     raw(path)
@@ -715,6 +736,7 @@ def related(fetcher: Fetcher, full: str, target: str = "win_arm64") -> list[dict
             "kind": "pull request" if item.get("pull_request") else "issue",
             "number": int(item.get("number") or 0),
             "bot": bot,
+            **({"draft": bool(item.get("draft"))} if target == "freethreaded" else {}),
         })  # fmt: skip
     out.sort(key=lambda r: (r["state"] != "open", -r["number"]))
     if target == "freethreaded":
@@ -1848,6 +1870,11 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None, target: st
             return {**record, "change": "not-checked",
                     "summary": f"{moved['from']} is archived and says it moved to {moved['to']}: not analysed there"}  # fmt: skip
         seen = bundle.get("repos_seen") or []
+        gone = bundle.get("repo_404")
+        if isinstance(gone, str) and FULL_NAME.fullmatch(gone):
+            return {**record, "change": "not-checked",
+                    "summary": f"PyPI's project URLs link the GitHub repo {gone}, which isn't public (GitHub answers "
+                               "404), so none was read"}  # fmt: skip
         summary = "PyPI's project URLs don't link a GitHub repo for it"
         if len(seen) > 1:
             summary = f"PyPI's project URLs name {len(seen)} different GitHub repos, so none is taken"
@@ -1869,16 +1896,12 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None, target: st
         return {**record, "change": "blocked", "summary": "blocked: the repo is archived and names no new home"}
     read = set(bundle.get("files") or {})
     for r in record["related"]:
+        if target == "freethreaded":
+            continue  # after the analysis, which finds the files the wheel build uses (ft_relevance)
         if r.get("kind") == "pull request" and r.get("state") == "open":
             r["relevant"] = relevant_pr(r, read, record["subdir"])
             r.pop("files", None)
-            # Free-threaded: found by its title or body, but counted only when its title is about it.
-            off_topic = target == "freethreaded" and not FT_TEXT.search(str(r.get("title") or ""))
-            if r["relevant"] and off_topic:
-                r["relevant"] = False
-                record["notes"].append(f"open pull request #{r.get('number')} isn't counted: only its description "
-                                       "mentions free-threading")  # fmt: skip
-            elif not r["relevant"]:
+            if not r["relevant"]:
                 why = "a bot's sync" if r.get("bot") else "it doesn't change the wheel build"
                 record["notes"].append(f"open pull request #{r.get('number')} isn't counted: {why}")
         r.pop("bot", None)
@@ -1891,6 +1914,7 @@ def analyze_bundle(bundle: dict, scan: dict[str, dict] | None = None, target: st
                                    "it changed")  # fmt: skip
     if target == "freethreaded":
         record = _analyze_repo_ft(bundle, record, repo)
+        ft_relevance(record, record.pop("_wheel_files", set()))
     else:
         record = _analyze_repo(bundle, record, repo, scan)
     record["summary"] = one_line(record["summary"])
@@ -2136,6 +2160,7 @@ CIBW_314 = (3, 0, 0)  # the first cibuildwheel with CPython 3.14 (as a pre-relea
 CIBW_FT_DEFAULT = (3, 1, 0)  # the first that builds 3.14t by default
 CIBW_NO_FT_ENABLE = (4, 0, 0)  # removed the cpython-freethreading enable group
 PYO3_FT = (0, 23)  # the first PyO3 that builds for free-threaded Python
+PYO3_314 = (0, 25)  # the first PyO3 that supports Python 3.14 (0.25.0: "Support Python 3.14.0b1")
 PYO3_SAFE_DEFAULT = (0, 28)  # from here a #[pymodule] declares it doesn't need the GIL unless it says gil_used = true
 NEWEST = (999, 999, 999)
 FT_PLATFORMS = ("manylinux_x86_64", "manylinux_aarch64", "musllinux_x86_64", "macosx_arm64", "macosx_x86_64",
@@ -2165,8 +2190,12 @@ FT_METHOD = (
     "pyproject.toml or its config file) leaves cp314t in. A diff is given only for a clean literal edit of that "
     "selection: removing the skip patterns that leave out cp314t (such as *t-* or cp3??t-*), or adding cp314t-* next "
     "to cp314-* in a build list, and only if the edited file still parses and loads to the original with exactly "
-    "that change. maturin-action: done upstream when its args name a 3.14t interpreter, or --find-interpreter on a "
-    "Linux runner (where maturin-action finds 3.14t without setup), with PyO3 0.23 or later; a diff only adds "
+    "that change. A build that declares the limited API (Py_LIMITED_API, py_limited_api, meson-python's "
+    "limited-api, scikit-build-core's wheel.py-api) in setup.py, setup.cfg or pyproject.toml without a "
+    "Py_GIL_DISABLED check in that file gets words, not a diff or done upstream: the free-threaded build doesn't "
+    "support the limited API. maturin-action: done upstream when its args name a 3.14t interpreter, or --find-interpreter on a "
+    "Linux runner (where maturin-action finds 3.14t without setup), with PyO3 0.25 or later (0.23 added "
+    "free-threading, 0.25 Python 3.14); a diff only adds "
     "python3.14t next to python3.14 in a literal -i list on Linux runners. Anything else is described in words. A "
     "build isn't the whole change: each extension module must declare it doesn't need the GIL (Py_mod_gil with "
     "Py_MOD_GIL_NOT_USED, or PyO3's gil_used = false, the default from PyO3 0.28), or importing it turns the GIL back "
@@ -2210,9 +2239,19 @@ def cibw_floor(job: Job) -> tuple[tuple[int, ...] | None, str | None]:
     return None, None
 
 
-def selection(env: dict, tool: dict) -> tuple[list[str], list[str], str, str]:
+def selection(env: dict, tool: dict, job: Job | None = None) -> tuple[list[str], list[str], str, str]:
     """(build, skip, where build is set, where skip is set) as cibuildwheel reads them: the environment replaces
-    [tool.cibuildwheel]. Raises Manual for an expression, or a platform table that sets them."""
+    [tool.cibuildwheel]. CIBW_BUILD set to exactly ${{ matrix.KEY }}, with KEY a literal list of strings in the job's
+    matrix, is every value of that list (one per matrix job; where = "matrix"). Raises Manual for any other
+    expression, or a platform table that sets them."""
+    env = dict(env)
+    matrix_build = None
+    ref = MATRIX_REF.fullmatch(str(env.get("CIBW_BUILD") or "").strip())
+    if job is not None and ref and not ref.group(2):
+        values = job._matrix_values(ref.group(1), None)
+        if values and all(isinstance(v, str) and not EXPR.search(v) for v in values):
+            matrix_build = [w for v in values for w in words(v)]
+            env.pop("CIBW_BUILD")
     for key in ("CIBW_BUILD", "CIBW_SKIP", "CIBW_ENABLE"):
         if isinstance(env.get(key), str) and EXPR.search(env[key]):
             raise Manual(f"{key} is set from a workflow expression (`{one_line(env[key], 80)}`), so this check can't "
@@ -2225,7 +2264,33 @@ def selection(env: dict, tool: dict) -> tuple[list[str], list[str], str, str]:
     skip_where = "CIBW_SKIP" if "CIBW_SKIP" in env else ("skip" if "skip" in tool else "")
     build = words(env["CIBW_BUILD"]) if build_where == "CIBW_BUILD" else words(tool.get("build"))
     skip = words(env["CIBW_SKIP"]) if skip_where == "CIBW_SKIP" else words(tool.get("skip"))
+    if matrix_build is not None:
+        build, build_where = matrix_build, "matrix"
     return build, skip, build_where, skip_where
+
+
+LIMITED_API = re.compile(
+    r"(?<![A-Za-z0-9_])Py_LIMITED_API(?![A-Za-z0-9_])|"  # the macro itself, not USE_PY_LIMITED_API = "0"
+    r"(?i:py_limited_api['\"]?\s*[=:]\s*(True|['\"]?cp3)|limited-api\s*=\s*true|py-api\s*=\s*['\"]cp3)"
+)
+
+
+def limited_api(files: dict[str, str], folder: str) -> dict | None:
+    """Where the package's build declares the limited API (abi3) with no Py_GIL_DISABLED check in that file:
+    setup.py (Py_LIMITED_API, py_limited_api), setup.cfg ([bdist_wheel] py_limited_api) or pyproject.toml
+    (meson-python's limited-api, scikit-build-core's wheel.py-api). CPython's free-threaded build doesn't support the
+    limited API, so such a build needs it turned off for free-threaded Python first. {path, line, text} or None."""
+    prefix = "" if folder == "." else f"{folder}/"
+    for name in ("setup.py", "setup.cfg", "pyproject.toml"):
+        path = prefix + name
+        text = files.get(path)
+        if not text or "Py_GIL_DISABLED" in text:
+            continue
+        for i, line in enumerate(text.split("\n")):
+            code = code_part(line)
+            if LIMITED_API.search(code):
+                return {"path": path, "line": i + 1, "text": one_line(line.strip(), 120)}
+    return None
 
 
 def chosen(build: list[str], skip: list[str], identifier: str) -> bool:
@@ -2263,6 +2328,19 @@ def edit_words(text: str, remove: list[str], add_after: str | None, new: str | N
     return "".join(out)
 
 
+def drop_line(lines: list[str], at: int) -> None:
+    """Delete line `at`, and the comment lines directly above it (up to three, nothing else between) when they're
+    about free-threading: they explain the setting the line held."""
+    above = at
+    while above > 0 and lines[above - 1].strip().startswith("#") and at - above < 3:
+        above -= 1
+    block = lines[above:at]
+    if block and not (above > 0 and lines[above - 1].strip().startswith("#")) and any(FT_COMMENT.search(c) for c in block):
+        del lines[above : at + 1]
+    else:
+        del lines[at]
+
+
 def toml_selection_edit(
     path: str, text: str, key: str, remove: list[str], add_after: str | None, new: str | None
 ) -> tuple[str, int]:
@@ -2292,7 +2370,7 @@ def toml_selection_edit(
         inner = edit_words(value[1:-1], remove, add_after, new)
         expected = inner
         if not inner.strip():
-            del lines[found]
+            drop_line(lines, found)
             expected = None
         else:
             start = line.index(value)
@@ -2307,7 +2385,7 @@ def toml_selection_edit(
             expected = [w for w in items if w not in remove]
         if value.startswith("[") and value.endswith("]"):  # one line
             if not expected:
-                del lines[found]
+                drop_line(lines, found)
                 expected = None
             else:
                 quote = '"' if '"' in value else "'"
@@ -2401,7 +2479,7 @@ def yaml_selection_edit(
     if not edited.strip():  # nothing left: remove the setting's line
         if not re.fullmatch(rf"\s*{re.escape(key)}\s*:\s*{re.escape(raw)}\s*(#.*)?\r?", line):
             raise Manual(f"{key} in {workflow.path} would be left empty, and it doesn't have a line of its own")
-        del lines[node.start_mark.line]
+        drop_line(lines, node.start_mark.line)
     else:
         lines[node.start_mark.line] = (line[: node.start_mark.column] + quote + edited + quote
                                        + line[node.end_mark.column :])  # fmt: skip
@@ -2455,10 +2533,14 @@ def cibw_ft(job: Job, files: dict[str, str], repo: dict) -> FtFinding:
         raise Manual(f"{where} builds a single identifier (`only`), which this check doesn't change")
     floor, named = cibw_floor(job)
     env, tool, notes, _ = cibw_options(files, job)
-    build, skip, build_where, skip_where = selection(env, tool)
+    build, skip, build_where, skip_where = selection(env, tool, job)
     enable = [w for w in words(env.get("CIBW_ENABLE")) + words(tool.get("enable"))]
     builds_314 = any(chosen(build, skip, i) for i in PY314_IDS)
     builds_ft = any(chosen(build, skip, i) for i in FT_IDS)
+    package_dir = str(inputs.get("package-dir") or ".").strip("/").removeprefix("./") or "."
+    limited = limited_api(files, package_dir)
+    limited_words = (f"{limited['path']} line {limited['line']} declares the limited API (`{limited['text']}`) with no "
+                     "Py_GIL_DISABLED check" if limited else "")  # fmt: skip
     version = f"cibuildwheel {named}" if named and named not in ("unpinned",) else "an unpinned cibuildwheel"
     if not named:
         version = "cibuildwheel (its version couldn't be read)"
@@ -2474,6 +2556,10 @@ def cibw_ft(job: Job, files: dict[str, str], repo: dict) -> FtFinding:
             raise Manual(f"{where} runs {version} with `cpython-freethreading` in enable, a group cibuildwheel 4.0.0 "
                          "removed (3.14t is built by default): remove it from enable")  # fmt: skip
         if floor >= CIBW_FT_DEFAULT or (floor >= CIBW_314 and {"cpython-prerelease", "cpython-freethreading"} <= set(enable)):
+            if limited:
+                raise Manual(f"{where} runs {version}, which builds 3.14t by default, but {limited_words} (the "
+                             "free-threaded build doesn't support the limited API): turn it off for free-threaded "
+                             "builds (a Py_GIL_DISABLED check), as PyO3 does for abi3")  # fmt: skip
             at = cibw_uses_line(job)
             evidence = []
             if at is not None:
@@ -2494,12 +2580,15 @@ def cibw_ft(job: Job, files: dict[str, str], repo: dict) -> FtFinding:
     add_after = new = None
     if patterns and not (build and not any(selects(build, i) for i in FT_IDS)):
         what, words_needed = skip_where, f"remove `{' '.join(patterns)}` from the cibuildwheel skip setting"
-    elif build and "cp314-*" in build and not patterns:
+    elif build and "cp314-*" in build and not patterns and build_where != "matrix":
         what, add_after, new = build_where, "cp314-*", "cp314t-*"
         words_needed = "add `cp314t-*` next to `cp314-*` in the cibuildwheel build setting"
     else:
         raise Manual(f"the build selection of {where} (build `{' '.join(build) or '*'}`, skip "
                      f"`{' '.join(skip) or '-'}`) leaves out every cp314t build: it must allow `cp314t-*`")  # fmt: skip
+    if limited:
+        raise Manual(f"{limited_words}, and the free-threaded build doesn't support the limited API: turn it off for "
+                     f"free-threaded builds (a Py_GIL_DISABLED check), as PyO3 does for abi3, then {words_needed}")  # fmt: skip
     if floor is not None and floor < CIBW_FT_DEFAULT:
         raise Manual(f"{words_needed}, and update cibuildwheel from {named} to 3.1.0 or later, the first release that "
                      "builds 3.14t by default")  # fmt: skip
@@ -2593,9 +2682,10 @@ def maturin_ft(job: Job, files: dict[str, str], repo: dict, subdir: str) -> FtFi
                      "this check gives no instruction")  # fmt: skip
     if minor is None:
         raise Manual(f"PyO3's version in {cargo} couldn't be read")
-    if minor < PYO3_FT:
-        raise Manual(f"PyO3 is {written} ({cargo}): free-threaded builds need PyO3 0.23 or later, so update it first, "
-                     "then add a 3.14t interpreter to the maturin build")  # fmt: skip
+    if minor < PYO3_314:
+        why = "free-threaded builds need PyO3 0.23 or later, and Python 3.14 needs 0.25 or later"
+        raise Manual(f"PyO3 is {written} ({cargo}): {why}, so update it to 0.25 or later first, then add a 3.14t "
+                     "interpreter to the maturin build")  # fmt: skip
     if abi3:
         raise Manual(f"PyO3's `{abi3[0]}` feature ({cargo}) builds one abi3 wheel, which free-threaded Python can't "
                      "use; PyO3 ignores the abi3 setting (with a warning) when it builds for a free-threaded "
@@ -2635,6 +2725,36 @@ def maturin_ft(job: Job, files: dict[str, str], repo: dict, subdir: str) -> FtFi
                      notes=notes, version=None)  # fmt: skip
 
 
+OTHER_VERSION = re.compile(r"(?<![\w.])(3\.1[35]t?|cp31[35]t?)(?![\w.])", re.IGNORECASE)
+V314 = re.compile(r"(?<![\w.])(3\.14t?|cp314t?)(?![\w.])", re.IGNORECASE)
+BUILD_NAMES = ("pyproject.toml", "cibuildwheel.toml", "setup.py", "setup.cfg", "Cargo.toml", "CMakeLists.txt",
+               "meson.build")  # fmt: skip
+
+
+def ft_relevance(record: dict, wheel_files: set[str]) -> None:
+    """Which open free-threading pull requests count for "open PR upstream": not a bot's, not a draft, its title is
+    about free-threading, and it changes a file the wheel build uses (wheel_files: the workflows of the jobs that
+    build wheels, and the package's build files). The others are listed, with a note saying why they don't count."""
+    for r in record["related"]:
+        files = r.pop("files", None)
+        if r.get("kind") == "pull request" and r.get("state") == "open":
+            why = None
+            if r.get("bot"):
+                why = "a bot's sync"
+            elif r.get("draft"):
+                why = "it's a draft"
+            elif not FT_TEXT.search(str(r.get("title") or "")):
+                why = "only its description mentions free-threading"
+            elif OTHER_VERSION.search(str(r.get("title") or "")) and not V314.search(str(r.get("title") or "")):
+                why = "its title is about another Python version (3.13 or 3.15), not 3.14"
+            elif not (isinstance(files, list) and any(f in wheel_files for f in files)):
+                why = "it doesn't change a file the wheel build uses (only tests, docs or other code)"
+            r["relevant"] = why is None
+            if why:
+                record["notes"].append(f"open pull request #{r.get('number')} isn't counted: {why}")
+        r.pop("bot", None)
+
+
 def _analyze_repo_ft(bundle: dict, record: dict, repo: dict) -> dict:
     """analyze_bundle() for free-threaded 3.14, for a readable, unarchived repo."""
     files: dict[str, str] = bundle.get("files") or {}
@@ -2665,19 +2785,29 @@ def _analyze_repo_ft(bundle: dict, record: dict, repo: dict) -> dict:
                    for line in lines)  # fmt: skip
 
     builders = [j for j in jobs if j.builder and not sdist_only(j) and runs_cibuildwheel(j)]
+    folders = {".", subdir, *package_dirs(files)}
+    record["_wheel_files"] = (
+        {j.workflow.path for j in builders}
+        | {j.workflow.path for j in jobs if wheel_like(j) and j.workflow.publishes}
+        | {(name if folder == "." else f"{folder}/{name}") for folder in folders for name in BUILD_NAMES}
+        | set(extra_paths([w.text for w in workflows]))
+    )
     if subdir != "." and not workflows:
         return {**record, "change": "custom", "builder": "custom",
                 "summary": f"custom build: no workflow in {repo['full_name']} names {subdir}, so its wheels are built "
                            "by scripts or CI outside GitHub Actions"}  # fmt: skip
     if not builders:
         record["builder"] = "custom"
+        # Named only when the workflow that calls it publishes to PyPI (twine, pypa/gh-action-pypi-publish, uv or
+        # maturin publish): otherwise it's a guess.
         reusable = sorted({j.data["uses"] for j in jobs if isinstance(j.data.get("uses"), str) and wheel_like(j)
-                           and not j.data["uses"].startswith("./")})  # fmt: skip
+                           and not j.data["uses"].startswith("./") and j.workflow.publishes})  # fmt: skip
         if not workflows:
             summary = "custom build: no GitHub Actions workflows, so the wheels are built elsewhere"
         elif reusable:
-            summary = (f"custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from "
-                       f"the reusable workflow `{one_line(reusable[0], 120)}`, which this check doesn't read")  # fmt: skip
+            summary = (f"custom build: no job here runs cibuildwheel or maturin-action itself; the workflow that "
+                       f"publishes to PyPI calls the reusable workflow `{one_line(reusable[0], 120)}`, which this check "
+                       "doesn't read")  # fmt: skip
         else:
             summary = ("custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so "
                        "the wheels are built another way")  # fmt: skip

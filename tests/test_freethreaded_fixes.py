@@ -287,6 +287,101 @@ class StatusTests(unittest.TestCase):
         self.assertIn("packages[0] has an unknown change or status", fixes.check(windows))  # gil-on isn't Windows'
 
 
+class ReviewFixTests(unittest.TestCase):
+    """The second review of #281: the limited API, PRs that don't change the wheel build, matrix build lists, a
+    repo that isn't public, reusable workflows, comments on a deleted line, and PyO3 0.25."""
+
+    SKIP = '      CIBW_SKIP: "cp3??t-*"\n      CIBW_TEST_COMMAND: pytest\n'
+
+    def test_an_ungated_limited_api_gets_words_and_a_gated_one_a_diff(self):
+        ungated = ('from setuptools import Extension, setup\nsetup(ext_modules=[Extension("m", ["m.c"], '
+                   'define_macros=[("Py_LIMITED_API", "0x030A0000")], py_limited_api=True)],\n'
+                   '      options={"bdist_wheel": {"py_limited_api": "cp310"}})\n')  # fmt: skip
+        gated = ('import sysconfig\nlimited = not sysconfig.get_config_var("Py_GIL_DISABLED")\n'
+                 'setup(ext_modules=[Extension("m", ["m.c"], py_limited_api=limited)],\n'
+                 '      options={"bdist_wheel": {"py_limited_api": "cp310"}} if limited else {})\n')  # fmt: skip
+        wf = cibw_workflow(env=self.SKIP)
+        record = analyze({".github/workflows/wheels.yml": wf, "setup.py": ungated})
+        self.assertEqual(record["change"], "manual")
+        self.assertIn("setup.py line 2 declares the limited API", record["summary"])
+        self.assertIn("turn it off for free-threaded builds", record["summary"])
+        self.assertEqual(analyze({".github/workflows/wheels.yml": wf, "setup.py": gated})["change"], "diff")
+        cfg = analyze({".github/workflows/wheels.yml": wf, "setup.cfg": "[bdist_wheel]\npy_limited_api = cp39\n"})
+        self.assertEqual(cfg["change"], "manual")
+        for pyproject in ('[tool.meson-python]\nlimited-api = true\n', '[tool.scikit-build]\nwheel.py-api = "cp312"\n'):
+            self.assertEqual(analyze({".github/workflows/wheels.yml": wf, "pyproject.toml": pyproject})["change"],
+                             "manual", pyproject)  # fmt: skip
+        off = '[tool.cibuildwheel]\nenvironment = { USE_PY_LIMITED_API = "0" }\n'  # turns it off: not a declaration
+        self.assertEqual(analyze({".github/workflows/wheels.yml": wf, "pyproject.toml": off})["change"], "diff")
+        done = analyze({".github/workflows/wheels.yml": cibw_workflow(), "setup.py": ungated})
+        self.assertEqual(done["change"], "manual")  # cibuildwheel would build 3.14t, but the build can't
+        self.assertIn("builds 3.14t by default, but setup.py line 2", done["summary"])
+
+    def pr(self, number, title, files, draft=False):
+        return {"title": title, "url": f"https://github.com/owner/repo/pull/{number}", "state": "open",
+                "kind": "pull request", "number": number, "bot": False, "draft": draft, "files": files}  # fmt: skip
+
+    def test_only_non_draft_prs_that_change_the_wheel_build_for_3_14_count(self):
+        test_yml = "name: Tests\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n"
+        files = {".github/workflows/wheels.yml": cibw_workflow(env=self.SKIP), ".github/workflows/test.yml": test_yml}
+        cases = {
+            "it's a draft": self.pr(1, "Build free-threaded wheels", [".github/workflows/wheels.yml"], draft=True),
+            "only tests": self.pr(2, "Test on 3.14t", [".github/workflows/test.yml"]),
+            "another Python version": self.pr(3, "Add 3.15t wheels", [".github/workflows/wheels.yml"]),
+        }
+        for why, pr in cases.items():
+            with self.subTest(why):
+                record = analyze(files, [dict(pr)])
+                self.assertEqual(record["status"], "ready-untested")  # the diff, not "open PR upstream"
+                self.assertFalse(record["related"][0]["relevant"])
+        counted = analyze(files, [self.pr(4, "Free-threaded 3.14t wheels", ["setup.py"])])
+        self.assertEqual(counted["status"], "proposed")
+
+    def test_a_build_list_from_a_literal_matrix(self):
+        text = cibw_workflow(env="      CIBW_BUILD: ${{ matrix.cibw_build }}\n").replace(
+            "        os: [ubuntu-latest, windows-latest, macos-14]\n",
+            "        os: [ubuntu-latest, windows-latest, macos-14]\n        cibw_build: [cp313-*, cp314-*, cp314t-*]\n")
+        self.assertEqual(analyze({".github/workflows/wheels.yml": text})["change"], "done-upstream")
+        without = text.replace(", cp314t-*]", "]")
+        record = analyze({".github/workflows/wheels.yml": without})
+        self.assertEqual(record["change"], "manual")  # no diff into a matrix list
+        self.assertIn("leaves out every cp314t build", record["summary"])
+
+    def test_a_linked_repo_that_isnt_public(self):
+        for target in ("freethreaded", "win_arm64"):
+            b = {**bundle({}), "repo": None, "repos_seen": ["Org/private"], "repo_404": "Org/private"}
+            record = fixes.analyze_bundle(b, target=target)
+            self.assertEqual(record["change"], "not-checked")
+            self.assertEqual(record["summary"], "PyPI's project URLs link the GitHub repo Org/private, which isn't "
+                             "public (GitHub answers 404), so none was read")  # fmt: skip
+
+    def test_a_reusable_workflow_is_named_only_when_its_caller_publishes(self):
+        caller = ("name: Release\non: [push]\njobs:\n  wheels:\n    uses: org/actions/.github/workflows/wheels.yml@v1\n"
+                  "    with:\n      targets: all\n")  # fmt: skip
+        record = analyze({".github/workflows/release.yml": caller})
+        self.assertNotIn("org/actions", record["summary"])
+        publishing = caller + "  upload:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: pypa/gh-action-pypi-publish@v1\n"
+        self.assertIn("calls the reusable workflow `org/actions/.github/workflows/wheels.yml@v1`",
+                      analyze({".github/workflows/release.yml": publishing})["summary"])  # fmt: skip
+
+    def test_a_deleted_setting_takes_its_free_threading_comment_with_it(self):
+        text = cibw_workflow(env="      # Skip free-threaded builds until the cache is thread-safe\n" + self.SKIP)
+        record = analyze({".github/workflows/wheels.yml": text})
+        removed = [line for line in record["diff"].split("\n") if line.startswith("-") and not line.startswith("---")]
+        self.assertEqual(len(removed), 2)
+        self.assertIn("thread-safe", removed[0])
+        other = cibw_workflow(env="      # Build settings\n" + self.SKIP)  # not about free-threading: kept
+        removed = [line for line in analyze({".github/workflows/wheels.yml": other})["diff"].split("\n")
+                   if line.startswith("-") and not line.startswith("---")]  # fmt: skip
+        self.assertEqual(removed, ['-      CIBW_SKIP: "cp3??t-*"'])
+
+    def test_pyo3_needs_0_25_for_3_14(self):
+        files = {".github/workflows/ci.yml": maturin_workflow("--release --find-interpreter"), "Cargo.toml": cargo('"0.24.2"')}
+        record = analyze(files)
+        self.assertEqual(record["change"], "manual")
+        self.assertIn("Python 3.14 needs 0.25 or later", record["summary"])
+
+
 class WindowsUnchangedTests(unittest.TestCase):
     def test_windows_records_match_the_ones_before_targets(self):
         # windows_records.json was written by build_upstream_fixes.py as it was before the free-threaded target, from

@@ -1,13 +1,13 @@
 {
  "schema": 1,
  "target": "freethreaded",
- "generated": "2026-11-28T20:45:12+00:00",
- "fetched": "2026-11-28T20:41:27+00:00",
+ "generated": "2026-11-28T21:02:45+00:00",
+ "fetched": "2026-11-28T21:01:34+00:00",
  "timeline_generated": "2026-11-28T20:18:19+00:00",
  "builds_updated": "2026-11-28",
  "top": 120,
  "candidates": 253,
- "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a CPython 3.14 wheel (cp314, or abi3 from a CPython tag up to cp314) and neither a cp314t nor an abi3t wheel (one_config_away.freethreaded in data/timeline.json), the top 120 by rank. The repo, its files at the default branch's HEAD commit, and the archived, moved and unmaintained rules are the Windows on ARM page's. Blocked: a closed-source vendor build (a proprietary licence and no source repo), or an archived repo with no new home. The builder is cibuildwheel or maturin (PyO3/maturin-action) in a job of a workflow that publishes (or, if none publishes, any job that runs them), otherwise custom. cibuildwheel: 3.1.0 and later build CPython 3.14t by default, 3.0 needed pre-release flags, older releases have no 3.14; so the change is done upstream when the pinned version is 3.1.0 or later and its build and skip selection (environment CIBW_BUILD and CIBW_SKIP, or [tool.cibuildwheel] in pyproject.toml or its config file) leaves cp314t in. A diff is given only for a clean literal edit of that selection: removing the skip patterns that leave out cp314t (such as *t-* or cp3??t-*), or adding cp314t-* next to cp314-* in a build list, and only if the edited file still parses and loads to the original with exactly that change. maturin-action: done upstream when its args name a 3.14t interpreter, or --find-interpreter on a Linux runner (where maturin-action finds 3.14t without setup), with PyO3 0.23 or later; a diff only adds python3.14t next to python3.14 in a literal -i list on Linux runners. Anything else is described in words. A build isn't the whole change: each extension module must declare it doesn't need the GIL (Py_mod_gil with Py_MOD_GIL_NOT_USED, or PyO3's gil_used = false, the default from PyO3 0.28), or importing it turns the GIL back on. Lab evidence is the wheelgap build lab's sdist build and import on free-threaded 3.14t (Linux x86-64, and windows-11-arm), with whether the import kept the GIL off (data/builds.json), not a run of the project's own workflow. Pull requests are searched for free-threading in their title or body (free-threaded, nogil, 3.13t, 3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like); a repo with an open one whose title is about it and that changes the wheel build (a workflow, CI, packaging or top-level build file; not a bot's) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status. Closed and merged ones are listed only when their title is about it.",
+ "method": "The candidates are the compiled packages in PyPI's top 5,000 whose latest release has a CPython 3.14 wheel (cp314, or abi3 from a CPython tag up to cp314) and neither a cp314t nor an abi3t wheel (one_config_away.freethreaded in data/timeline.json), the top 120 by rank. The repo, its files at the default branch's HEAD commit, and the archived, moved and unmaintained rules are the Windows on ARM page's. Blocked: a closed-source vendor build (a proprietary licence and no source repo), or an archived repo with no new home. The builder is cibuildwheel or maturin (PyO3/maturin-action) in a job of a workflow that publishes (or, if none publishes, any job that runs them), otherwise custom. cibuildwheel: 3.1.0 and later build CPython 3.14t by default, 3.0 needed pre-release flags, older releases have no 3.14; so the change is done upstream when the pinned version is 3.1.0 or later and its build and skip selection (environment CIBW_BUILD and CIBW_SKIP, or [tool.cibuildwheel] in pyproject.toml or its config file) leaves cp314t in. A diff is given only for a clean literal edit of that selection: removing the skip patterns that leave out cp314t (such as *t-* or cp3??t-*), or adding cp314t-* next to cp314-* in a build list, and only if the edited file still parses and loads to the original with exactly that change. A build that declares the limited API (Py_LIMITED_API, py_limited_api, meson-python's limited-api, scikit-build-core's wheel.py-api) in setup.py, setup.cfg or pyproject.toml without a Py_GIL_DISABLED check in that file gets words, not a diff or done upstream: the free-threaded build doesn't support the limited API. maturin-action: done upstream when its args name a 3.14t interpreter, or --find-interpreter on a Linux runner (where maturin-action finds 3.14t without setup), with PyO3 0.25 or later (0.23 added free-threading, 0.25 Python 3.14); a diff only adds python3.14t next to python3.14 in a literal -i list on Linux runners. Anything else is described in words. A build isn't the whole change: each extension module must declare it doesn't need the GIL (Py_mod_gil with Py_MOD_GIL_NOT_USED, or PyO3's gil_used = false, the default from PyO3 0.28), or importing it turns the GIL back on. Lab evidence is the wheelgap build lab's sdist build and import on free-threaded 3.14t (Linux x86-64, and windows-11-arm), with whether the import kept the GIL off (data/builds.json), not a run of the project's own workflow. Pull requests are searched for free-threading in their title or body (free-threaded, nogil, 3.13t, 3.14t, cp313t, cp314t, Py_GIL_DISABLED and the like); a repo with an open one whose title is about it and that changes the wheel build (a workflow, CI, packaging or top-level build file; not a bot's) has status proposed when the finding is a diff, a manual change or a custom build; an already-done, released-elsewhere, blocked or unmaintained finding keeps its own status. Closed and merged ones are listed only when their title is about it.",
  "sources": {
   "cibuildwheel_enable": "https://cibuildwheel.pypa.io/en/stable/options/#enable",
   "cibuildwheel_build_skip": "https://cibuildwheel.pypa.io/en/stable/options/#build-skip",
@@ -35,18 +35,18 @@
  },
  "counts": {
   "ready": 0,
-  "ready-untested": 4,
+  "ready-untested": 2,
   "gil-on": 5,
   "lab-failed": 0,
-  "proposed": 19,
-  "done-upstream": 1,
+  "proposed": 11,
+  "done-upstream": 2,
   "released-elsewhere": 0,
-  "manual": 30,
-  "custom": 39,
+  "manual": 36,
+  "custom": 42,
   "unmaintained": 0,
-  "not-linked": 21,
+  "not-linked": 20,
   "blocked": 1,
-  "not-checked": 0
+  "not-checked": 1
  },
  "packages": [
   {
@@ -67,16 +67,16 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `bazel-contrib/publish-to-bcr/.github/workflows/publish.yaml@v1.6.0`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
-    "open pull request #44027 isn't counted: it doesn't change the wheel build",
-    "open pull request #43921 isn't counted: it doesn't change the wheel build",
-    "open pull request #43879 isn't counted: it doesn't change the wheel build",
-    "open pull request #43769 isn't counted: it doesn't change the wheel build",
-    "open pull request #43669 isn't counted: it doesn't change the wheel build",
+    "open pull request #44027 isn't counted: only its description mentions free-threading",
+    "open pull request #43921 isn't counted: only its description mentions free-threading",
+    "open pull request #43879 isn't counted: only its description mentions free-threading",
+    "open pull request #43769 isn't counted: only its description mentions free-threading",
+    "open pull request #43669 isn't counted: only its description mentions free-threading",
     "open pull request #43597 isn't counted: only its description mentions free-threading",
-    "open pull request #43589 isn't counted: it doesn't change the wheel build",
-    "open pull request #43455 isn't counted: it doesn't change the wheel build"
+    "open pull request #43589 isn't counted: only its description mentions free-threading",
+    "open pull request #43455 isn't counted: only its description mentions free-threading"
    ],
    "diff": null,
    "evidence": [],
@@ -87,6 +87,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 44027,
+     "draft": false,
      "relevant": false
     },
     {
@@ -95,6 +96,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43921,
+     "draft": false,
      "relevant": false
     },
     {
@@ -103,6 +105,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43879,
+     "draft": false,
      "relevant": false
     },
     {
@@ -111,6 +114,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43769,
+     "draft": false,
      "relevant": false
     },
     {
@@ -119,6 +123,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43669,
+     "draft": false,
      "relevant": false
     },
     {
@@ -127,6 +132,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43597,
+     "draft": false,
      "relevant": false
     },
     {
@@ -135,6 +141,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43589,
+     "draft": false,
      "relevant": false
     },
     {
@@ -143,6 +150,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43455,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -284,11 +292,11 @@
    "change": "manual",
    "summary": "several jobs build wheels and need different changes: CIBW_BUILD is set from a workflow expression (`${{ matrix.py }}-${{ matrix.abi }}_${{ matrix.arch }}`), so this check can't read which builds it selects; CIBW_BUILD is set from a workflow expression (`${{ matrix.py }}-macosx_${{ matrix.arch }}`), so this check can't read which builds it selects; CIBW_BUILD is set from a workflow expression (`${{ matrix.py }}-${{ matrix.arch }}`), so this check can't read which builds it selects",
    "notes": [
-    "open pull request #362 isn't counted: it doesn't change the wheel build",
-    "open pull request #289 isn't counted: only its description mentions free-threading",
-    "open pull request #283 isn't counted: it doesn't change the wheel build",
     "a pull request about free-threading was closed without merging (#360): find out why before proposing another",
-    "a pull request about free-threading was closed without merging (#276): find out why before proposing another"
+    "a pull request about free-threading was closed without merging (#276): find out why before proposing another",
+    "open pull request #362 isn't counted: only its description mentions free-threading",
+    "open pull request #289 isn't counted: only its description mentions free-threading",
+    "open pull request #283 isn't counted: it doesn't change a file the wheel build uses (only tests, docs or other code)"
    ],
    "diff": null,
    "evidence": [],
@@ -299,6 +307,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 362,
+     "draft": false,
      "relevant": false
     },
     {
@@ -307,6 +316,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 289,
+     "draft": false,
      "relevant": false
     },
     {
@@ -315,6 +325,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 283,
+     "draft": false,
      "relevant": false
     },
     {
@@ -322,14 +333,16 @@
      "url": "https://github.com/indygreg/python-zstandard/pull/360",
      "state": "closed",
      "kind": "pull request",
-     "number": 360
+     "number": 360,
+     "draft": false
     },
     {
      "title": "Include 3.13, 3.13t, and 3.14 into CI",
      "url": "https://github.com/indygreg/python-zstandard/pull/276",
      "state": "closed",
      "kind": "pull request",
-     "number": 276
+     "number": 276,
+     "draft": true
     }
    ],
    "lab": {
@@ -376,9 +389,10 @@
    "change": "manual",
    "summary": "several jobs build wheels and need different changes: CIBW_BUILD is set from a workflow expression (`cp313-${{matrix.platform}}_${{matrix.arch}}`), so this check can't read which builds it selects; CIBW_BUILD is set from a workflow expression (`cp313-macosx_${{matrix.arch}}`), so this check can't read which builds it selects; CIBW_BUILD is set from a workflow expression (`${{matrix.pyver}}-${{matrix.platform}}_${{matrix.arch}}`), so this check can't read which builds it selects",
    "notes": [
-    "open pull request #1513 isn't counted: it doesn't change the wheel build",
     "a pull request about free-threading was merged (#1221): check what it changed",
-    "a pull request about free-threading was merged (#1211): check what it changed"
+    "a pull request about free-threading was merged (#1211): check what it changed",
+    "open pull request #1513 isn't counted: only its description mentions free-threading",
+    "open pull request #1096 isn't counted: it's a draft"
    ],
    "diff": null,
    "evidence": [],
@@ -389,6 +403,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1513,
+     "draft": false,
      "relevant": false
     },
     {
@@ -397,6 +412,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1253,
+     "draft": false,
      "relevant": true
     },
     {
@@ -405,21 +421,24 @@
      "state": "open",
      "kind": "pull request",
      "number": 1096,
-     "relevant": true
+     "draft": true,
+     "relevant": false
     },
     {
      "title": "Mark external libpq C functions as noexcept nogil",
      "url": "https://github.com/psycopg/psycopg/pull/1221",
      "state": "merged",
      "kind": "pull request",
-     "number": 1221
+     "number": 1221,
+     "draft": false
     },
     {
      "title": "Add more multithreaded tests for Connection and Cursor and enable free-threaded Python CI",
      "url": "https://github.com/psycopg/psycopg/pull/1211",
      "state": "merged",
      "kind": "pull request",
-     "number": 1211
+     "number": 1211,
+     "draft": false
     }
    ],
    "lab": {
@@ -510,16 +529,16 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `bazel-contrib/publish-to-bcr/.github/workflows/publish.yaml@v1.6.0`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
-    "open pull request #44027 isn't counted: it doesn't change the wheel build",
-    "open pull request #43921 isn't counted: it doesn't change the wheel build",
-    "open pull request #43879 isn't counted: it doesn't change the wheel build",
-    "open pull request #43769 isn't counted: it doesn't change the wheel build",
-    "open pull request #43669 isn't counted: it doesn't change the wheel build",
+    "open pull request #44027 isn't counted: only its description mentions free-threading",
+    "open pull request #43921 isn't counted: only its description mentions free-threading",
+    "open pull request #43879 isn't counted: only its description mentions free-threading",
+    "open pull request #43769 isn't counted: only its description mentions free-threading",
+    "open pull request #43669 isn't counted: only its description mentions free-threading",
     "open pull request #43597 isn't counted: only its description mentions free-threading",
-    "open pull request #43589 isn't counted: it doesn't change the wheel build",
-    "open pull request #43455 isn't counted: it doesn't change the wheel build"
+    "open pull request #43589 isn't counted: only its description mentions free-threading",
+    "open pull request #43455 isn't counted: only its description mentions free-threading"
    ],
    "diff": null,
    "evidence": [],
@@ -530,6 +549,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 44027,
+     "draft": false,
      "relevant": false
     },
     {
@@ -538,6 +558,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43921,
+     "draft": false,
      "relevant": false
     },
     {
@@ -546,6 +567,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43879,
+     "draft": false,
      "relevant": false
     },
     {
@@ -554,6 +576,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43769,
+     "draft": false,
      "relevant": false
     },
     {
@@ -562,6 +585,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43669,
+     "draft": false,
      "relevant": false
     },
     {
@@ -570,6 +594,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43597,
+     "draft": false,
      "relevant": false
     },
     {
@@ -578,6 +603,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43589,
+     "draft": false,
      "relevant": false
     },
     {
@@ -586,6 +612,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 43455,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -644,14 +671,16 @@
      "url": "https://github.com/pymupdf/PyMuPDF/pull/4913",
      "state": "merged",
      "kind": "pull request",
-     "number": 4913
+     "number": 4913,
+     "draft": false
     },
     {
      "title": "Jules - fix test errors with free threading",
      "url": "https://github.com/pymupdf/PyMuPDF/pull/4789",
      "state": "merged",
      "kind": "pull request",
-     "number": 4789
+     "number": 4789,
+     "draft": false
     }
    ],
    "lab": {
@@ -745,8 +774,8 @@
    "change": "custom",
    "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
-    "open pull request #44284 isn't counted: it doesn't change the wheel build",
-    "a pull request about free-threading was closed without merging (#39650): find out why before proposing another"
+    "a pull request about free-threading was closed without merging (#39650): find out why before proposing another",
+    "open pull request #44284 isn't counted: only its description mentions free-threading"
    ],
    "diff": null,
    "evidence": [],
@@ -757,6 +786,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 44284,
+     "draft": false,
      "relevant": false
     },
     {
@@ -764,7 +794,8 @@
      "url": "https://github.com/BerriAI/litellm/pull/39650",
      "state": "closed",
      "kind": "pull request",
-     "number": 39650
+     "number": 39650,
+     "draft": false
     }
    ],
    "lab": {
@@ -811,10 +842,11 @@
    "change": "manual",
    "summary": "PyO3's `abi3` feature (bindings/python/Cargo.toml) builds one abi3 wheel, which free-threaded Python can't use; PyO3 ignores the abi3 setting (with a warning) when it builds for a free-threaded interpreter, so a separate 3.14t build gives a cp314t wheel next to it",
    "notes": [
-    "open pull request #1015 isn't counted: only its description mentions free-threading",
+    "a pull request about free-threading was merged (#910): check what it changed",
+    "open pull request #1027 isn't counted: it's a draft",
+    "open pull request #1015 isn't counted: it's a draft",
     "open pull request #816 isn't counted: a bot's sync",
-    "open pull request #802 isn't counted: a bot's sync",
-    "a pull request about free-threading was merged (#910): check what it changed"
+    "open pull request #802 isn't counted: a bot's sync"
    ],
    "diff": null,
    "evidence": [],
@@ -825,7 +857,8 @@
      "state": "open",
      "kind": "pull request",
      "number": 1027,
-     "relevant": true
+     "draft": true,
+     "relevant": false
     },
     {
      "title": "ci(python): test half of the matrix while a pull request is a draft",
@@ -833,6 +866,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1015,
+     "draft": true,
      "relevant": false
     },
     {
@@ -841,6 +875,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 816,
+     "draft": false,
      "relevant": false
     },
     {
@@ -849,6 +884,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 802,
+     "draft": false,
      "relevant": false
     },
     {
@@ -856,7 +892,8 @@
      "url": "https://github.com/safetensors/safetensors/pull/910",
      "state": "merged",
      "kind": "pull request",
-     "number": 910
+     "number": 910,
+     "draft": false
     }
    ],
    "lab": {
@@ -881,7 +918,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/43743579096"
     }
    },
-   "status": "proposed"
+   "status": "manual"
   },
   {
    "rank": 319,
@@ -900,16 +937,24 @@
    "workflow": ".github/workflows/build_dist.yml",
    "workflow_url": "https://github.com/python-lz4/python-lz4/blob/029f36597b8d182484f3c38c6be6a71ad07ddc96/.github/workflows/build_dist.yml",
    "job": "wheels",
-   "change": "manual",
-   "summary": "CIBW_BUILD is set from a workflow expression (`${{ matrix.cibw_build }}`), so this check can't read which builds it selects",
+   "change": "done-upstream",
+   "summary": "already on master: job `wheels` in .github/workflows/build_dist.yml runs cibuildwheel v3.3.0, which builds 3.14t by default, and its build and skip settings leave cp314t in; the latest PyPI release doesn't have a cp314t wheel",
    "notes": [
-    "open pull request #349 isn't counted: it doesn't change the wheel build",
     "a pull request about free-threading was closed without merging (#327): find out why before proposing another",
     "a pull request about free-threading was merged (#320): check what it changed",
-    "a pull request about free-threading was merged (#317): check what it changed"
+    "a pull request about free-threading was merged (#317): check what it changed",
+    "open pull request #349 isn't counted: only its description mentions free-threading",
+    "open pull request #346 isn't counted: its title is about another Python version (3.13 or 3.15), not 3.14"
    ],
    "diff": null,
-   "evidence": [],
+   "evidence": [
+    {
+     "text": "uses: pypa/cibuildwheel@v3.3.0",
+     "url": "https://github.com/python-lz4/python-lz4/blob/029f36597b8d182484f3c38c6be6a71ad07ddc96/.github/workflows/build_dist.yml#L81",
+     "path": ".github/workflows/build_dist.yml",
+     "line": 81
+    }
+   ],
    "related": [
     {
      "title": "Expose fixed-budget LZ4 block compression",
@@ -917,6 +962,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 349,
+     "draft": false,
      "relevant": false
     },
     {
@@ -925,28 +971,32 @@
      "state": "open",
      "kind": "pull request",
      "number": 346,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "Also build and upload Python 3.14 free-threaded wheels.",
      "url": "https://github.com/python-lz4/python-lz4/pull/327",
      "state": "closed",
      "kind": "pull request",
-     "number": 327
+     "number": 327,
+     "draft": false
     },
     {
      "title": "Add cp314t wheel builds and clean up testing",
      "url": "https://github.com/python-lz4/python-lz4/pull/320",
      "state": "merged",
      "kind": "pull request",
-     "number": 320
+     "number": 320,
+     "draft": false
     },
     {
      "title": "`setup.py`: Add trove classifiers for Python 3.14 and Free Threading",
      "url": "https://github.com/python-lz4/python-lz4/pull/317",
      "state": "merged",
      "kind": "pull request",
-     "number": 317
+     "number": 317,
+     "draft": false
     }
    ],
    "lab": {
@@ -971,7 +1021,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/44829506310"
     }
    },
-   "status": "proposed"
+   "status": "done-upstream"
   },
   {
    "rank": 330,
@@ -1031,6 +1081,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 70,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -1089,14 +1140,16 @@
      "url": "https://github.com/duckdb/duckdb-python/pull/76",
      "state": "closed",
      "kind": "pull request",
-     "number": 76
+     "number": 76,
+     "draft": true
     },
     {
      "title": "Python 3.14 / 3.14t builds",
      "url": "https://github.com/duckdb/duckdb-python/pull/50",
      "state": "merged",
      "kind": "pull request",
-     "number": 50
+     "number": 50,
+     "draft": false
     }
    ],
    "lab": {
@@ -1240,7 +1293,8 @@
     "a pull request about free-threading was merged (#31064): check what it changed",
     "a pull request about free-threading was merged (#30861): check what it changed",
     "a pull request about free-threading was closed without merging (#30499): find out why before proposing another",
-    "a pull request about free-threading was closed without merging (#29872): find out why before proposing another"
+    "a pull request about free-threading was closed without merging (#29872): find out why before proposing another",
+    "open pull request #21914 isn't counted: it's a draft"
    ],
    "diff": null,
    "evidence": [],
@@ -1251,35 +1305,40 @@
      "state": "open",
      "kind": "pull request",
      "number": 21914,
-     "relevant": true
+     "draft": true,
+     "relevant": false
     },
     {
      "title": "ci: Disable free-threaded Python 3.15t wheels and tests for now",
      "url": "https://github.com/pola-rs/polars/pull/31064",
      "state": "merged",
      "kind": "pull request",
-     "number": 31064
+     "number": 31064,
+     "draft": false
     },
     {
      "title": "feat: Release free-threaded Python wheels using the stable ABI",
      "url": "https://github.com/pola-rs/polars/pull/30861",
      "state": "merged",
      "kind": "pull request",
-     "number": 30861
+     "number": 30861,
+     "draft": false
     },
     {
      "title": "feat(python): Publish abi3t wheels for free-threaded Python 3.15+",
      "url": "https://github.com/pola-rs/polars/pull/30499",
      "state": "closed",
      "kind": "pull request",
-     "number": 30499
+     "number": 30499,
+     "draft": false
     },
     {
      "title": "feat(python): Publish abi3t wheels for free-threaded Python 3.15+",
      "url": "https://github.com/pola-rs/polars/pull/29872",
      "state": "closed",
      "kind": "pull request",
-     "number": 29872
+     "number": 29872,
+     "draft": false
     }
    ],
    "lab": {
@@ -1304,7 +1363,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/43743579096"
     }
    },
-   "status": "proposed"
+   "status": "manual"
   },
   {
    "rank": 449,
@@ -1335,6 +1394,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1051,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -1382,8 +1442,8 @@
    "change": "diff",
    "summary": "remove `cp31?t-*` from the cibuildwheel skip setting (.github/workflows/pypi.yml); cibuildwheel v4.3 then builds 3.14t by default",
    "notes": [
-    "open pull request #535 isn't counted: it doesn't change the wheel build",
-    "a pull request about free-threading was closed without merging (#436): find out why before proposing another"
+    "a pull request about free-threading was closed without merging (#436): find out why before proposing another",
+    "open pull request #535 isn't counted: it doesn't change a file the wheel build uses (only tests, docs or other code)"
    ],
    "diff": "--- a/.github/workflows/pypi.yml\n+++ b/.github/workflows/pypi.yml\n@@ -53,7 +53,7 @@\n         uses: pypa/cibuildwheel@v4.3\n         env:\n           CIBW_ARCHS: ${{matrix.cibw_arch}}\n-          CIBW_SKIP: \"*-musllinux_aarch64 *-musllinux_riscv64 cp31?t-*\"\n+          CIBW_SKIP: \"*-musllinux_aarch64 *-musllinux_riscv64\"\n           # FIXME: stop skipping Windows when the tests stop crashing\n           CIBW_TEST_SKIP: \"*-win_* *linux_riscv64\"\n       - name: Upload wheels\n",
    "evidence": [],
@@ -1394,6 +1454,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 535,
+     "draft": false,
      "relevant": false
     },
     {
@@ -1401,7 +1462,8 @@
      "url": "https://github.com/tree-sitter/py-tree-sitter/pull/436",
      "state": "closed",
      "kind": "pull request",
-     "number": 436
+     "number": 436,
+     "draft": false
     }
    ],
    "lab": {
@@ -1448,8 +1510,8 @@
    "change": "manual",
    "summary": "several jobs build wheels and need different changes: CIBW_BUILD is set from a workflow expression (`${{ inputs.cibw_build }}`), so this check can't read which builds it selects; job `build` in .github/workflows/build_python_3.yml builds a single identifier (`only`), which this check doesn't change",
    "notes": [
-    "open pull request #20563 isn't counted: it doesn't change the wheel build",
-    "a pull request about free-threading was merged (#18114): check what it changed"
+    "a pull request about free-threading was merged (#18114): check what it changed",
+    "open pull request #20563 isn't counted: it's a draft"
    ],
    "diff": null,
    "evidence": [],
@@ -1460,6 +1522,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 20563,
+     "draft": true,
      "relevant": false
     },
     {
@@ -1467,7 +1530,8 @@
      "url": "https://github.com/DataDog/dd-trace-py/pull/18114",
      "state": "merged",
      "kind": "pull request",
-     "number": 18114
+     "number": 18114,
+     "draft": false
     }
    ],
    "lab": {
@@ -1559,7 +1623,7 @@
    "workflow_url": "https://github.com/temporalio/sdk-python/blob/ce8cd48149423e005302ae0b4ea5f5488d90a4f3/.github/workflows/release-publish.yml",
    "job": "build_binaries",
    "change": "manual",
-   "summary": "CIBW_BUILD is set from a workflow expression (`${{ matrix.cibw-build }}`), so this check can't read which builds it selects",
+   "summary": "by its build and skip settings, job `build_binaries` in .github/workflows/release-publish.yml doesn't build CPython 3.14 (build `cp311-manylinux_x86_64 cp311-manylinux_aarch64 cp311-musllinux_x86_64 cp311-musllinux_aarch64 cp311-macosx_x86_64 cp311-macosx_arm64 cp311-win_amd64`, skip `-`), so the 3.14 wheels come from somewhere this check doesn't read",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1620,7 +1684,8 @@
      "url": "https://github.com/fonttools/py-zopfli/pull/30",
      "state": "merged",
      "kind": "pull request",
-     "number": 30
+     "number": 30,
+     "draft": false
     }
    ],
    "lab": {
@@ -1676,6 +1741,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1051,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -1820,7 +1886,7 @@
     "a pull request about free-threading was closed without merging (#3324): find out why before proposing another",
     "a comment there says `# Skip free-threaded (PEP 703) builds until we evaluate decoder_fast support`: check why first"
    ],
-   "diff": "--- a/.github/workflows/pypi-build-artifacts.yml\n+++ b/.github/workflows/pypi-build-artifacts.yml\n@@ -82,7 +82,6 @@\n           CIBW_BEFORE_TEST: \"uv sync --directory {project} --only-group dev --no-install-project\"\n           CIBW_TEST_COMMAND: \"uv run --directory {project} pytest tests/avro/test_decoder.py\"\n           # Skip free-threaded (PEP 703) builds until we evaluate decoder_fast support\n-          CIBW_SKIP: \"cp3*t-*\"\n           # The locked dev group (pyarrow 25.0.1, numpy 2.4.6) has no CPython 3.15 wheels yet:\n           # build the cp315 wheels, and test them once it does\n           CIBW_TEST_SKIP: \"cp315-*\"\n",
+   "diff": "--- a/.github/workflows/pypi-build-artifacts.yml\n+++ b/.github/workflows/pypi-build-artifacts.yml\n@@ -81,8 +81,6 @@\n           # in .github/workflows/python-ci.yml to catch import-time regressions early.\n           CIBW_BEFORE_TEST: \"uv sync --directory {project} --only-group dev --no-install-project\"\n           CIBW_TEST_COMMAND: \"uv run --directory {project} pytest tests/avro/test_decoder.py\"\n-          # Skip free-threaded (PEP 703) builds until we evaluate decoder_fast support\n-          CIBW_SKIP: \"cp3*t-*\"\n           # The locked dev group (pyarrow 25.0.1, numpy 2.4.6) has no CPython 3.15 wheels yet:\n           # build the cp315 wheels, and test them once it does\n           CIBW_TEST_SKIP: \"cp315-*\"\n",
    "evidence": [],
    "related": [
     {
@@ -1828,7 +1894,8 @@
      "url": "https://github.com/apache/iceberg-python/pull/3324",
      "state": "closed",
      "kind": "pull request",
-     "number": 3324
+     "number": 3324,
+     "draft": true
     }
    ],
    "lab": {
@@ -1873,7 +1940,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `explosion/gha-cibuildwheel/.github/workflows/cibuildwheel.yml@3b35a93e25c8b4556ce1122e2adde14e562e5405`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
     "a pull request about free-threading was merged (#10241): check what it changed"
    ],
@@ -1885,7 +1952,8 @@
      "url": "https://github.com/explosion/spaCy/pull/10241",
      "state": "merged",
      "kind": "pull request",
-     "number": 10241
+     "number": 10241,
+     "draft": false
     }
    ],
    "lab": {
@@ -1930,7 +1998,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `explosion/gha-cibuildwheel/.github/workflows/cibuildwheel.yml@3b35a93e25c8b4556ce1122e2adde14e562e5405`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -1977,7 +2045,7 @@
    "workflow_url": "https://github.com/dbt-labs/dbt-extractor/blob/322e4c59b2b7b5058f315fda27fa0a007f9088b2/.github/workflows/release.yml",
    "job": "macos",
    "change": "manual",
-   "summary": "PyO3's `abi3-py39` feature (Cargo.toml) builds one abi3 wheel, which free-threaded Python can't use; PyO3 ignores the abi3 setting (with a warning) when it builds for a free-threaded interpreter, so a separate 3.14t build gives a cp314t wheel next to it",
+   "summary": "PyO3 is 0.24.1 (Cargo.toml): free-threaded builds need PyO3 0.23 or later, and Python 3.14 needs 0.25 or later, so update it to 0.25 or later first, then add a 3.14t interpreter to the maturin build",
    "notes": [
     "open pull request #144 isn't counted: a bot's sync",
     "open pull request #129 isn't counted: a bot's sync"
@@ -1991,6 +2059,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 144,
+     "draft": false,
      "relevant": false
     },
     {
@@ -1999,6 +2068,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 129,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -2044,7 +2114,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `bazel-contrib/publish-to-bcr/.github/workflows/publish.yaml@v0.2.2`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -2055,6 +2125,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 603,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -2149,9 +2220,9 @@
    "change": "custom",
    "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
-    "open pull request #2803 isn't counted: it doesn't change the wheel build",
     "a pull request about free-threading was closed without merging (#2683): find out why before proposing another",
-    "a pull request about free-threading was closed without merging (#2395): find out why before proposing another"
+    "a pull request about free-threading was closed without merging (#2395): find out why before proposing another",
+    "open pull request #2803 isn't counted: it doesn't change a file the wheel build uses (only tests, docs or other code)"
    ],
    "diff": null,
    "evidence": [],
@@ -2162,6 +2233,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 2803,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2169,14 +2241,16 @@
      "url": "https://github.com/mhammond/pywin32/pull/2683",
      "state": "closed",
      "kind": "pull request",
-     "number": 2683
+     "number": 2683,
+     "draft": true
     },
     {
      "title": "test free-threaded builds",
      "url": "https://github.com/mhammond/pywin32/pull/2395",
      "state": "closed",
      "kind": "pull request",
-     "number": 2395
+     "number": 2395,
+     "draft": true
     }
    ],
    "lab": {
@@ -2205,13 +2279,14 @@
    "change": "custom",
    "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
+    "open pull request #66941 isn't counted: its title is about another Python version (3.13 or 3.15), not 3.14",
     "open pull request #64858 isn't counted: a bot's sync",
     "open pull request #64851 isn't counted: a bot's sync",
     "open pull request #64850 isn't counted: a bot's sync",
     "open pull request #64227 isn't counted: a bot's sync",
     "open pull request #64226 isn't counted: a bot's sync",
     "open pull request #62285 isn't counted: a bot's sync",
-    "open pull request #61102 isn't counted: it doesn't change the wheel build"
+    "open pull request #61102 isn't counted: it's a draft"
    ],
    "diff": null,
    "evidence": [],
@@ -2222,7 +2297,8 @@
      "state": "open",
      "kind": "pull request",
      "number": 66941,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "Bump torch from 2.7.0 to 2.13.0 in /ci/raydepsets/tests/test_data",
@@ -2230,6 +2306,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 64858,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2238,6 +2315,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 64851,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2246,6 +2324,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 64850,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2254,6 +2333,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 64227,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2262,6 +2342,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 64226,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2270,6 +2351,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 62285,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2278,6 +2360,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 61102,
+     "draft": true,
      "relevant": false
     }
    ],
@@ -2285,7 +2368,7 @@
     "3.14t linux-x86_64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 1005,
@@ -2307,9 +2390,9 @@
    "change": "manual",
    "summary": "PyO3's `abi3-py310` feature (Cargo.toml) builds one abi3 wheel, which free-threaded Python can't use; PyO3 ignores the abi3 setting (with a warning) when it builds for a free-threaded interpreter, so a separate 3.14t build gives a cp314t wheel next to it",
    "notes": [
+    "a pull request about free-threading was merged (#1517): check what it changed",
     "open pull request #1699 isn't counted: a bot's sync",
-    "open pull request #1674 isn't counted: a bot's sync",
-    "a pull request about free-threading was merged (#1517): check what it changed"
+    "open pull request #1674 isn't counted: a bot's sync"
    ],
    "diff": null,
    "evidence": [],
@@ -2320,6 +2403,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1699,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2328,6 +2412,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1674,
+     "draft": false,
      "relevant": false
     },
     {
@@ -2335,7 +2420,8 @@
      "url": "https://github.com/osprey-oss/deptry/pull/1517",
      "state": "merged",
      "kind": "pull request",
-     "number": 1517
+     "number": 1517,
+     "draft": false
     }
    ],
    "lab": {
@@ -2380,7 +2466,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -2429,6 +2515,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1222,
+     "draft": false,
      "relevant": true
     },
     {
@@ -2437,6 +2524,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1199,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -2531,7 +2619,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
     "a pull request about free-threading was closed without merging (#341): find out why before proposing another"
    ],
@@ -2543,7 +2631,8 @@
      "url": "https://github.com/tree-sitter/tree-sitter-python/pull/341",
      "state": "closed",
      "kind": "pull request",
-     "number": 341
+     "number": 341,
+     "draft": false
     }
    ],
    "lab": {
@@ -2570,7 +2659,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -2628,7 +2717,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
     "open pull request #340 isn't counted: only its description mentions free-threading"
    ],
@@ -2641,6 +2730,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 340,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -2681,6 +2771,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 494,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -2877,8 +2968,8 @@
    "workflow": null,
    "workflow_url": null,
    "job": null,
-   "change": "not-linked",
-   "summary": "PyPI's project URLs don't link a GitHub repo for it",
+   "change": "not-checked",
+   "summary": "PyPI's project URLs link the GitHub repo PrefectHQ/burner-redis, which isn't public (GitHub answers 404), so none was read",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -2887,7 +2978,7 @@
     "3.14t linux-x86_64": null,
     "3.14t win-arm64": null
    },
-   "status": "not-linked"
+   "status": "not-checked"
   },
   {
    "rank": 1286,
@@ -2936,7 +3027,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3034,6 +3125,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 1051,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3061,7 +3153,7 @@
    "workflow_url": "https://github.com/chroma-core/chroma/blob/de23e66316caa9edbc571427c9d9e617a8abf458/.github/workflows/_build_release_pypi.yml",
    "job": "build",
    "change": "manual",
-   "summary": "PyO3's `abi3-py39` feature (rust/python_bindings/Cargo.toml) builds one abi3 wheel, which free-threaded Python can't use; PyO3 ignores the abi3 setting (with a warning) when it builds for a free-threaded interpreter, so a separate 3.14t build gives a cp314t wheel next to it",
+   "summary": "PyO3 is 0.24.1 (rust/python_bindings/Cargo.toml): free-threaded builds need PyO3 0.23 or later, and Python 3.14 needs 0.25 or later, so update it to 0.25 or later first, then add a 3.14t interpreter to the maturin build",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3108,7 +3200,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3119,6 +3211,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 226,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3146,7 +3239,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3225,7 +3318,9 @@
    "job": null,
    "change": "custom",
    "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
-   "notes": [],
+   "notes": [
+    "open pull request #4961 isn't counted: its title is about another Python version (3.13 or 3.15), not 3.14"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -3235,7 +3330,8 @@
      "state": "open",
      "kind": "pull request",
      "number": 4961,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     }
    ],
    "lab": {
@@ -3260,7 +3356,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
     }
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 1443,
@@ -3280,7 +3376,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3309,7 +3405,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3320,6 +3416,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 310,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3423,8 +3520,10 @@
    "workflow_url": "https://github.com/WojciechMula/pyahocorasick/blob/4e28d29898f1019d9706485b2a06026466814d9d/.github/workflows/pypi-release.yml",
    "job": "build-wheels",
    "change": "manual",
-   "summary": "CIBW_BUILD is set from a workflow expression (`${{ matrix.build }}`), so this check can't read which builds it selects",
-   "notes": [],
+   "summary": "the build selection of job `build-wheels` in .github/workflows/pypi-release.yml (build `cp{310,311,312,313,314}-* cp{310,311,312,313,314}-* cp{310,311,312,313,314}-* cp{310,311,312,313,314}-* cp{310,311,312,313,314}-*`, skip `-`) leaves out every cp314t build: it must allow `cp314t-*`",
+   "notes": [
+    "open pull request #232 isn't counted: its title is about another Python version (3.13 or 3.15), not 3.14"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -3434,7 +3533,8 @@
      "state": "open",
      "kind": "pull request",
      "number": 232,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     }
    ],
    "lab": {
@@ -3459,7 +3559,7 @@
      "log": "https://github.com/wheelgap/tracker/actions/runs/46164980387"
     }
    },
-   "status": "proposed"
+   "status": "manual"
   },
   {
    "rank": 1566,
@@ -3479,7 +3579,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3566,6 +3666,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 176,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3674,6 +3775,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 175,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -3710,9 +3812,9 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
-    "open pull request #380 isn't counted: it doesn't change the wheel build"
+    "open pull request #380 isn't counted: its title is about another Python version (3.13 or 3.15), not 3.14"
    ],
    "diff": null,
    "evidence": [],
@@ -3723,6 +3825,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 380,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -3750,7 +3853,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `xberg-io/actions/.github/workflows/reusable-check-registries.yml@v1`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3821,6 +3924,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 203,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -3886,7 +3990,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -3897,6 +4001,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 286,
+     "draft": false,
      "relevant": true
     }
    ],
@@ -3924,7 +4029,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4123,22 +4228,22 @@
    "pushed_at": "2026-11-24T12:56:14Z",
    "subdir": ".",
    "builder": "cibuildwheel",
-   "builder_version": "unpinned",
+   "builder_version": null,
    "needs_builder": null,
    "workflow": ".github/workflows/build.yml",
    "workflow_url": "https://github.com/aiortc/pylsqpack/blob/2b08e45005b05be23d9590701406c7a08e83af95/.github/workflows/build.yml",
    "job": "package-wheel",
-   "change": "diff",
-   "summary": "remove `cp3??t-*` from the cibuildwheel skip setting (.github/workflows/build.yml); an unpinned cibuildwheel then builds 3.14t by default",
+   "change": "manual",
+   "summary": "setup.py line 21 declares the limited API (`define_macros=[(\"Py_LIMITED_API\", \"0x030A0000\")],`) with no Py_GIL_DISABLED check, and the free-threaded build doesn't support the limited API: turn it off for free-threaded builds (a Py_GIL_DISABLED check), as PyO3 does for abi3, then remove `cp3??t-*` from the cibuildwheel skip setting",
    "notes": [],
-   "diff": "--- a/.github/workflows/build.yml\n+++ b/.github/workflows/build.yml\n@@ -57,7 +57,6 @@\n         shell: bash\n         env:\n           CIBW_ARCHS: ${{ matrix.arch }}\n-          CIBW_SKIP: 'cp3??t-*'\n           CIBW_TEST_COMMAND: python -m unittest discover -s {project}/tests\n         run: |\n           pip install cibuildwheel\n",
+   "diff": null,
    "evidence": [],
    "related": [],
    "lab": {
     "3.14t linux-x86_64": null,
     "3.14t win-arm64": null
    },
-   "status": "ready-untested"
+   "status": "manual"
   },
   {
    "rank": 2031,
@@ -4190,24 +4295,22 @@
    "pushed_at": "2026-11-27T09:27:04Z",
    "subdir": ".",
    "builder": "cibuildwheel",
-   "builder_version": "unpinned",
+   "builder_version": null,
    "needs_builder": null,
    "workflow": ".github/workflows/build.yml",
    "workflow_url": "https://github.com/aiortc/aioquic/blob/61b4f6ebeed3007eaca6df765df688eeb255632d/.github/workflows/build.yml",
    "job": "package-wheel",
-   "change": "diff",
-   "summary": "remove `cp3??t-*` from the cibuildwheel skip setting (.github/workflows/build.yml); an unpinned cibuildwheel then builds 3.14t by default",
-   "notes": [
-    "a comment there says `# The limited API is not available on free-threaded builds.`: check why first"
-   ],
-   "diff": "--- a/.github/workflows/build.yml\n+++ b/.github/workflows/build.yml\n@@ -55,7 +55,6 @@\n           CIBW_ARCHS: ${{ matrix.arch }}\n           CIBW_ENVIRONMENT: AIOQUIC_SKIP_TESTS=ipv6,loss\n           # The limited API is not available on free-threaded builds.\n-          CIBW_SKIP: 'cp3??t-*'\n           CIBW_TEST_COMMAND: python -m unittest discover -t {project} -s {project}/tests\n           # There are no binary wheels for cryptography on 32-bit platforms,\n           # Intel macOS or Windows ARM64.\n",
+   "change": "manual",
+   "summary": "setup.py line 17 declares the limited API (`define_macros=[(\"Py_LIMITED_API\", \"0x030A0000\")],`) with no Py_GIL_DISABLED check, and the free-threaded build doesn't support the limited API: turn it off for free-threaded builds (a Py_GIL_DISABLED check), as PyO3 does for abi3, then remove `cp3??t-*` from the cibuildwheel skip setting",
+   "notes": [],
+   "diff": null,
    "evidence": [],
    "related": [],
    "lab": {
     "3.14t linux-x86_64": null,
     "3.14t win-arm64": null
    },
-   "status": "ready-untested"
+   "status": "manual"
   },
   {
    "rank": 2055,
@@ -4229,9 +4332,9 @@
    "change": "manual",
    "summary": "several jobs build wheels and need different changes: maturin-action's args in job `linux` in .github/workflows/build_wheels.yml use a workflow expression (`--release --out dist --interpreter ${{ matrix.platform.interpreter }}`), so this check can't read which interpreters it builds for; maturin-action's args in job `windows` in .github/workflows/build_wheels.yml use a workflow expression (`--release --out dist --interpreter ${{ matrix.platform.interpreter }}`), so this check can't read which interpreters it builds for; maturin-action's args in job `macos` in .github/workflows/build_wheels.ym…",
    "notes": [
-    "open pull request #266 isn't counted: only its description mentions free-threading",
     "a pull request about free-threading was merged (#250): check what it changed",
-    "a pull request about free-threading was merged (#249): check what it changed"
+    "a pull request about free-threading was merged (#249): check what it changed",
+    "open pull request #266 isn't counted: only its description mentions free-threading"
    ],
    "diff": null,
    "evidence": [],
@@ -4242,6 +4345,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 266,
+     "draft": false,
      "relevant": false
     },
     {
@@ -4249,14 +4353,16 @@
      "url": "https://github.com/dottxt-ai/outlines-core/pull/250",
      "state": "merged",
      "kind": "pull request",
-     "number": 250
+     "number": 250,
+     "draft": false
     },
     {
      "title": "Preliminary support for the free-threaded build",
      "url": "https://github.com/dottxt-ai/outlines-core/pull/249",
      "state": "merged",
      "kind": "pull request",
-     "number": 249
+     "number": 249,
+     "draft": false
     }
    ],
    "lab": {
@@ -4401,7 +4507,7 @@
    "workflow_url": null,
    "job": null,
    "change": "manual",
-   "summary": "several jobs build wheels and need different changes: by its build and skip settings, job `build_wheel_linux_aarch64_musllinux` in .github/workflows/build.yml doesn't build CPython 3.14 (build `*-musllinux_aarch64`, skip `*t-*`), so the 3.14 wheels come from somewhere this check doesn't read; CIBW_BUILD is set from a workflow expression (`*-${{ matrix.wheel_arch }}`), so this check can't read which builds it selects; job `build_wheel_linux` in .github/workflows/build.yml: remove `*t-*` from the cibuildwheel skip setting (.github/workflows/build.yml); cibuildwheel v4.3.5 then builds 3.14t by d…",
+   "summary": "several jobs build wheels and need different changes: setup.py line 942 declares the limited API (`macros.append((\"Py_LIMITED_API\", \"0x03090000\"))`) with no Py_GIL_DISABLED check, and the free-threaded build doesn't support the limited API: turn it off for free-threaded builds (a Py_GIL_DISABLED check), as PyO3 does for abi3, then remove `*t-*` from the cibuildwheel skip setting; setup.py line 942 declares the limited API (`macros.append((\"Py_LIMITED_API\", \"0x03090000\"))`) with no Py_GIL_DISABLED check, and the free-threaded build doesn't support the limited API: turn it off for free-threaded…",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4459,13 +4565,13 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `OpenAstronomy/github-actions-workflows/.github/workflows/publish.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884`, which this check doesn't read",
+   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the workflow that publishes to PyPI calls the reusable workflow `OpenAstronomy/github-actions-workflows/.github/workflows/publish.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884`, which this check doesn't read",
    "notes": [
-    "open pull request #20669 isn't counted: it doesn't change the wheel build",
-    "open pull request #20668 isn't counted: it doesn't change the wheel build",
-    "open pull request #20471 isn't counted: it doesn't change the wheel build",
     "a pull request about free-threading was merged (#20080): check what it changed",
-    "a pull request about free-threading was merged (#19861): check what it changed"
+    "a pull request about free-threading was merged (#19861): check what it changed",
+    "open pull request #20669 isn't counted: it doesn't change a file the wheel build uses (only tests, docs or other code)",
+    "open pull request #20668 isn't counted: it doesn't change a file the wheel build uses (only tests, docs or other code)",
+    "open pull request #20471 isn't counted: it's a draft"
    ],
    "diff": null,
    "evidence": [],
@@ -4476,6 +4582,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 20669,
+     "draft": false,
      "relevant": false
     },
     {
@@ -4484,6 +4591,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 20668,
+     "draft": false,
      "relevant": false
     },
     {
@@ -4492,6 +4600,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 20471,
+     "draft": true,
      "relevant": false
     },
     {
@@ -4499,14 +4608,16 @@
      "url": "https://github.com/astropy/astropy/pull/20080",
      "state": "merged",
      "kind": "pull request",
-     "number": 20080
+     "number": 20080,
+     "draft": false
     },
     {
      "title": "Enable context-aware warnings for the freethreaded CI run",
      "url": "https://github.com/astropy/astropy/pull/19861",
      "state": "merged",
      "kind": "pull request",
-     "number": 19861
+     "number": 19861,
+     "draft": false
     }
    ],
    "lab": {
@@ -4533,7 +4644,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4581,7 +4692,8 @@
      "url": "https://github.com/jnwatson/py-lmdb/pull/511",
      "state": "merged",
      "kind": "pull request",
-     "number": 511
+     "number": 511,
+     "draft": false
     }
    ],
    "lab": {
@@ -4637,9 +4749,10 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `OpenAstronomy/github-actions-workflows/.github/workflows/publish.yml@8d5ad7efc8e84a051639373f6ea0d10441eafee1`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
-    "a pull request about free-threading was merged (#158): check what it changed"
+    "a pull request about free-threading was merged (#158): check what it changed",
+    "open pull request #215 isn't counted: it doesn't change a file the wheel build uses (only tests, docs or other code)"
    ],
    "diff": null,
    "evidence": [],
@@ -4650,21 +4763,23 @@
      "state": "open",
      "kind": "pull request",
      "number": 215,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     },
     {
      "title": "BLD: automatically detect if in freethread build of Python",
      "url": "https://github.com/liberfa/pyerfa/pull/158",
      "state": "merged",
      "kind": "pull request",
-     "number": 158
+     "number": 158,
+     "draft": false
     }
    ],
    "lab": {
     "3.14t linux-x86_64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "custom"
   },
   {
    "rank": 2350,
@@ -4800,7 +4915,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4859,7 +4974,9 @@
    "job": null,
    "change": "manual",
    "summary": "several jobs build wheels and need different changes: add 3.14t to the interpreters maturin-action builds in job `macos` in .github/workflows/publish.yml (`-i 3.11`), and install it with actions/setup-python on non-Linux runners; add 3.14t to the interpreters maturin-action builds in job `windows` in .github/workflows/publish.yml (`-i 3.11`), and install it with actions/setup-python on non-Linux runners; add 3.14t to the interpreters maturin-action builds in job `linux-cross` in .github/workflows/publish.yml (`-i 3.11`)",
-   "notes": [],
+   "notes": [
+    "open pull request #310 isn't counted: it doesn't change a file the wheel build uses (only tests, docs or other code)"
+   ],
    "diff": null,
    "evidence": [],
    "related": [
@@ -4869,14 +4986,15 @@
      "state": "open",
      "kind": "pull request",
      "number": 310,
-     "relevant": true
+     "draft": false,
+     "relevant": false
     }
    ],
    "lab": {
     "3.14t linux-x86_64": null,
     "3.14t win-arm64": null
    },
-   "status": "proposed"
+   "status": "manual"
   },
   {
    "rank": 2400,
@@ -4909,6 +5027,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 184,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -4965,7 +5084,7 @@
    "workflow_url": "https://github.com/Stranger6667/css-inline/blob/939edbc03ba54cc01ab324cff25542e098122140/.github/workflows/python-release.yml",
    "job": "pyodide",
    "change": "manual",
-   "summary": "CIBW_BUILD is set from a workflow expression (`${{ matrix.build }}`), so this check can't read which builds it selects",
+   "summary": "the build selection of job `pyodide` in .github/workflows/python-release.yml (build `cp313-* cp314-*`, skip `-`) leaves out every cp314t build: it must allow `cp314t-*`",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -4994,7 +5113,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `mhils/workflows/.github/workflows/python-deploy.yml@589b2878317d2d57c315c5825f9a1cfe9c76a7c3`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [
     "PyPI doesn't link this repo; it's from the tracker's hand-checked list"
    ],
@@ -5025,7 +5144,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -5067,6 +5186,7 @@
      "state": "open",
      "kind": "pull request",
      "number": 31,
+     "draft": false,
      "relevant": false
     }
    ],
@@ -5123,7 +5243,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -5239,7 +5359,7 @@
    "workflow_url": null,
    "job": null,
    "change": "custom",
-   "summary": "custom build: no job here runs cibuildwheel or maturin-action itself; the wheels may come from the reusable workflow `tree-sitter/workflows/.github/workflows/release.yml@main`, which this check doesn't read",
+   "summary": "custom build: no job in these GitHub Actions workflows runs cibuildwheel or maturin-action, so the wheels are built another way",
    "notes": [],
    "diff": null,
    "evidence": [],
@@ -5268,7 +5388,7 @@
    "workflow_url": "https://github.com/harfbuzz/uharfbuzz/blob/e08a4a74813d9b737989942b99f2097a887bab93/.github/workflows/ci.yml",
    "job": "build",
    "change": "manual",
-   "summary": "remove `cp3??t-*` from the cibuildwheel skip setting (pyproject.toml; no diff: the skip list in pyproject.toml doesn't have one pattern per line)",
+   "summary": "setup.py line 70 declares the limited API (`define_macros.append((\"Py_LIMITED_API\", limited_api_min_version))`) with no Py_GIL_DISABLED check, and the free-threaded build doesn't support the limited API: turn it off for free-threaded builds (a Py_GIL_DISABLED check), as PyO3 does for abi3, then remove `cp3??t-*` from the cibuildwheel skip setting",
    "notes": [],
    "diff": null,
    "evidence": [],

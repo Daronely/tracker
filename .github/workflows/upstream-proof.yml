@@ -11,9 +11,9 @@ name: Upstream proof
 # - freethreaded: the same on ubuntu-24.04 with `--platform linux --archs x86_64`, for free-threaded CPython 3.14
 #   only (CIBW_BUILD=cp314t-*). cibuildwheel 4 builds 3.14t by default and refuses the old `cpython-freethreading`
 #   enable group, so that one word is left out of the project's CIBW_ENABLE and the rest is kept. Then, in the same
-#   job, the cp314t wheel is installed into a free-threaded 3.14t interpreter with PYTHON_GIL unset, its modules are
-#   imported as the build lab does, and the result records whether the GIL was enabled after the import (and which
-#   module CPython's warning names). The evidence behind /platforms/free-threaded/.
+#   job, the cp314t wheel is installed into a free-threaded 3.14t interpreter with PYTHON_GIL unset, its top modules
+#   are imported as the build lab does and then each extension module in a fresh interpreter, and the result
+#   records how many extension modules imported, whether any import enabled the GIL, and which module did. The evidence behind /platforms/free-threaded/.
 #
 # The result says whether the wheels built and whether the project's own tests ran and passed.
 #
@@ -170,8 +170,9 @@ jobs:
              of the project's CIBW_ENABLE (cibuildwheel 4 builds 3.14t by default and refuses that group); the rest is kept.
           2. Run cibuildwheel for the target with those settings in a copy of this process's environment, never the job's.
           3. For freethreaded, install the cp314t wheel it built into a fresh venv of the free-threaded 3.14t interpreter
-             (FT_PYTHON), with PYTHON_GIL unset, and import its modules as the wheelgap build lab does (the same IMPORT_CHECK),
-             recording whether the GIL was enabled after the imports and which module CPython's warning names.
+             (FT_PYTHON), with PYTHON_GIL unset, and import its top modules, then each extension module in a fresh
+             interpreter, with the wheelgap build lab's IMPORT_CHECK: how many extension modules imported, whether any
+             import enabled the GIL, and which module did.
           4. Write result.json.
           """
           import json
@@ -433,11 +434,14 @@ jobs:
 
 
           def gil_check(wheels, ft_python, work):
-              """(import_check, gil_enabled_after_import, gil_module) for the cp314t wheel: install it with its dependencies
-              into a fresh venv of the free-threaded interpreter, with PYTHON_GIL unset, then import its shallowest modules and
-              its extension modules (each in a fresh interpreter), as the build lab does. import_check is "ok", "failed",
-              "install failed" or "nothing to import"; the GIL fields are null unless it's "ok" and the wheel has an
-              extension module."""
+              """(import_check, gil_enabled_after_import, gil_module, extensions_total, extensions_checked) for the cp314t
+              wheel: install it with its dependencies into a fresh venv of the free-threaded interpreter, with PYTHON_GIL
+              unset; import its shallowest modules, then each extension module in a fresh interpreter of its own, with the
+              build lab's IMPORT_CHECK. extensions_total counts the extension modules it ships (test helpers left out, at most
+              MAX_EXTENSIONS), extensions_checked those that imported (an excused failure, such as an optional dependency that
+              isn't installed, leaves one unchecked). import_check is "ok", "failed", "install failed" or "nothing to import".
+              The GIL is reported only after a good import of at least one extension module: true if any import enabled it
+              (gil_module: the module CPython's warning names, else the one whose import enabled it), false if none did."""
               env = {k: v for k, v in os.environ.items() if k != "PYTHON_GIL"}
               env.update(PIP_DISABLE_PIP_VERSION_CHECK="1", PIP_NO_INPUT="1")
               ours = sorted((w for w in wheels if TARGETS["freethreaded"]["wheel"].search(w.name)),
@@ -453,38 +457,50 @@ jobs:
                   done = subprocess.run([python, "-m", "pip", "install", "--no-cache-dir", str(ours[0])], capture_output=True,
                                         text=True, errors="replace", env=env, timeout=INSTALL_TIMEOUT)
               except subprocess.TimeoutExpired:
-                  return "install failed", None, None
+                  return "install failed", None, None, None, None
               print((done.stdout + done.stderr)[-3000:])
               if done.returncode != 0:
-                  return "install failed", None, None
-              modules, extension_modules, extensions = wheel_modules(ours[0])
+                  return "install failed", None, None, None, None
+              modules, extension_modules, _ = wheel_modules(ours[0])
               if not modules:
-                  return "nothing to import", None, None
+                  return "nothing to import", None, None, None, None
               names = work / "wheel-modules.json"
               names.write_text(json.dumps(wheel_names(ours[0])), encoding="utf-8")
-              answers = []
-              for mode, wanted in (("top", modules), ("extensions", extension_modules)):
-                  if mode == "extensions" and not extensions:
-                      break
+
+              def check(mode, wanted):
+                  """One fresh interpreter's answer, or None when the import failed."""
                   try:
                       c = subprocess.run([python, "-c", IMPORT_CHECK, mode, str(names), *wanted], capture_output=True, text=True,
                                          errors="replace", env=env, timeout=IMPORT_TIMEOUT, cwd=work)
                   except subprocess.TimeoutExpired:
-                      return "failed", None, None
+                      return None
                   line = next((ln for ln in reversed(c.stdout.splitlines()) if ln.startswith("WHEELGAP-LAB ")), None)
                   print((c.stdout + c.stderr)[-3000:])
                   try:
                       answer = json.loads(line.removeprefix("WHEELGAP-LAB ")) if line else None
                   except ValueError:
                       answer = None
-                  if c.returncode != 0 or not isinstance(answer, dict) or not answer.get("loaded"):
-                      return "failed", None, None
-                  answers.append(answer)
-              if not extensions:
-                  return "ok", None, None
-              on = [a for a in answers if a.get("gil_enabled")]
-              module = next((a["module"] for a in on if isinstance(a.get("module"), str)), None)
-              return "ok", bool(on), module if on and module and GIL_MODULE.fullmatch(module) else None
+                  ok = c.returncode == 0 and isinstance(answer, dict) and isinstance(answer.get("loaded"), list)
+                  return answer if ok else None
+
+              total = len(extension_modules)
+              top = check("top", modules)
+              if top is None or not top["loaded"]:
+                  return "failed", None, None, total, 0
+              on = [top.get("module") or "?"] if top.get("gil_enabled") else []
+              checked = 0
+              for module in extension_modules:
+                  answer = check("extensions", [module])
+                  if answer is None:
+                      return "failed", None, None, total, checked
+                  if module in answer["loaded"]:
+                      checked += 1
+                      if answer.get("gil_enabled"):
+                          on.append(answer.get("module") or module)
+              if not checked:
+                  return "ok", None, None, total, 0
+              named = next((m for m in on if isinstance(m, str) and GIL_MODULE.fullmatch(m)), None)
+              return "ok", bool(on), named, total, checked
 
 
           def main():
@@ -522,10 +538,11 @@ jobs:
               summaries = [line for line in plain if SUMMARY.fullmatch(line)]
               built = outcome(code, log, wheels, target)
               count = sum(1 for w in wheels if spec["wheel"].search(w))
-              checked, gil, gil_module = None, None, None
+              checked, gil, gil_module, total, imported = None, None, None, None, None
               if target == "freethreaded" and built == "built":
                   work = Path(tempfile.mkdtemp(prefix="gil-check-"))
-                  checked, gil, gil_module = gil_check([p.resolve() for p in found], os.environ["FT_PYTHON"], work)
+                  checked, gil, gil_module, total, imported = gil_check(
+                      [p.resolve() for p in found], os.environ["FT_PYTHON"], work)
               result = {
                   "schema": 1,
                   "target": target,
@@ -552,6 +569,9 @@ jobs:
                   "import_check": checked,
                   "gil_enabled_after_import": gil,
                   "gil_module": gil_module,
+                  # The extension modules the wheel ships, and how many of them imported (and so were measured).
+                  "extensions_total": total,
+                  "extensions_checked": imported,
               }
               pathlib.Path("result.json").write_text(json.dumps(result))
               print(json.dumps(result, indent=1))
