@@ -67,8 +67,9 @@ jobs:
       - name: Commit only data/timeline.json, retrying if main moved
         run: |
           # The artifact comes from a job that ran third-party code: commit it only if it has the shape
-          # build_timeline.py writes (standard library check, size cap). Otherwise the committed one stays.
-          python3 scripts/build_timeline.py check timeline/timeline.json
+          # build_timeline.py writes (standard library check, size cap) and is plausible next to the committed
+          # one (enough months and packages, no share moving more than 15 points). Otherwise the committed one stays.
+          python3 scripts/build_timeline.py check timeline/timeline.json --against data/timeline.json
           cp timeline/timeline.json data/timeline.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

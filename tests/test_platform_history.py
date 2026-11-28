@@ -40,22 +40,32 @@ def project(name, releases):
 class TagTests(unittest.TestCase):
     def test_universal2_counts_for_both_macs(self):
         self.assertEqual(
-            flags("a-1.0-cp312-cp312-macosx_10_9_universal2.whl"), {"compiled", "intel_mac", "apple_silicon"}
+            flags("a-1.0-cp312-cp312-macosx_10_9_universal2.whl"),
+            {"compiled", "extension", "intel_mac", "apple_silicon"},
         )
-        self.assertEqual(flags("a-1.0-cp312-cp312-macosx_10_9_x86_64.whl"), {"compiled", "intel_mac"})
-        self.assertEqual(flags("a-1.0-cp312-cp312-macosx_11_0_arm64.whl"), {"compiled", "apple_silicon"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-macosx_10_9_x86_64.whl"), {"compiled", "extension", "intel_mac"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-macosx_11_0_arm64.whl"), {"compiled", "extension", "apple_silicon"})
 
     def test_free_threaded_abis(self):
         self.assertEqual(
-            flags("a-1.0-cp313-cp313t-manylinux_2_17_x86_64.whl"), {"compiled", "linux_x86_64", "freethreaded"}
+            flags("a-1.0-cp313-cp313t-manylinux_2_17_x86_64.whl"),
+            {"compiled", "extension", "linux_x86_64", "freethreaded"},
         )
         self.assertIn("freethreaded", flags("a-1.0-cp315-abi3t-win_amd64.whl"))
         self.assertNotIn("freethreaded", flags("a-1.0-cp313-cp313-win_amd64.whl"))
         self.assertNotIn("freethreaded", flags("a-1.0-cp39-abi3-win_amd64.whl"))
         self.assertNotIn("freethreaded", flags("a-1.0-py3-none-any.whl"))  # pure: no platform, no ABI
 
+    def test_abi_none_platform_wheels_are_compiled_but_not_extensions(self):
+        # ruff, ninja, CUDA libraries: an executable or a shared library, which free-threaded Python installs as is.
+        self.assertEqual(flags("ruff-0.14.0-py3-none-manylinux_2_17_x86_64.whl"), {"compiled", "linux_x86_64"})
+        self.assertEqual(flags("ninja-1.13.0-py3-none-win_arm64.whl"), {"compiled", "win_arm64"})
+        for name in ("a-1.0-cp38-cp38-win_amd64.whl", "a-1.0-cp37-cp37m-win_amd64.whl", "a-1.0-cp39-abi3-win_amd64.whl",
+                     "a-1.0-cp315-abi3t-win_amd64.whl", "a-1.0-cp314-cp314t-win_amd64.whl"):  # fmt: skip
+            self.assertIn("extension", flags(name), name)
+
     def test_abi3_and_its_pythons(self):
-        self.assertEqual(flags("a-1.0-cp39-abi3-win_arm64.whl"), {"compiled", "win_arm64"})
+        self.assertEqual(flags("a-1.0-cp39-abi3-win_arm64.whl"), {"compiled", "extension", "win_arm64"})
         self.assertEqual(build_timeline.python_label("cp39", "abi3"), "3.9+")
         self.assertEqual(build_timeline.python_label("cp315", "abi3t"), "3.15t+")
         self.assertEqual(build_timeline.python_label("cp313", "cp313t"), "3.13t")
@@ -64,16 +74,16 @@ class TagTests(unittest.TestCase):
         self.assertIsNone(build_timeline.python_label("pp310", "pypy310_pp73"))
 
     def test_musllinux_is_not_manylinux(self):
-        self.assertEqual(flags("a-1.0-cp312-cp312-musllinux_1_2_aarch64.whl"), {"compiled"})
-        self.assertEqual(flags("a-1.0-cp312-cp312-musllinux_1_2_x86_64.whl"), {"compiled", "musl_x86_64"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-musllinux_1_2_aarch64.whl"), {"compiled", "extension"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-musllinux_1_2_x86_64.whl"), {"compiled", "extension", "musl_x86_64"})
         both = "a-1.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
-        self.assertEqual(flags(both), {"compiled", "linux_aarch64"})
-        self.assertEqual(flags("a-1.0-cp312-cp312-manylinux1_x86_64.whl"), {"compiled", "linux_x86_64"})
+        self.assertEqual(flags(both), {"compiled", "extension", "linux_aarch64"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-manylinux1_x86_64.whl"), {"compiled", "extension", "linux_x86_64"})
 
     def test_windows(self):
-        self.assertEqual(flags("a-1.0-cp312-cp312-win_arm64.whl"), {"compiled", "win_arm64"})
-        self.assertEqual(flags("a-1.0-cp312-cp312-win_amd64.whl"), {"compiled", "win_amd64"})
-        self.assertEqual(flags("a-1.0-cp312-cp312-win32.whl"), {"compiled"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-win_arm64.whl"), {"compiled", "extension", "win_arm64"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-win_amd64.whl"), {"compiled", "extension", "win_amd64"})
+        self.assertEqual(flags("a-1.0-cp312-cp312-win32.whl"), {"compiled", "extension"})
 
     def test_pure_sdist_and_invalid_names(self):
         self.assertEqual(flags("a-1.0-py3-none-any.whl"), {"any"})
@@ -91,7 +101,7 @@ class SnapshotTests(unittest.TestCase):
                             f("a-1.0-cp312-cp312-win_amd64.whl", "2024-01-31T23:59:59")]}  # fmt: skip
         version, january = self.snapshot(releases, dt.datetime(2024, 2, 1, tzinfo=UTC))
         self.assertEqual(version, "1.0")
-        self.assertEqual(january, {"compiled", "win_amd64"})
+        self.assertEqual(january, {"compiled", "extension", "win_amd64"})
         self.assertIn("win_arm64", self.snapshot(releases, dt.datetime(2024, 3, 1, tzinfo=UTC))[1])
 
     def test_a_release_counts_only_once_its_first_file_is_up(self):
@@ -132,8 +142,9 @@ class SnapshotTests(unittest.TestCase):
 
 
 def fixture_projects():
-    """Five packages: one that dropped Intel Mac (with an sdist), one that dropped it with no sdist, one that gained
-    win_arm64 in October, one that has had it since 2023, and one that never had it."""
+    """Eight packages: one that dropped Intel Mac (with an sdist), one that dropped it with no sdist, one that gained
+    win_arm64 in October, one that has had it since 2023, one that never had it, a tool with ABI-none wheels only, one
+    that dropped win_arm64, and one first released in October with a win_arm64 wheel."""
     return {
         "dropper": project("Dropper", {
             "1.0": [f("dropper-1.0.tar.gz", "2023-03-01"),
@@ -158,11 +169,24 @@ def fixture_projects():
         "never": project("never", {
             "1.0": [f("never-1.0.tar.gz", "2020-01-01"), f("never-1.0-cp38-cp38-manylinux1_x86_64.whl", "2020-01-01")],
         }),
+        "tool": project("tool", {
+            "1.0": [f("tool-1.0-py3-none-manylinux_2_17_x86_64.whl", "2024-03-01"),
+                    f("tool-1.0-py3-none-win_arm64.whl", "2024-03-01")],
+        }),
+        "lostarm": project("lostarm", {
+            "1.0": [f("lostarm-1.0-cp312-cp312-win_arm64.whl", "2025-02-01"),
+                    f("lostarm-1.0-cp312-cp312-win_amd64.whl", "2025-02-01")],
+            "2.0": [f("lostarm-2.0.tar.gz", "2026-09-01"), f("lostarm-2.0-cp312-cp312-win_amd64.whl", "2026-09-01")],
+        }),
+        "fresh": project("fresh", {
+            "1.0": [f("fresh-1.0-cp312-cp312-win_arm64.whl", "2026-10-10")],
+        }),
     }  # fmt: skip
 
 
 PACKAGES = [{"rank": 3, "name": "dropper"}, {"rank": 7, "name": "wheels-only"}, {"rank": 1, "name": "newcomer"},
-            {"rank": 9, "name": "veteran"}, {"rank": 4, "name": "never"}]  # fmt: skip
+            {"rank": 9, "name": "veteran"}, {"rank": 4, "name": "never"}, {"rank": 5, "name": "tool"},
+            {"rank": 6, "name": "lostarm"}, {"rank": 8, "name": "fresh"}]  # fmt: skip
 
 
 class ComputeTests(unittest.TestCase):
@@ -171,18 +195,22 @@ class ComputeTests(unittest.TestCase):
 
     def test_series_counts(self):
         series = {row["month"]: row for row in self.result["series"]}
-        self.assertEqual(self.result["packages"], 5)
+        self.assertEqual(self.result["packages"], 8)
         self.assertEqual(series["2019-12"]["compiled"], 0)
         self.assertEqual(series["2020-01"]["compiled"], 1)  # never, uploaded 2020-01-01
         last = series["2026-11"]
         self.assertEqual(last["as_of"], "2026-11-28T12:00:00+00:00")
-        self.assertEqual(last["compiled"], 5)
+        self.assertEqual((last["compiled"], last["extensions"]), (8, 7))  # tool's wheels aren't extensions
         self.assertEqual(
-            (last["intel_mac"], last["apple_silicon"], last["win_arm64"], last["freethreaded"]), (0, 1, 2, 1)
+            (last["intel_mac"], last["apple_silicon"], last["win_arm64"], last["freethreaded"]), (0, 1, 4, 1)
         )
+        self.assertAlmostEqual(build_timeline.share(last, "freethreaded"), 100 / 7)  # of the extensions
+        self.assertAlmostEqual(build_timeline.share(last, "win_arm64"), 50.0)  # of the compiled
+        self.assertIsNone(build_timeline.share(series["2019-12"], "win_arm64"))
         self.assertEqual(series["2023-06"]["intel_mac"], 2)  # dropper 1.0 and wheels-only 1.0
         self.assertEqual(series["2023-06"]["apple_silicon"], 1)  # universal2
-        self.assertEqual(series["2026-09"]["win_arm64"], 1)  # only veteran before newcomer 1.1
+        self.assertEqual(series["2026-09"]["win_arm64"], 2)  # veteran and tool, before newcomer 1.1 and fresh
+        self.assertEqual(series["2026-08"]["win_arm64"], 3)  # and lostarm 1.0, until 2.0 on 1 September
 
     def test_dropped_intel_mac(self):
         dropped = self.result["dropped"]["intel_mac"]
@@ -197,14 +225,22 @@ class ComputeTests(unittest.TestCase):
         self.assertFalse(dropped[1]["latest_has_apple_silicon"])
 
     def test_gained_and_missing_win_arm64(self):
+        # fresh has a win_arm64 wheel but no release on 1 August: a new project isn't a gain.
         self.assertEqual(self.result["gained"], {
             "since": "2026-08-01",
             "win_arm64": [{"name": "newcomer", "rank": 1, "first_version": "1.1", "month": "2026-10"}],
         })  # fmt: skip
         missing = self.result["missing"]["win_arm64"]
-        self.assertEqual([row["name"] for row in missing], ["dropper", "never", "wheels-only"])
+        self.assertEqual([row["name"] for row in missing], ["dropper", "never", "lostarm", "wheels-only"])
         self.assertEqual(missing[0], {"name": "dropper", "rank": 3, "latest_version": "2.0", "has_sdist": True,
-                                      "has_win_amd64": False})  # fmt: skip
+                                      "has_win_amd64": False, "last_win_arm64": None})  # fmt: skip
+        self.assertEqual(missing[2]["last_win_arm64"], "1.0")
+
+    def test_dropped_win_arm64(self):
+        self.assertEqual(self.result["dropped"]["win_arm64"], [{
+            "name": "lostarm", "rank": 6, "last_version": "1.0", "last_pythons": ["3.12"], "latest_version": "2.0",
+            "latest_has_sdist": True, "latest_has_win_amd64": True, "latest_has_any_wheel": False,
+        }])  # fmt: skip
 
     def test_missing_keeps_the_top_50(self):
         projects = {f"p{i}": project(f"p{i}", {"1.0": [f(f"p{i}-1.0-cp312-cp312-win_amd64.whl", "2024-01-01")]})
@@ -265,11 +301,61 @@ class BuildTests(unittest.TestCase):
         problems = build_timeline.check(broken)
         self.assertEqual(len(problems), 3, problems)
         broken = json.loads(json.dumps(timeline))
+        broken["series"][-1]["freethreaded"] = broken["series"][-1]["extensions"] + 1
+        self.assertEqual(build_timeline.check(broken), ["a series count is outside 0..its denominator"])
+        broken = json.loads(json.dumps(timeline))
+        del broken["series"][-1]["extensions"]
+        del broken["dropped"]["win_arm64"]
+        self.assertEqual(len(build_timeline.check(broken)), 2)
+        broken = json.loads(json.dumps(timeline))
         broken["series"].reverse()
         self.assertIn("series months aren't unique YYYY-MM, oldest first", build_timeline.check(broken))
         self.out.write_text("{not json", encoding="utf-8")
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(build_timeline.check_file(self.out), 1)
+
+    def test_check_against_the_committed_file(self):
+        timeline = build_timeline.build(self.coverage, self.cache, self.out, NOW)
+        self.assertEqual(build_timeline.check_against(timeline, timeline), [])
+        fail_closed = ["the committed timeline can't be read to compare against"]
+        self.assertEqual(build_timeline.check_against(timeline, None), fail_closed)
+        self.assertEqual(build_timeline.check_against(timeline, {"schema": 1}), fail_closed)
+
+        def changed(edit):
+            copy = json.loads(json.dumps(timeline))
+            edit(copy)
+            self.assertEqual(build_timeline.check(copy), [])
+            return copy
+
+        # An all-zero file with two months passes the shape check, but not this one.
+        zeros = changed(lambda t: t.update(series=[
+            {**row, "compiled": 0, "extensions": 0, **dict.fromkeys(build_timeline.KEYS, 0)} for row in t["series"][-2:]
+        ]))  # fmt: skip
+        problems = build_timeline.check_against(zeros, timeline)
+        self.assertIn(f"only 2 months, expected at least {build_timeline.MIN_MONTHS}", problems)
+        self.assertTrue(any("compiled packages, under 90%" in p for p in problems), problems)
+
+        more = changed(lambda t: t["series"][-1].update(compiled=100))
+        self.assertTrue(any(p.startswith("the latest month has 8 compiled") for p in build_timeline.check_against(
+            timeline, more)))  # fmt: skip
+        self.assertEqual(build_timeline.check_against(timeline, changed(lambda t: t.update(packages=100))),
+                         ["8 packages, under 95% of the committed 100"])  # fmt: skip
+        # win_arm64 in 2026-10: 4 of 8 (50%) here, 2 of 8 (25%) in the "committed" file: 25 points.
+        moved = changed(lambda t: next(r for r in t["series"] if r["month"] == "2026-10").update(win_arm64=2))
+        self.assertEqual(build_timeline.check_against(timeline, moved),
+                         ["win_arm64 in 2026-10 moved +25.0 points from the committed file"])  # fmt: skip
+        one_package = changed(lambda t: next(r for r in t["series"] if r["month"] == "2026-10").update(win_arm64=3))
+        self.assertEqual(build_timeline.check_against(timeline, one_package), [])  # 12.5 points is allowed
+
+        committed = self.root / "committed.json"
+        committed.write_text(json.dumps(timeline), encoding="utf-8")
+        self.assertEqual(build_timeline.main(["check", str(self.out), "--against", str(committed)]), 0)
+        self.out.write_text(json.dumps(zeros), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(build_timeline.main(["check", str(self.out), "--against", str(committed)]), 1)
+            self.assertEqual(build_timeline.main(["check", str(self.out), "--against", str(self.root / "none")]), 1)
+        self.assertIn("only 2 months", err.getvalue())
+        self.assertIn("can't be read to compare against", err.getvalue())
 
     def test_fetch_slims_and_skips_what_it_has(self):
         body = {"info": {"name": "Newcomer"}, "releases": {"1.1": [
@@ -349,20 +435,38 @@ class BuildTests(unittest.TestCase):
         ns = "{http://www.w3.org/2000/svg}"
         self.assertEqual(root.get("role"), "img")
         self.assertEqual(root.get("aria-labelledby"), "chart-title chart-desc")
-        self.assertTrue(root.find(f"{ns}title").text.startswith("Share of compiled packages with a wheel"))
-        self.assertIn("Windows on ARM", root.find(f"{ns}desc").text)
-        lines = [p.get("class") for p in root.iter(f"{ns}path") if "line" in p.get("class").split()]
-        self.assertEqual(lines, [f"line h-{key}" for key, _ in build_platform_history.LINES])
+        title = root.find(f"{ns}title").text
+        self.assertTrue(title.startswith("Share of compiled packages with a wheel"))
+        self.assertIn(build_platform_history.FREE_THREADED, title)
+        self.assertIn(build_platform_history.FREE_THREADED, root.find(f"{ns}desc").text)
+        lines = [p for p in root.iter(f"{ns}path") if "line" in p.get("class").split()]
+        self.assertEqual(
+            [p.get("class") for p in lines], [f"line h-{key}" for key, _, _ in build_platform_history.LINES]
+        )
         ends = ["".join(t.itertext()) for t in root.iter(f"{ns}text") if t.get("class") == "end"]
-        self.assertIn("Windows on ARM 40%", ends)  # newcomer and veteran, of the 5 compiled in Nov 2026
+        self.assertIn("Windows on ARM 50%", ends)  # 4 of the 8 compiled on 28 Nov 2026
+        self.assertIn("Free-threaded builds 14%of Python extension packages", ends)  # 1 of the 7 extension packages
+        # Year gridlines and points both sit at their dates: the 2021 line is at the point as of 1 January 2021.
+        verticals = {}
+        for line in root.iter(f"{ns}line"):
+            if line.get("x1") == line.get("x2"):
+                verticals[len(verticals) + 2019] = line.get("x1")
+        self.assertEqual(sorted(verticals), list(range(2019, 2027)))
+        self.assertEqual(verticals[2019], str(float(build_platform_history.LEFT)))
+        xs = {point.split(",")[0].lstrip("ML") for point in lines[0].get("d").split()}
+        self.assertIn(verticals[2021], xs)
+        self.assertIn(verticals[2026], xs)
         years = [t.text for t in root.iter(f"{ns}text") if t.get("class") == "axis" and t.text.isdigit()]
         self.assertEqual(years[:2], ["2019", "2020"])
         self.assertIn("100%", [t.text for t in root.iter(f"{ns}text")])
         ys = sorted(float(t.get("y")) for t in root.iter(f"{ns}text") if t.get("class") == "end")
         self.assertTrue(all(b - a >= build_platform_history.LABEL_GAP - 0.01 for a, b in zip(ys, ys[1:])), ys)
         self.assertIn('<details class="history-table"><summary>The chart as a table</summary>', page)
-        self.assertIn("<td>Jan 2019</td>", page)
-        self.assertIn("<td>Nov 2026</td>", page)
+        self.assertIn("<td>1 Feb 2019</td>", page)  # the first point
+        self.assertIn("<td>1 Jan 2020</td>", page)
+        self.assertIn("<td>28 Nov 2026</td>", page)  # the latest
+        self.assertNotIn("<td>1 Feb 2020</td>", page)
+        self.assertIn(f'<th scope="col">{build_platform_history.FREE_THREADED}</th>', page)
 
     def test_page_content_comes_from_the_data(self):
         build_timeline.build(self.coverage, self.cache, self.out, NOW)
@@ -377,34 +481,46 @@ class BuildTests(unittest.TestCase):
         )
         self.assertIn("Windows on ARM: packages that added wheels since August</h2>", page)
         self.assertIn("<td>1.1</td><td>Oct 2026</td>", page)
-        self.assertIn("<p>1 package whose newest release at the start of August 2026 had no Windows on ARM", page)
+        self.assertIn("<p>1 package that already had a release by 1 August 2026, with no Windows on ARM", page)
+        self.assertIn("Projects first released since then aren't counted.", page)
         self.assertIn("1 of them still ships one for Apple Silicon", page)
-        self.assertIn("Still no Windows on ARM wheel", page)
-        self.assertIn("the 5 in today's top 7 on PyPI", page)  # 5 compiled + 1 pure + 1 name PyPI no longer has
+        self.assertIn('<h2 id="missing">No Windows on ARM wheel in the latest release</h2>', page)
+        self.assertIn("<td>dropped (last: 1.0)</td>", page)
+        self.assertIn(
+            "1 compiled package shipped a Windows on ARM wheel in an earlier release and has none in the latest: "
+            '<a href="../../p/lostarm/">lostarm</a> (last 1.0, latest 2.0).',
+            page,
+        )
+        self.assertIn("the 8 in today's top 10 on PyPI", page)  # 8 compiled + 1 pure + 1 name PyPI no longer has
+        self.assertIn("Free-threaded builds are counted among <strong>Python extension packages</strong> only", page)
+        self.assertIn(f'<span class="stat-label">{build_platform_history.FREE_THREADED}</span>', page)
         self.assertIn('<a href="../../data/timeline.json">data/timeline.json</a>', page)
         self.assertIn("survivors", page)
         self.assertIn("for any CPython version", page)
 
     def test_stats_are_computed(self):
-        def row(month, compiled, **counts):
-            return {"month": month, "compiled": compiled, **dict.fromkeys(build_timeline.KEYS, 0), **counts}
+        def row(month, as_of, compiled, extensions, **counts):
+            return {"month": month, "as_of": as_of + "T00:00:00+00:00", "compiled": compiled, "extensions": extensions,
+                    **dict.fromkeys(build_timeline.KEYS, 0), **counts}  # fmt: skip
 
         series = [
-            row("2019-12", 0),
-            row("2020-01", 100, intel_mac=80, linux_aarch64=1),
-            row("2021-06", 100, intel_mac=92, linux_aarch64=10),
-            row("2023-01", 200, intel_mac=170, win_arm64=4, linux_aarch64=100),
-            row("2024-07", 200, intel_mac=170, win_arm64=10, linux_aarch64=150),
-            row("2026-11", 400, intel_mac=310, win_arm64=196, linux_aarch64=364, freethreaded=165),
+            row("2018-12", "2019-01-01", 0, 0),
+            row("2019-12", "2020-01-01", 100, 80, intel_mac=80, linux_aarch64=1),
+            row("2021-05", "2021-06-01", 100, 80, intel_mac=92, linux_aarch64=10),
+            row("2022-12", "2023-01-01", 200, 150, intel_mac=170, win_arm64=4, linux_aarch64=100),
+            row("2024-07", "2024-08-01", 200, 150, intel_mac=170, win_arm64=10, linux_aarch64=150),
+            row("2026-11", "2026-11-28", 400, 300, intel_mac=310, win_arm64=196, linux_aarch64=364, freethreaded=153),
         ]
         stats = {s["key"]: s for s in build_platform_history.stats(series)}
         self.assertEqual(stats["win_arm64"]["value"], "2% → 49%")
-        self.assertEqual(stats["win_arm64"]["sub"], "since Jan 2023")
+        self.assertEqual(stats["win_arm64"]["sub"], "since the start of 2023")
         self.assertEqual(stats["intel_mac"]["value"], "92% → 78%")  # 77.5 rounds half up
-        self.assertEqual(stats["intel_mac"]["sub"], "down from its peak in Jun 2021")
+        self.assertEqual(stats["intel_mac"]["sub"], "down from its peak on 1 Jun 2021")
         self.assertEqual(stats["linux_aarch64"]["value"], "1% → 91%")
-        self.assertEqual(stats["freethreaded"]["value"], "0 → 41%")
-        self.assertEqual(stats["freethreaded"]["sub"], "in just over two years: none had one at the end of Jul 2024")
+        self.assertEqual(stats["linux_aarch64"]["sub"], "since the start of 2020")
+        self.assertEqual(stats["freethreaded"]["value"], "0 → 51%")  # 153 of the 300 extension packages
+        self.assertEqual(stats["freethreaded"]["label"], build_platform_history.FREE_THREADED)
+        self.assertEqual(stats["freethreaded"]["sub"], "in just over two years: none had one on 1 Aug 2024")
         self.assertEqual(build_platform_history.span_words(24), "two years")
         self.assertEqual(build_platform_history.span_words(31), "under three years")
         self.assertEqual(build_platform_history.span_words(5), "5 months")
@@ -468,7 +584,9 @@ class CommittedDataTests(unittest.TestCase):
         build_job = workflow.split("\n  build:\n", 1)[1].split("\n  commit:\n", 1)[0]
         self.assertNotIn("contents: write", build_job)
         self.assertIn("persist-credentials: false", build_job)
-        self.assertIn("python3 scripts/build_timeline.py check timeline/timeline.json", workflow)
+        self.assertIn(
+            "python3 scripts/build_timeline.py check timeline/timeline.json --against data/timeline.json", workflow
+        )
         self.assertIn("git add data/timeline.json\n", workflow)
 
 

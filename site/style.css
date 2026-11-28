@@ -233,5 +233,6 @@ footer { margin: 56px auto 40px; color: var(--muted); font-size: 0.85rem; }
 .history-chart .dot { fill: var(--c); stroke: var(--bg); stroke-width: 2; }
 .history-chart .end { fill: var(--text); font-weight: 600; }
 .history-chart .end-value { fill: var(--muted); font-weight: 400; }
+.history-chart .end-sub { fill: var(--muted); font-weight: 400; font-size: 11px; }
 .history-table summary { cursor: pointer; color: var(--muted); font-size: 0.94rem; }
 .history-table[open] summary { margin-bottom: 8px; }

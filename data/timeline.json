@@ -1,16 +1,17 @@
 {
  "schema": 1,
- "generated": "2026-11-28T15:23:37+00:00",
+ "generated": "2026-11-28T15:37:56+00:00",
  "fetched": "2026-11-28T15:01:04+00:00",
  "source": "https://pypi.org/pypi/<name>/json",
  "coverage_generated": "2026-11-28T11:54:50+00:00",
- "method": "For each package in today's scan that isn't pure Python, its release history from PyPI's JSON API. At the end of each month (00:00 UTC on the first day of the next one; the current month: when the data was fetched), take its newest final release (no pre- or dev releases), with only the files uploaded by then and none that are yanked. The package counts as compiled that month if that release has at least one wheel that isn't for `any` platform, and counts for a platform if one of its wheels is for that platform, for any CPython version. intel_mac: macosx x86_64, universal2, intel, universal, fat3 or fat64; apple_silicon: macosx arm64 or universal2; win_arm64 and win_amd64: those tags; linux_aarch64 and linux_x86_64: manylinux (not musllinux); musl_x86_64: musllinux x86_64; freethreaded: a cp3XXt or abi3t ABI. The package set is today's top packages, so it leaves out projects that fell out of the top or stopped existing (survivorship bias).",
+ "method": "For each package in today's scan that isn't pure Python, its release history from PyPI's JSON API. At the end of each month (00:00 UTC on the first day of the next one; the current month: when the data was fetched), take its newest final release (no pre- or dev releases), with only the files uploaded by then and none that are yanked. The package counts as compiled that month if that release has at least one wheel that isn't for `any` platform, and counts for a platform if one of its wheels is for that platform, for any CPython version. intel_mac: macosx x86_64, universal2, intel, universal, fat3 or fat64; apple_silicon: macosx arm64 or universal2; win_arm64 and win_amd64: those tags; linux_aarch64 and linux_x86_64: manylinux (not musllinux); musl_x86_64: musllinux x86_64. extensions counts the compiled packages with at least one wheel built for a CPython ABI (cp3XX, cp3XXt, abi3, abi3t), that is, Python extension packages; freethreaded counts the extension packages that ship a free-threaded build (a cp3XXt or abi3t ABI), so its share is of extensions, not of compiled. The package set is today's top packages, so it leaves out projects that fell out of the top or stopped existing (survivorship bias).",
  "packages": 953,
  "series": [
   {
    "month": "2019-01",
    "as_of": "2019-02-01T00:00:00+00:00",
    "compiled": 169,
+   "extensions": 153,
    "intel_mac": 129,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -24,6 +25,7 @@
    "month": "2019-02",
    "as_of": "2019-03-01T00:00:00+00:00",
    "compiled": 168,
+   "extensions": 151,
    "intel_mac": 129,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -37,6 +39,7 @@
    "month": "2019-03",
    "as_of": "2019-04-01T00:00:00+00:00",
    "compiled": 172,
+   "extensions": 155,
    "intel_mac": 132,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -50,6 +53,7 @@
    "month": "2019-04",
    "as_of": "2019-05-01T00:00:00+00:00",
    "compiled": 177,
+   "extensions": 158,
    "intel_mac": 135,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -63,6 +67,7 @@
    "month": "2019-05",
    "as_of": "2019-06-01T00:00:00+00:00",
    "compiled": 181,
+   "extensions": 160,
    "intel_mac": 138,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -76,6 +81,7 @@
    "month": "2019-06",
    "as_of": "2019-07-01T00:00:00+00:00",
    "compiled": 184,
+   "extensions": 163,
    "intel_mac": 140,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -89,6 +95,7 @@
    "month": "2019-07",
    "as_of": "2019-08-01T00:00:00+00:00",
    "compiled": 187,
+   "extensions": 166,
    "intel_mac": 145,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -102,6 +109,7 @@
    "month": "2019-08",
    "as_of": "2019-09-01T00:00:00+00:00",
    "compiled": 192,
+   "extensions": 171,
    "intel_mac": 148,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -115,6 +123,7 @@
    "month": "2019-09",
    "as_of": "2019-10-01T00:00:00+00:00",
    "compiled": 198,
+   "extensions": 177,
    "intel_mac": 153,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -128,6 +137,7 @@
    "month": "2019-10",
    "as_of": "2019-11-01T00:00:00+00:00",
    "compiled": 202,
+   "extensions": 181,
    "intel_mac": 158,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -141,6 +151,7 @@
    "month": "2019-11",
    "as_of": "2019-12-01T00:00:00+00:00",
    "compiled": 210,
+   "extensions": 188,
    "intel_mac": 162,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -154,6 +165,7 @@
    "month": "2019-12",
    "as_of": "2020-01-01T00:00:00+00:00",
    "compiled": 210,
+   "extensions": 187,
    "intel_mac": 164,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -167,6 +179,7 @@
    "month": "2020-01",
    "as_of": "2020-02-01T00:00:00+00:00",
    "compiled": 222,
+   "extensions": 198,
    "intel_mac": 174,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -180,6 +193,7 @@
    "month": "2020-02",
    "as_of": "2020-03-01T00:00:00+00:00",
    "compiled": 226,
+   "extensions": 202,
    "intel_mac": 177,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -193,6 +207,7 @@
    "month": "2020-03",
    "as_of": "2020-04-01T00:00:00+00:00",
    "compiled": 230,
+   "extensions": 205,
    "intel_mac": 181,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -206,6 +221,7 @@
    "month": "2020-04",
    "as_of": "2020-05-01T00:00:00+00:00",
    "compiled": 234,
+   "extensions": 209,
    "intel_mac": 186,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -219,6 +235,7 @@
    "month": "2020-05",
    "as_of": "2020-06-01T00:00:00+00:00",
    "compiled": 243,
+   "extensions": 216,
    "intel_mac": 197,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -232,6 +249,7 @@
    "month": "2020-06",
    "as_of": "2020-07-01T00:00:00+00:00",
    "compiled": 247,
+   "extensions": 220,
    "intel_mac": 200,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -245,6 +263,7 @@
    "month": "2020-07",
    "as_of": "2020-08-01T00:00:00+00:00",
    "compiled": 254,
+   "extensions": 228,
    "intel_mac": 206,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -258,6 +277,7 @@
    "month": "2020-08",
    "as_of": "2020-09-01T00:00:00+00:00",
    "compiled": 258,
+   "extensions": 231,
    "intel_mac": 209,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -271,6 +291,7 @@
    "month": "2020-09",
    "as_of": "2020-10-01T00:00:00+00:00",
    "compiled": 262,
+   "extensions": 234,
    "intel_mac": 216,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -284,6 +305,7 @@
    "month": "2020-10",
    "as_of": "2020-11-01T00:00:00+00:00",
    "compiled": 267,
+   "extensions": 238,
    "intel_mac": 221,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -297,6 +319,7 @@
    "month": "2020-11",
    "as_of": "2020-12-01T00:00:00+00:00",
    "compiled": 273,
+   "extensions": 244,
    "intel_mac": 226,
    "apple_silicon": 0,
    "win_arm64": 0,
@@ -310,6 +333,7 @@
    "month": "2020-12",
    "as_of": "2021-01-01T00:00:00+00:00",
    "compiled": 280,
+   "extensions": 250,
    "intel_mac": 235,
    "apple_silicon": 3,
    "win_arm64": 0,
@@ -323,6 +347,7 @@
    "month": "2021-01",
    "as_of": "2021-02-01T00:00:00+00:00",
    "compiled": 287,
+   "extensions": 257,
    "intel_mac": 247,
    "apple_silicon": 7,
    "win_arm64": 0,
@@ -336,6 +361,7 @@
    "month": "2021-02",
    "as_of": "2021-03-01T00:00:00+00:00",
    "compiled": 293,
+   "extensions": 262,
    "intel_mac": 257,
    "apple_silicon": 13,
    "win_arm64": 0,
@@ -349,6 +375,7 @@
    "month": "2021-03",
    "as_of": "2021-04-01T00:00:00+00:00",
    "compiled": 296,
+   "extensions": 264,
    "intel_mac": 262,
    "apple_silicon": 17,
    "win_arm64": 0,
@@ -362,6 +389,7 @@
    "month": "2021-04",
    "as_of": "2021-05-01T00:00:00+00:00",
    "compiled": 305,
+   "extensions": 272,
    "intel_mac": 267,
    "apple_silicon": 20,
    "win_arm64": 0,
@@ -375,6 +403,7 @@
    "month": "2021-05",
    "as_of": "2021-06-01T00:00:00+00:00",
    "compiled": 314,
+   "extensions": 281,
    "intel_mac": 276,
    "apple_silicon": 27,
    "win_arm64": 0,
@@ -388,6 +417,7 @@
    "month": "2021-06",
    "as_of": "2021-07-01T00:00:00+00:00",
    "compiled": 317,
+   "extensions": 284,
    "intel_mac": 279,
    "apple_silicon": 38,
    "win_arm64": 0,
@@ -401,6 +431,7 @@
    "month": "2021-07",
    "as_of": "2021-08-01T00:00:00+00:00",
    "compiled": 324,
+   "extensions": 289,
    "intel_mac": 285,
    "apple_silicon": 52,
    "win_arm64": 0,
@@ -414,6 +445,7 @@
    "month": "2021-08",
    "as_of": "2021-09-01T00:00:00+00:00",
    "compiled": 326,
+   "extensions": 291,
    "intel_mac": 286,
    "apple_silicon": 62,
    "win_arm64": 0,
@@ -427,6 +459,7 @@
    "month": "2021-09",
    "as_of": "2021-10-01T00:00:00+00:00",
    "compiled": 332,
+   "extensions": 295,
    "intel_mac": 293,
    "apple_silicon": 66,
    "win_arm64": 0,
@@ -440,6 +473,7 @@
    "month": "2021-10",
    "as_of": "2021-11-01T00:00:00+00:00",
    "compiled": 335,
+   "extensions": 300,
    "intel_mac": 302,
    "apple_silicon": 88,
    "win_arm64": 0,
@@ -453,6 +487,7 @@
    "month": "2021-11",
    "as_of": "2021-12-01T00:00:00+00:00",
    "compiled": 339,
+   "extensions": 304,
    "intel_mac": 304,
    "apple_silicon": 106,
    "win_arm64": 1,
@@ -466,6 +501,7 @@
    "month": "2021-12",
    "as_of": "2022-01-01T00:00:00+00:00",
    "compiled": 343,
+   "extensions": 305,
    "intel_mac": 306,
    "apple_silicon": 125,
    "win_arm64": 1,
@@ -479,6 +515,7 @@
    "month": "2022-01",
    "as_of": "2022-02-01T00:00:00+00:00",
    "compiled": 345,
+   "extensions": 307,
    "intel_mac": 307,
    "apple_silicon": 137,
    "win_arm64": 2,
@@ -492,6 +529,7 @@
    "month": "2022-02",
    "as_of": "2022-03-01T00:00:00+00:00",
    "compiled": 347,
+   "extensions": 309,
    "intel_mac": 308,
    "apple_silicon": 147,
    "win_arm64": 2,
@@ -505,6 +543,7 @@
    "month": "2022-03",
    "as_of": "2022-04-01T00:00:00+00:00",
    "compiled": 354,
+   "extensions": 316,
    "intel_mac": 313,
    "apple_silicon": 161,
    "win_arm64": 3,
@@ -518,6 +557,7 @@
    "month": "2022-04",
    "as_of": "2022-05-01T00:00:00+00:00",
    "compiled": 359,
+   "extensions": 320,
    "intel_mac": 320,
    "apple_silicon": 170,
    "win_arm64": 2,
@@ -531,6 +571,7 @@
    "month": "2022-05",
    "as_of": "2022-06-01T00:00:00+00:00",
    "compiled": 366,
+   "extensions": 326,
    "intel_mac": 328,
    "apple_silicon": 188,
    "win_arm64": 3,
@@ -544,6 +585,7 @@
    "month": "2022-06",
    "as_of": "2022-07-01T00:00:00+00:00",
    "compiled": 371,
+   "extensions": 329,
    "intel_mac": 333,
    "apple_silicon": 195,
    "win_arm64": 4,
@@ -557,6 +599,7 @@
    "month": "2022-07",
    "as_of": "2022-08-01T00:00:00+00:00",
    "compiled": 375,
+   "extensions": 332,
    "intel_mac": 338,
    "apple_silicon": 204,
    "win_arm64": 5,
@@ -570,6 +613,7 @@
    "month": "2022-08",
    "as_of": "2022-09-01T00:00:00+00:00",
    "compiled": 392,
+   "extensions": 339,
    "intel_mac": 346,
    "apple_silicon": 221,
    "win_arm64": 5,
@@ -583,6 +627,7 @@
    "month": "2022-09",
    "as_of": "2022-10-01T00:00:00+00:00",
    "compiled": 400,
+   "extensions": 347,
    "intel_mac": 355,
    "apple_silicon": 235,
    "win_arm64": 5,
@@ -596,6 +641,7 @@
    "month": "2022-10",
    "as_of": "2022-11-01T00:00:00+00:00",
    "compiled": 413,
+   "extensions": 359,
    "intel_mac": 370,
    "apple_silicon": 249,
    "win_arm64": 5,
@@ -609,6 +655,7 @@
    "month": "2022-11",
    "as_of": "2022-12-01T00:00:00+00:00",
    "compiled": 417,
+   "extensions": 362,
    "intel_mac": 373,
    "apple_silicon": 258,
    "win_arm64": 6,
@@ -622,6 +669,7 @@
    "month": "2022-12",
    "as_of": "2023-01-01T00:00:00+00:00",
    "compiled": 436,
+   "extensions": 369,
    "intel_mac": 381,
    "apple_silicon": 276,
    "win_arm64": 8,
@@ -635,6 +683,7 @@
    "month": "2023-01",
    "as_of": "2023-02-01T00:00:00+00:00",
    "compiled": 444,
+   "extensions": 374,
    "intel_mac": 388,
    "apple_silicon": 287,
    "win_arm64": 9,
@@ -648,6 +697,7 @@
    "month": "2023-02",
    "as_of": "2023-03-01T00:00:00+00:00",
    "compiled": 450,
+   "extensions": 378,
    "intel_mac": 391,
    "apple_silicon": 296,
    "win_arm64": 11,
@@ -661,6 +711,7 @@
    "month": "2023-03",
    "as_of": "2023-04-01T00:00:00+00:00",
    "compiled": 460,
+   "extensions": 387,
    "intel_mac": 400,
    "apple_silicon": 309,
    "win_arm64": 12,
@@ -674,6 +725,7 @@
    "month": "2023-04",
    "as_of": "2023-05-01T00:00:00+00:00",
    "compiled": 462,
+   "extensions": 388,
    "intel_mac": 401,
    "apple_silicon": 314,
    "win_arm64": 15,
@@ -687,6 +739,7 @@
    "month": "2023-05",
    "as_of": "2023-06-01T00:00:00+00:00",
    "compiled": 465,
+   "extensions": 388,
    "intel_mac": 405,
    "apple_silicon": 321,
    "win_arm64": 16,
@@ -700,6 +753,7 @@
    "month": "2023-06",
    "as_of": "2023-07-01T00:00:00+00:00",
    "compiled": 472,
+   "extensions": 393,
    "intel_mac": 413,
    "apple_silicon": 326,
    "win_arm64": 17,
@@ -713,6 +767,7 @@
    "month": "2023-07",
    "as_of": "2023-08-01T00:00:00+00:00",
    "compiled": 471,
+   "extensions": 393,
    "intel_mac": 416,
    "apple_silicon": 335,
    "win_arm64": 17,
@@ -726,6 +781,7 @@
    "month": "2023-08",
    "as_of": "2023-09-01T00:00:00+00:00",
    "compiled": 483,
+   "extensions": 401,
    "intel_mac": 429,
    "apple_silicon": 346,
    "win_arm64": 17,
@@ -739,6 +795,7 @@
    "month": "2023-09",
    "as_of": "2023-10-01T00:00:00+00:00",
    "compiled": 488,
+   "extensions": 405,
    "intel_mac": 434,
    "apple_silicon": 355,
    "win_arm64": 20,
@@ -752,6 +809,7 @@
    "month": "2023-10",
    "as_of": "2023-11-01T00:00:00+00:00",
    "compiled": 499,
+   "extensions": 416,
    "intel_mac": 443,
    "apple_silicon": 372,
    "win_arm64": 21,
@@ -765,6 +823,7 @@
    "month": "2023-11",
    "as_of": "2023-12-01T00:00:00+00:00",
    "compiled": 503,
+   "extensions": 419,
    "intel_mac": 447,
    "apple_silicon": 377,
    "win_arm64": 22,
@@ -778,6 +837,7 @@
    "month": "2023-12",
    "as_of": "2024-01-01T00:00:00+00:00",
    "compiled": 509,
+   "extensions": 424,
    "intel_mac": 449,
    "apple_silicon": 383,
    "win_arm64": 24,
@@ -791,6 +851,7 @@
    "month": "2024-01",
    "as_of": "2024-02-01T00:00:00+00:00",
    "compiled": 510,
+   "extensions": 425,
    "intel_mac": 450,
    "apple_silicon": 388,
    "win_arm64": 26,
@@ -804,6 +865,7 @@
    "month": "2024-02",
    "as_of": "2024-03-01T00:00:00+00:00",
    "compiled": 517,
+   "extensions": 430,
    "intel_mac": 458,
    "apple_silicon": 402,
    "win_arm64": 29,
@@ -817,6 +879,7 @@
    "month": "2024-03",
    "as_of": "2024-04-01T00:00:00+00:00",
    "compiled": 524,
+   "extensions": 437,
    "intel_mac": 469,
    "apple_silicon": 412,
    "win_arm64": 29,
@@ -830,6 +893,7 @@
    "month": "2024-04",
    "as_of": "2024-05-01T00:00:00+00:00",
    "compiled": 537,
+   "extensions": 448,
    "intel_mac": 475,
    "apple_silicon": 423,
    "win_arm64": 32,
@@ -843,6 +907,7 @@
    "month": "2024-05",
    "as_of": "2024-06-01T00:00:00+00:00",
    "compiled": 554,
+   "extensions": 463,
    "intel_mac": 488,
    "apple_silicon": 442,
    "win_arm64": 32,
@@ -856,6 +921,7 @@
    "month": "2024-06",
    "as_of": "2024-07-01T00:00:00+00:00",
    "compiled": 557,
+   "extensions": 466,
    "intel_mac": 483,
    "apple_silicon": 453,
    "win_arm64": 35,
@@ -869,6 +935,7 @@
    "month": "2024-07",
    "as_of": "2024-08-01T00:00:00+00:00",
    "compiled": 567,
+   "extensions": 473,
    "intel_mac": 486,
    "apple_silicon": 461,
    "win_arm64": 35,
@@ -882,6 +949,7 @@
    "month": "2024-08",
    "as_of": "2024-09-01T00:00:00+00:00",
    "compiled": 579,
+   "extensions": 483,
    "intel_mac": 497,
    "apple_silicon": 480,
    "win_arm64": 38,
@@ -895,6 +963,7 @@
    "month": "2024-09",
    "as_of": "2024-10-01T00:00:00+00:00",
    "compiled": 587,
+   "extensions": 490,
    "intel_mac": 505,
    "apple_silicon": 495,
    "win_arm64": 45,
@@ -908,6 +977,7 @@
    "month": "2024-10",
    "as_of": "2024-11-01T00:00:00+00:00",
    "compiled": 597,
+   "extensions": 501,
    "intel_mac": 515,
    "apple_silicon": 506,
    "win_arm64": 49,
@@ -921,6 +991,7 @@
    "month": "2024-11",
    "as_of": "2024-12-01T00:00:00+00:00",
    "compiled": 606,
+   "extensions": 507,
    "intel_mac": 519,
    "apple_silicon": 514,
    "win_arm64": 68,
@@ -934,6 +1005,7 @@
    "month": "2024-12",
    "as_of": "2025-01-01T00:00:00+00:00",
    "compiled": 610,
+   "extensions": 510,
    "intel_mac": 521,
    "apple_silicon": 521,
    "win_arm64": 75,
@@ -947,6 +1019,7 @@
    "month": "2025-01",
    "as_of": "2025-02-01T00:00:00+00:00",
    "compiled": 618,
+   "extensions": 518,
    "intel_mac": 522,
    "apple_silicon": 527,
    "win_arm64": 78,
@@ -960,6 +1033,7 @@
    "month": "2025-02",
    "as_of": "2025-03-01T00:00:00+00:00",
    "compiled": 628,
+   "extensions": 525,
    "intel_mac": 534,
    "apple_silicon": 540,
    "win_arm64": 79,
@@ -973,6 +1047,7 @@
    "month": "2025-03",
    "as_of": "2025-04-01T00:00:00+00:00",
    "compiled": 635,
+   "extensions": 529,
    "intel_mac": 539,
    "apple_silicon": 549,
    "win_arm64": 84,
@@ -986,6 +1061,7 @@
    "month": "2025-04",
    "as_of": "2025-05-01T00:00:00+00:00",
    "compiled": 637,
+   "extensions": 529,
    "intel_mac": 542,
    "apple_silicon": 553,
    "win_arm64": 96,
@@ -999,6 +1075,7 @@
    "month": "2025-05",
    "as_of": "2025-06-01T00:00:00+00:00",
    "compiled": 641,
+   "extensions": 533,
    "intel_mac": 544,
    "apple_silicon": 553,
    "win_arm64": 106,
@@ -1012,6 +1089,7 @@
    "month": "2025-06",
    "as_of": "2025-07-01T00:00:00+00:00",
    "compiled": 647,
+   "extensions": 539,
    "intel_mac": 547,
    "apple_silicon": 559,
    "win_arm64": 116,
@@ -1025,6 +1103,7 @@
    "month": "2025-07",
    "as_of": "2025-08-01T00:00:00+00:00",
    "compiled": 652,
+   "extensions": 543,
    "intel_mac": 553,
    "apple_silicon": 565,
    "win_arm64": 131,
@@ -1038,6 +1117,7 @@
    "month": "2025-08",
    "as_of": "2025-09-01T00:00:00+00:00",
    "compiled": 675,
+   "extensions": 546,
    "intel_mac": 559,
    "apple_silicon": 570,
    "win_arm64": 142,
@@ -1051,6 +1131,7 @@
    "month": "2025-09",
    "as_of": "2025-10-01T00:00:00+00:00",
    "compiled": 681,
+   "extensions": 550,
    "intel_mac": 566,
    "apple_silicon": 579,
    "win_arm64": 157,
@@ -1064,6 +1145,7 @@
    "month": "2025-10",
    "as_of": "2025-11-01T00:00:00+00:00",
    "compiled": 688,
+   "extensions": 556,
    "intel_mac": 568,
    "apple_silicon": 586,
    "win_arm64": 170,
@@ -1077,6 +1159,7 @@
    "month": "2025-11",
    "as_of": "2025-12-01T00:00:00+00:00",
    "compiled": 694,
+   "extensions": 563,
    "intel_mac": 569,
    "apple_silicon": 594,
    "win_arm64": 182,
@@ -1090,6 +1173,7 @@
    "month": "2025-12",
    "as_of": "2026-01-01T00:00:00+00:00",
    "compiled": 696,
+   "extensions": 563,
    "intel_mac": 559,
    "apple_silicon": 598,
    "win_arm64": 190,
@@ -1103,6 +1187,7 @@
    "month": "2026-01",
    "as_of": "2026-02-01T00:00:00+00:00",
    "compiled": 700,
+   "extensions": 566,
    "intel_mac": 558,
    "apple_silicon": 601,
    "win_arm64": 195,
@@ -1116,6 +1201,7 @@
    "month": "2026-02",
    "as_of": "2026-03-01T00:00:00+00:00",
    "compiled": 705,
+   "extensions": 572,
    "intel_mac": 557,
    "apple_silicon": 604,
    "win_arm64": 206,
@@ -1129,6 +1215,7 @@
    "month": "2026-03",
    "as_of": "2026-04-01T00:00:00+00:00",
    "compiled": 714,
+   "extensions": 578,
    "intel_mac": 558,
    "apple_silicon": 610,
    "win_arm64": 214,
@@ -1142,6 +1229,7 @@
    "month": "2026-04",
    "as_of": "2026-05-01T00:00:00+00:00",
    "compiled": 716,
+   "extensions": 580,
    "intel_mac": 560,
    "apple_silicon": 612,
    "win_arm64": 223,
@@ -1155,6 +1243,7 @@
    "month": "2026-05",
    "as_of": "2026-06-01T00:00:00+00:00",
    "compiled": 726,
+   "extensions": 588,
    "intel_mac": 567,
    "apple_silicon": 619,
    "win_arm64": 231,
@@ -1168,6 +1257,7 @@
    "month": "2026-06",
    "as_of": "2026-07-01T00:00:00+00:00",
    "compiled": 729,
+   "extensions": 590,
    "intel_mac": 570,
    "apple_silicon": 624,
    "win_arm64": 240,
@@ -1181,6 +1271,7 @@
    "month": "2026-07",
    "as_of": "2026-08-01T00:00:00+00:00",
    "compiled": 740,
+   "extensions": 598,
    "intel_mac": 578,
    "apple_silicon": 633,
    "win_arm64": 249,
@@ -1194,6 +1285,7 @@
    "month": "2026-08",
    "as_of": "2026-09-01T00:00:00+00:00",
    "compiled": 747,
+   "extensions": 605,
    "intel_mac": 586,
    "apple_silicon": 642,
    "win_arm64": 271,
@@ -1207,6 +1299,7 @@
    "month": "2026-09",
    "as_of": "2026-10-01T00:00:00+00:00",
    "compiled": 755,
+   "extensions": 612,
    "intel_mac": 590,
    "apple_silicon": 649,
    "win_arm64": 309,
@@ -1220,6 +1313,7 @@
    "month": "2026-10",
    "as_of": "2026-11-01T00:00:00+00:00",
    "compiled": 756,
+   "extensions": 611,
    "intel_mac": 587,
    "apple_silicon": 651,
    "win_arm64": 343,
@@ -1231,8 +1325,9 @@
   },
   {
    "month": "2026-11",
-   "as_of": "2026-11-28T15:23:37+00:00",
+   "as_of": "2026-11-28T15:37:56+00:00",
    "compiled": 758,
+   "extensions": 612,
    "intel_mac": 589,
    "apple_silicon": 653,
    "win_arm64": 371,
@@ -2235,6 +2330,75 @@
     "latest_has_apple_silicon": false,
     "latest_has_any_wheel": false
    }
+  ],
+  "win_arm64": [
+   {
+    "name": "cryptography",
+    "rank": 9,
+    "last_version": "46.0.3",
+    "last_pythons": [
+     "3.8+",
+     "3.11+",
+     "3.14t"
+    ],
+    "latest_version": "50.0.2",
+    "latest_has_sdist": true,
+    "latest_has_win_amd64": true,
+    "latest_has_any_wheel": false
+   },
+   {
+    "name": "pymupdf",
+    "rank": 262,
+    "last_version": "1.28.2",
+    "last_pythons": [
+     "3.10+"
+    ],
+    "latest_version": "2.2",
+    "latest_has_sdist": true,
+    "latest_has_win_amd64": true,
+    "latest_has_any_wheel": false
+   },
+   {
+    "name": "nvidia-cublas",
+    "rank": 693,
+    "last_version": "13.10.0.20",
+    "last_pythons": [
+     "py3"
+    ],
+    "latest_version": "13.10.1.6",
+    "latest_has_sdist": false,
+    "latest_has_win_amd64": false,
+    "latest_has_any_wheel": false
+   },
+   {
+    "name": "gensim",
+    "rank": 2433,
+    "last_version": "4.3.1",
+    "last_pythons": [
+     "3.9",
+     "3.10",
+     "3.11"
+    ],
+    "latest_version": "4.4.0",
+    "latest_has_sdist": true,
+    "latest_has_win_amd64": true,
+    "latest_has_any_wheel": false
+   },
+   {
+    "name": "line-profiler",
+    "rank": 2938,
+    "last_version": "5.0.2",
+    "last_pythons": [
+     "3.11",
+     "3.12",
+     "3.13",
+     "3.14"
+    ],
+    "latest_version": "5.1.0",
+    "latest_has_sdist": true,
+    "latest_has_win_amd64": true,
+    "latest_has_any_wheel": false
+   }
   ]
  },
  "gained": {
@@ -2835,22 +2999,10 @@
     "month": "2026-09"
    },
    {
-    "name": "pyside6-webengine",
-    "rank": 3234,
-    "first_version": "6.12.0.140",
-    "month": "2026-10"
-   },
-   {
     "name": "pygeohash",
     "rank": 3262,
     "first_version": "3.6.0",
     "month": "2026-11"
-   },
-   {
-    "name": "pyside6-pdf",
-    "rank": 3290,
-    "first_version": "6.12.0.140",
-    "month": "2026-10"
    },
    {
     "name": "pynvvideocodec",
@@ -2937,12 +3089,6 @@
     "month": "2026-08"
    },
    {
-    "name": "mssql-python-rs",
-    "rank": 4316,
-    "first_version": "0.1.0",
-    "month": "2026-09"
-   },
-   {
     "name": "libvalkey",
     "rank": 4525,
     "first_version": "4.2.1",
@@ -2965,18 +3111,6 @@
     "rank": 4764,
     "first_version": "0.8.4",
     "month": "2026-10"
-   },
-   {
-    "name": "nanobind-backend",
-    "rank": 4781,
-    "first_version": "1.0.0",
-    "month": "2026-08"
-   },
-   {
-    "name": "chalk-viztracer",
-    "rank": 4869,
-    "first_version": "1.1.2",
-    "month": "2026-08"
    }
   ]
  },
@@ -2987,350 +3121,400 @@
     "rank": 9,
     "latest_version": "50.0.2",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": "46.0.3"
    },
    {
     "name": "pyarrow",
     "rank": 78,
     "latest_version": "26.0.1",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "grpcio",
     "rank": 92,
     "latest_version": "1.85.4",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "uvloop",
     "rank": 120,
     "latest_version": "0.23.0",
     "has_sdist": true,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": null
    },
    {
     "name": "psycopg2-binary",
     "rank": 146,
     "latest_version": "2.9.13",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "tiktoken",
     "rank": 154,
     "latest_version": "0.14.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "psycopg-binary",
     "rank": 181,
     "latest_version": "3.3.9",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "google-crc32c",
     "rank": 195,
     "latest_version": "1.9.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "grpcio-tools",
     "rank": 210,
     "latest_version": "1.85.4",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "pymupdf",
     "rank": 262,
     "latest_version": "2.2",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": "1.28.2"
    },
    {
     "name": "litellm",
     "rank": 295,
     "latest_version": "1.111.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "fastuuid",
     "rank": 334,
     "latest_version": "0.14.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "ruamel-yaml-clib",
     "rank": 376,
     "latest_version": "0.2.15",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "psycopg2",
     "rank": 390,
     "latest_version": "2.9.13",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "torch",
     "rank": 397,
     "latest_version": "2.15.0",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "triton",
     "rank": 473,
     "latest_version": "3.9.0",
     "has_sdist": false,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": null
    },
    {
     "name": "confluent-kafka",
     "rank": 494,
     "latest_version": "2.16.2",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "cedarpy",
     "rank": 505,
     "latest_version": "4.12.2",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "temporalio",
     "rank": 516,
     "latest_version": "1.37.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "setproctitle",
     "rank": 568,
     "latest_version": "1.3.8",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "claude-agent-sdk",
     "rank": 601,
     "latest_version": "0.2.189",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-nccl-cu12",
     "rank": 646,
     "latest_version": "2.32.6",
     "has_sdist": false,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-nccl-cu13",
     "rank": 654,
     "latest_version": "2.32.6",
     "has_sdist": false,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cublas",
     "rank": 693,
     "latest_version": "13.10.1.6",
     "has_sdist": false,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": "13.10.0.20"
    },
    {
     "name": "nvidia-nvshmem-cu13",
     "rank": 712,
     "latest_version": "3.8.0",
     "has_sdist": false,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": null
    },
    {
     "name": "pyiceberg",
     "rank": 715,
     "latest_version": "0.12.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cusparselt-cu13",
     "rank": 720,
     "latest_version": "0.10.0",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "awscrt",
     "rank": 734,
     "latest_version": "0.38.2",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cufile",
     "rank": 739,
     "latest_version": "1.20.0.107",
     "has_sdist": false,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": null
    },
    {
     "name": "semgrep",
     "rank": 771,
     "latest_version": "1.187.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "ctranslate2",
     "rank": 782,
     "latest_version": "4.9.1",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "lightgbm",
     "rank": 795,
     "latest_version": "4.7.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "dbt-extractor",
     "rank": 805,
     "latest_version": "0.6.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cudnn-cu12",
     "rank": 844,
     "latest_version": "9.28.1.4",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cublas-cu12",
     "rank": 852,
     "latest_version": "12.9.3.13",
     "has_sdist": false,
-    "has_win_amd64": false
+    "has_win_amd64": false,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cuda-nvrtc-cu12",
     "rank": 887,
     "latest_version": "12.9.86",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cufft-cu12",
     "rank": 895,
     "latest_version": "11.4.1.4",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cusparse-cu12",
     "rank": 897,
     "latest_version": "12.5.10.65",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cusolver-cu12",
     "rank": 899,
     "latest_version": "11.7.5.82",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-nvjitlink-cu12",
     "rank": 906,
     "latest_version": "12.9.86",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "torchvision",
     "rank": 907,
     "latest_version": "0.29.2",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cuda-runtime-cu12",
     "rank": 910,
     "latest_version": "12.9.79",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-curand-cu12",
     "rank": 915,
     "latest_version": "10.3.10.19",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cuda-cupti-cu12",
     "rank": 930,
     "latest_version": "12.9.79",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-nvtx-cu12",
     "rank": 965,
     "latest_version": "12.9.79",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "ray",
     "rank": 978,
     "latest_version": "2.60.1",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "pyogrio",
     "rank": 1021,
     "latest_version": "0.13.0",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "jpype1",
     "rank": 1031,
     "latest_version": "1.7.1",
     "has_sdist": true,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "nvidia-cusparselt-cu12",
     "rank": 1032,
     "latest_version": "0.8.1",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    },
    {
     "name": "tensorflow",
     "rank": 1040,
     "latest_version": "2.21.0",
     "has_sdist": false,
-    "has_win_amd64": true
+    "has_win_amd64": true,
+    "last_win_arm64": null
    }
   ]
  }

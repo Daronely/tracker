@@ -13,6 +13,7 @@ can warn and leave the page out.
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import json
 import math
@@ -30,39 +31,54 @@ else:
 BASE = build_pages.BASE_URL
 URL = f"{BASE}platforms/history/"
 ROOT = "../../"
-# The chart's lines, in the order the page talks about them: key in the timeline, name, CSS class suffix.
+FREE_THREADED = "Python extension packages that ship a free-threaded build"
+# The chart's lines, in the order the page talks about them: key in the timeline, the name at the line's end (and a
+# second line under it, for the one whose share isn't of all compiled packages).
 LINES = (
-    ("intel_mac", "Intel Mac"),
-    ("apple_silicon", "Apple Silicon"),
-    ("win_arm64", "Windows on ARM"),
-    ("linux_aarch64", "Linux ARM"),
-    ("freethreaded", "Free-threaded"),
+    ("intel_mac", "Intel Mac", ""),
+    ("apple_silicon", "Apple Silicon", ""),
+    ("win_arm64", "Windows on ARM", ""),
+    ("linux_aarch64", "Linux ARM", ""),
+    ("freethreaded", "Free-threaded builds", "of Python extension packages"),
 )
-NAMES = dict(LINES)
-# Where the headline's "since" stats start: the month before each platform took off. If the timeline doesn't go back
-# that far (a test fixture), its first month is used.
-WIN_ARM_FROM = "2023-01"
-LINUX_ARM_FROM = "2020-01"
+NAMES = {key: name for key, name, _ in LINES}
+# Where the headline's "since" stats start: the state on this day, the start of the year before each platform took
+# off. If the timeline has no point on that day (a test fixture), its first point is used.
+WIN_ARM_FROM = "2023-01-01"
+LINUX_ARM_FROM = "2020-01-01"
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 FULL_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
                "November", "December")  # fmt: skip
 NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
 # Chart geometry, in SVG user units (the viewBox); CSS scales it to the column's width.
-WIDTH, HEIGHT = 640, 320
-LEFT, RIGHT, TOP, BOTTOM = 40, 162, 12, 28
-LABEL_GAP = 15  # the least vertical distance between two end labels
+WIDTH, HEIGHT = 662, 320
+LEFT, RIGHT, TOP, BOTTOM = 40, 194, 12, 28
+LABEL_GAP = 15  # the least vertical distance between two end-label lines
+
+share = build_timeline.share
 
 
 def month_name(label: str, full: bool = False) -> str:
     """ "2023-01" as "Jan 2023" (or "January 2023")."""
-    year, month = label.split("-")
+    year, month = label.split("-")[:2]
     return f"{(FULL_MONTHS if full else MONTHS)[int(month) - 1]} {year}"
 
 
-def share(row: dict, key: str) -> float | None:
-    """The percentage of that month's compiled packages with a wheel for `key`; None in a month with none compiled."""
-    return row[key] * 100 / row["compiled"] if row["compiled"] else None
+def as_of(row: dict) -> dt.datetime:
+    """The moment a series row describes (its `as_of`), in UTC."""
+    return build_timeline.parse_time(row["as_of"])
+
+
+def day(when: dt.datetime) -> str:
+    """A moment's date as "1 Feb 2023"."""
+    return f"{when.day} {MONTHS[when.month - 1]} {when.year}"
+
+
+def since(row: dict) -> str:
+    """ "since the start of 2023" for a row as of 1 January, otherwise "since 1 Feb 2023"."""
+    when = as_of(row)
+    return f"since the start of {when.year}" if (when.month, when.day) == (1, 1) else f"since {day(when)}"
 
 
 def whole(value: float) -> str:
@@ -74,9 +90,8 @@ def tenth(value: float | None) -> str:
     return "–" if value is None else f"{math.floor(value * 10 + 0.5) / 10:.1f}%"
 
 
-def months_between(start: str, end: str) -> int:
-    (y1, m1), (y2, m2) = (map(int, start.split("-")), map(int, end.split("-")))
-    return (y2 - y1) * 12 + m2 - m1
+def months_between(start: dt.datetime, end: dt.datetime) -> int:
+    return (end.year - start.year) * 12 + end.month - start.month
 
 
 def span_words(months: int) -> str:
@@ -94,9 +109,9 @@ def span_words(months: int) -> str:
     return f"under {nxt} years"
 
 
-def row_at(series: list[dict], month: str) -> dict:
-    """The series row for `month`, or the first row when the series starts later."""
-    return next((row for row in series if row["month"] == month), series[0])
+def row_on(rows: list[dict], date: str) -> dict:
+    """The row as of `date` ("YYYY-MM-DD"), or the first row when there's none."""
+    return next((row for row in rows if row["as_of"][:10] == date), rows[0])
 
 
 def valued(series: list[dict]) -> list[dict]:
@@ -108,47 +123,46 @@ def stats(series: list[dict]) -> list[dict]:
     """The headline's four callouts, each {key, value, label, sub}, all from the series."""
     rows = valued(series)
     now = rows[-1]
-    now_name = month_name(now["month"])
     out = []
 
-    start = row_at(rows, WIN_ARM_FROM)
+    start = row_on(rows, WIN_ARM_FROM)
     out.append({
         "key": "win_arm64",
         "value": f"{whole(share(start, 'win_arm64'))} → {whole(share(now, 'win_arm64'))}",
         "label": "Windows on ARM",
-        "sub": f"since {month_name(start['month'])}",
+        "sub": since(start),
     })  # fmt: skip
 
-    zero = [row for row in rows if row["freethreaded"] == 0]
+    ft_rows = [row for row in rows if row["extensions"]]
+    zero = [row for row in ft_rows if row["freethreaded"] == 0]
     if zero:
         last_zero = zero[-1]
         value = f"0 → {whole(share(now, 'freethreaded'))}"
-        sub = (f"in {span_words(months_between(last_zero['month'], now['month']))}: none had one at the end of "
-               f"{month_name(last_zero['month'])}")  # fmt: skip
+        sub = f"in {span_words(months_between(as_of(last_zero), as_of(now)))}: none had one on {day(as_of(last_zero))}"
     else:
-        value = f"{whole(share(rows[0], 'freethreaded'))} → {whole(share(now, 'freethreaded'))}"
-        sub = f"since {month_name(rows[0]['month'])}"
-    out.append({"key": "freethreaded", "value": value, "label": "Free-threaded Python", "sub": sub})
+        value = f"{whole(share(ft_rows[0], 'freethreaded'))} → {whole(share(now, 'freethreaded'))}"
+        sub = since(ft_rows[0])
+    out.append({"key": "freethreaded", "value": value, "label": FREE_THREADED, "sub": sub})
 
-    peak = max(rows, key=lambda row: share(row, "intel_mac"))  # the first month at the highest share
+    peak = max(rows, key=lambda row: share(row, "intel_mac"))  # the first point at the highest share
     out.append({
         "key": "intel_mac",
         "value": f"{whole(share(peak, 'intel_mac'))} → {whole(share(now, 'intel_mac'))}",
         "label": "Intel Mac",
-        "sub": f"down from its peak in {month_name(peak['month'])}" if peak is not now else f"its peak, in {now_name}",
+        "sub": f"down from its peak on {day(as_of(peak))}" if peak is not now else "at its peak",
     })  # fmt: skip
 
-    start = row_at(rows, LINUX_ARM_FROM)
+    start = row_on(rows, LINUX_ARM_FROM)
     out.append({
         "key": "linux_aarch64",
         "value": f"{whole(share(start, 'linux_aarch64'))} → {whole(share(now, 'linux_aarch64'))}",
         "label": "Linux ARM",
-        "sub": f"since {month_name(start['month'])}",
+        "sub": since(start),
     })  # fmt: skip
     return out
 
 
-def _stats_html(items: list[dict], now: str) -> str:
+def _stats_html(items: list[dict], now: dt.datetime) -> str:
     e = html.escape
     cards = "".join(
         f'<li class="h-{e(item["key"])}"><span class="stat-value">{e(item["value"])}</span>'
@@ -158,33 +172,39 @@ def _stats_html(items: list[dict], now: str) -> str:
     return (
         '<section aria-labelledby="headline"><h2 id="headline">The shifts</h2>'
         f'<ul class="stats">{cards}</ul>'
-        f'<p class="note">Share of compiled packages whose newest release shipped a wheel for the platform; the second '
-        f"number is {e(now)}.</p></section>"
+        '<p class="note">The share of compiled packages whose newest release shipped a wheel for the platform (for '
+        f"free-threaded builds, the share of Python extension packages); the second number is as of {e(day(now))}."
+        "</p></section>"
     )
 
 
-def _label_positions(ends: list[tuple[str, float]], low: float, high: float) -> dict[str, float]:
-    """End-label y for each (key, y of the line's end), at least LABEL_GAP apart and inside [low, high]."""
+def _label_positions(ends: list[tuple[str, float, int]], low: float, high: float) -> dict[str, float]:
+    """End-label y for each (key, y of the line's end, lines of text), each line at least LABEL_GAP below the one
+    above it and all inside [low, high]."""
     order = sorted(ends, key=lambda item: item[1])
     placed: list[float] = []
-    for _, y in order:
-        placed.append(max(y, placed[-1] + LABEL_GAP) if placed else max(y, low))
-    if placed and placed[-1] > high:  # pushed off the bottom: shift up from there
-        placed[-1] = high
-        for i in range(len(placed) - 2, -1, -1):
-            placed[i] = min(placed[i], placed[i + 1] - LABEL_GAP)
-    return {key: y for (key, _), y in zip(order, placed)}
+    for i, (_, y, _) in enumerate(order):
+        placed.append(max(y, placed[-1] + LABEL_GAP * order[i - 1][2]) if placed else max(y, low))
+    if placed:
+        bottom = high - LABEL_GAP * (order[-1][2] - 1)
+        if placed[-1] > bottom:  # pushed off the bottom: shift up from there
+            placed[-1] = bottom
+            for i in range(len(placed) - 2, -1, -1):
+                placed[i] = min(placed[i], placed[i + 1] - LABEL_GAP * order[i][2])
+    return {key: y for (key, _, _), y in zip(order, placed)}
 
 
 def chart(series: list[dict]) -> str:
-    """The inline SVG line chart: one line per LINES entry, a 0–100% axis, a gridline each January, and each line's
-    name and latest share at its end."""
+    """The inline SVG line chart: one line per LINES entry, each point at its `as_of` date, a 0–100% axis, a gridline
+    on 1 January each year, and each line's name and latest share at its end."""
     e = html.escape
-    n = len(series)
     plot_w, plot_h = WIDTH - LEFT - RIGHT, HEIGHT - TOP - BOTTOM
+    first, final = as_of(series[0]), as_of(series[-1])
+    origin = dt.datetime(first.year, 1, 1, tzinfo=dt.timezone.utc)  # the axis starts on 1 January of the first year
+    span = (final - origin).total_seconds() or 1.0
 
-    def x(i: int) -> float:
-        return LEFT + (plot_w * i / (n - 1) if n > 1 else plot_w / 2)
+    def x(when: dt.datetime) -> float:
+        return LEFT + plot_w * (when - origin).total_seconds() / span
 
     def y(value: float) -> float:
         return TOP + plot_h * (1 - value / 100)
@@ -193,47 +213,57 @@ def chart(series: list[dict]) -> str:
     for tick in (0, 25, 50, 75, 100):
         parts.append(f'<line class="grid" x1="{LEFT}" x2="{LEFT + plot_w}" y1="{y(tick):.1f}" y2="{y(tick):.1f}"/>')
         parts.append(f'<text class="axis" x="{LEFT - 6}" y="{y(tick) + 4:.1f}" text-anchor="end">{tick}%</text>')
-    for i, row in enumerate(series):
-        if row["month"].endswith("-01"):
-            parts.append(f'<line class="grid" x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{TOP}" y2="{TOP + plot_h}"/>')
-            if i < n - 6:  # no year label squeezed against the plot's right edge
-                parts.append(f'<text class="axis" x="{x(i) + 3:.1f}" y="{HEIGHT - 8}">{e(row["month"][:4])}</text>')
+    for year in range(origin.year, final.year + 1):
+        at = x(dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc))
+        parts.append(f'<line class="grid" x1="{at:.1f}" x2="{at:.1f}" y1="{TOP}" y2="{TOP + plot_h}"/>')
+        if at + 32 <= LEFT + plot_w:  # no year label squeezed against the plot's right edge
+            parts.append(f'<text class="axis" x="{at + 3:.1f}" y="{HEIGHT - 8}">{year}</text>')
 
     rows = valued(series)
     last = rows[-1] if rows else None
     ends = []
-    for key, _ in LINES:
+    for key, _, sub in LINES:
         path, pen_down = [], False
-        for i, row in enumerate(series):
+        for row in series:
             value = share(row, key)
             if value is None:
                 pen_down = False
                 continue
-            path.append(f"{'L' if pen_down else 'M'}{x(i):.1f},{y(value):.1f}")
+            path.append(f"{'L' if pen_down else 'M'}{x(as_of(row)):.1f},{y(value):.1f}")
             pen_down = True
-        if path:
+        if path and last is not None and share(last, key) is not None:
             parts.append(f'<path class="line h-{key}" d="{" ".join(path)}"/>')
-            ends.append((key, y(share(last, key))))
-    end_x = x(series.index(last)) if last else LEFT
+            ends.append((key, y(share(last, key)), 2 if sub else 1))
+    end_x = x(as_of(last)) if last else LEFT
     positions = _label_positions(ends, TOP + 4, TOP + plot_h)
-    for key, end_y in ends:
+    subs = {key: sub for key, _, sub in LINES}
+    for key, end_y, _ in ends:
         label_y = positions[key]
+        second = (
+            f'<tspan class="end-sub" x="{end_x + 13:.1f}" dy="{LABEL_GAP}">{e(subs[key])}</tspan>' if subs[key] else ""
+        )
         parts.append(f'<circle class="dot h-{key}" cx="{end_x:.1f}" cy="{end_y:.1f}" r="3"/>')
         parts.append(f'<path class="leader h-{key}" d="M{end_x + 4:.1f},{end_y:.1f} L{end_x + 10:.1f},{label_y:.1f}"/>')
         parts.append(
             f'<text class="end" x="{end_x + 13:.1f}" y="{label_y + 4:.1f}">{e(NAMES[key])} '
-            f'<tspan class="end-value">{whole(share(last, key))}</tspan></text>'
+            f'<tspan class="end-value">{whole(share(last, key))}</tspan>{second}</text>'
         )
 
-    first, final = series[0]["month"], series[-1]["month"]
-    title = f"Share of compiled packages with a wheel, {month_name(first)} to {month_name(final)}"
+    title = (
+        f"Share of compiled packages with a wheel for each platform, and of {FREE_THREADED}, "
+        f"{day(first)} to {day(final)}"
+    )
     described = []
     if last:
-        for key, name in LINES:
-            values = [share(row, key) for row in rows]
+        for key, name, _ in LINES:
+            values = [v for v in (share(row, key) for row in rows) if v is not None]
+            name = FREE_THREADED if key == "freethreaded" else name
             described.append(f"{name}: {whole(values[0])} to {whole(values[-1])}, highest {whole(max(values))}")
-    desc = (f"Line chart, one line per platform, of the share of compiled packages whose newest release shipped a "
-            f"wheel for it, by month. {'; '.join(described)}. The table below has the yearly values.")  # fmt: skip
+    desc = (
+        "Line chart, one line per platform, of the share of compiled packages whose newest release shipped a wheel "
+        "for it, and of Python extension packages that ship a free-threaded build, at the start of each month. "
+        f"{'; '.join(described)}. The table below has the values on 1 January each year."
+    )
     return (
         f'<svg class="history-chart" viewBox="0 0 {WIDTH} {HEIGHT}" role="img" '
         'aria-labelledby="chart-title chart-desc" xmlns="http://www.w3.org/2000/svg">'
@@ -242,25 +272,24 @@ def chart(series: list[dict]) -> str:
 
 
 def yearly(series: list[dict]) -> list[dict]:
-    """Each January in the series, and the latest month."""
-    rows = [row for row in series if row["month"].endswith("-01")]
-    if series and (not rows or rows[-1] is not series[-1]):
-        rows.append(series[-1])
+    """The first point, the one on 1 January each year, and the latest."""
+    rows = [row for i, row in enumerate(series) if i == 0 or row["as_of"][5:10] == "01-01" or i == len(series) - 1]
     return rows
 
 
 def _yearly_table(series: list[dict]) -> str:
     e = html.escape
-    head = "".join(f'<th scope="col">{e(name)}</th>' for _, name in LINES)
+    head = "".join(f'<th scope="col">{e(name)}</th>' for key, name, _ in LINES if key != "freethreaded")
     body = "".join(
-        f"<tr><td>{e(month_name(row['month']))}</td><td>{row['compiled']:,}</td>"
-        + "".join(f"<td>{tenth(share(row, key))}</td>" for key, _ in LINES)
-        + "</tr>"
+        f"<tr><td>{e(day(as_of(row)))}</td><td>{row['compiled']:,}</td>"
+        + "".join(f"<td>{tenth(share(row, key))}</td>" for key, _, _ in LINES if key != "freethreaded")
+        + f"<td>{row['extensions']:,}</td><td>{tenth(share(row, 'freethreaded'))}</td></tr>"
         for row in yearly(series)
     )
     return (
-        f"{build_campaigns.table_open('Share of compiled packages with a wheel, each January', 'caption-yearly')}"
-        f'<thead><tr><th scope="col">End of</th><th scope="col">Compiled packages</th>{head}</tr></thead>'
+        f"{build_campaigns.table_open('Shares with a wheel on 1 January each year', 'caption-yearly')}"
+        f'<thead><tr><th scope="col">As of</th><th scope="col">Compiled packages</th>{head}'
+        f'<th scope="col">Python extension packages</th><th scope="col">{e(FREE_THREADED)}</th></tr></thead>'
         f"<tbody>{body}</tbody></table></div>"
     )
 
@@ -349,9 +378,9 @@ def _gained_section(gained: dict, page_names: set[str]) -> str:
     heading = (f'<section aria-labelledby="gained"><h2 id="gained">Windows on ARM: packages that added wheels since '
                f"{e(month_name(since, full=True).split()[0])}</h2>")  # fmt: skip
     one = len(rows) == 1
-    intro = (f"<p>{len(rows):,} package{'' if one else 's'} whose newest release at the start of "
-             f"{e(month_name(since, full=True))} had no Windows on ARM (win_arm64) wheel now "
-             f"{'has' if one else 'have'} one in {'its' if one else 'their'} latest release.</p>")  # fmt: skip
+    intro = (f"<p>{len(rows):,} package{'' if one else 's'} that already had a release by 1 {e(month_name(since, full=True))}, "
+             f"with no Windows on ARM (win_arm64) wheel in it, now {'has' if one else 'have'} one in "
+             f"{'its' if one else 'their'} latest release. Projects first released since then aren't counted.</p>")  # fmt: skip
     if not rows:
         return f"{heading}{intro}</section>"
     body = "".join(
@@ -368,26 +397,37 @@ def _gained_section(gained: dict, page_names: set[str]) -> str:
     )
 
 
-def _missing_section(rows: list[dict], page_names: set[str]) -> str:
+def _missing_section(rows: list[dict], dropped: list[dict], page_names: set[str]) -> str:
     e = html.escape
     yes_no = {True: "yes", False: "no"}
-    heading = '<section aria-labelledby="missing"><h2 id="missing">Still no Windows on ARM wheel</h2>'
-    if not rows:
-        return (
-            f'{heading}<p class="note">Every compiled package in the list ships a Windows on ARM wheel.</p></section>'
+    heading = '<section aria-labelledby="missing"><h2 id="missing">No Windows on ARM wheel in the latest release</h2>'
+    lost = ""
+    if dropped:
+        listed = ", ".join(
+            f"{_name(row['name'], page_names)} (last {e(row['last_version'])}, latest {e(row['latest_version'])})"
+            for row in dropped
         )
+        lost = (
+            f"<p>{len(dropped):,} compiled package{'s' * (len(dropped) != 1)} shipped a Windows on ARM wheel in an "
+            f"earlier release and {'have' if len(dropped) != 1 else 'has'} none in the latest: {listed}.</p>"
+        )
+    if not rows:
+        return f'{heading}<p class="note">Every compiled package in the list ships a Windows on ARM wheel.</p>{lost}</section>'
     body = "".join(
         f"<tr><td>{row['rank']:,}</td><td>{_name(row['name'], page_names)}</td><td>{e(row['latest_version'])}</td>"
-        f"<td>{yes_no[row['has_win_amd64']]}</td><td>{yes_no[row['has_sdist']]}</td></tr>"
+        f"<td>{yes_no[row['has_win_amd64']]}</td><td>{yes_no[row['has_sdist']]}</td>"
+        f"<td>{'dropped (last: ' + e(row['last_win_arm64']) + ')' if row['last_win_arm64'] else '–'}</td></tr>"
         for row in rows
     )
     return (
-        f"{heading}<p>The {len(rows):,} highest-ranked compiled packages whose latest release has no win_arm64 wheel. "
-        "With an sdist, pip on Windows on ARM tries to build it from source.</p>"
-        f"{build_campaigns.table_open('Top compiled packages with no Windows on ARM wheel', 'caption-missing')}"
+        f"{heading}<p>The {len(rows):,} highest-ranked compiled packages whose latest release has no win_arm64 wheel; "
+        "&ldquo;dropped&rdquo; marks those with one in an earlier release. With an sdist, pip on Windows on ARM tries "
+        "to build it from source.</p>"
+        f"{build_campaigns.table_open('Top compiled packages with no Windows on ARM wheel in the latest release', 'caption-missing')}"
         '<thead><tr><th scope="col">Rank</th><th scope="col">Package</th><th scope="col">Latest release</th>'
-        '<th scope="col">Windows x64 wheel</th><th scope="col">sdist</th></tr></thead>'
-        f"<tbody>{body}</tbody></table></div>"
+        '<th scope="col">Windows x64 wheel</th><th scope="col">sdist</th><th scope="col">Earlier Windows on ARM '
+        "wheel</th></tr></thead>"
+        f"<tbody>{body}</tbody></table></div>{lost}"
         f'<p><a href="{ROOT}platforms/win-arm64/">Windows ARM64 today</a>, from the nightly scan.</p></section>'
     )
 
@@ -400,23 +440,30 @@ def _method_section(timeline: dict, top: int) -> str:
         f"<li>The packages are the {timeline['packages']:,} in today's top {top:,} on PyPI that aren't pure Python, "
         "with each one's release history from PyPI's JSON API. Projects that fell out of the top list, or never "
         "made it, aren't counted, so the past is seen through today's survivors.</li>"
-        "<li>Each month's point is the state at its end (00:00 UTC on the first day of the next month; the current "
-        f"month's, when the data was fetched on {e(fetched)}). It takes each package's newest final release at that "
-        "moment, with only the files uploaded by then: no pre- or dev releases, and no yanked files.</li>"
-        "<li>A package counts that month only if that release has at least one wheel that isn't for every platform "
-        "(it's compiled), so the number of packages counted grows over time.</li>"
+        "<li>Each point is the state at 00:00 UTC on the first day of a month (the last one, when the data was "
+        f"fetched on {e(fetched)}), and the chart places it on that date. It takes each package's newest final "
+        "release at that moment, with only the files uploaded by then: no pre- or dev releases, and no yanked "
+        "files.</li>"
+        "<li>A package counts only if that release has at least one wheel that isn't for every platform (it's "
+        "compiled), so the number of packages counted grows over time.</li>"
         "<li>&ldquo;A wheel for the platform&rdquo; means a wheel for any CPython version. Intel Mac counts macOS "
         "x86_64 and universal2 wheels, Apple Silicon arm64 and universal2, Linux ARM manylinux aarch64 (not "
-        "musllinux), Windows on ARM win_arm64, and free-threaded a wheel for a free-threaded ABI (cp313t, abi3t "
-        "and so on) on any platform.</li>"
+        "musllinux), and Windows on ARM win_arm64.</li>"
+        f"<li>Free-threaded builds are counted among <strong>{e(FREE_THREADED.split(' that ')[0])}</strong> only: "
+        "compiled packages with at least one wheel built for a CPython ABI (cp3XX, cp3XXt, abi3 or abi3t). A package "
+        "counts as shipping a free-threaded build if one of its wheels is for a free-threaded ABI (cp313t, cp314t, "
+        "abi3t and so on), on any platform. Wheels with ABI <code>none</code>, such as ruff's or ninja's, hold "
+        "executables or shared libraries rather than extension modules, and install on free-threaded Python as they "
+        "are, so they're left out of this share.</li>"
         f'<li>The data is <a href="{ROOT}data/timeline.json">data/timeline.json</a> (<code>"schema": 1</code>): '
-        "<code>series</code> has, per <code>month</code>, the <code>compiled</code> count and how many of those "
-        "have a wheel for each of <code>"
+        "<code>series</code> has, per <code>month</code> and <code>as_of</code>, the <code>compiled</code> and "
+        "<code>extensions</code> counts and how many have a wheel for each of <code>"
         + "</code>, <code>".join(e(key) for key in build_timeline.KEYS)
-        + "</code>; <code>dropped.intel_mac</code>, <code>gained.win_arm64</code> and <code>missing.win_arm64</code> "
-        "are the lists above, and <code>method</code> repeats these rules. It is refreshed weekly by "
-        '<a href="https://github.com/wheelgap/tracker/blob/main/scripts/build_timeline.py">scripts/build_timeline.py'
-        "</a>, and it's CC0.</li>"
+        + "</code> (<code>freethreaded</code> out of <code>extensions</code>, the rest out of <code>compiled</code>); "
+        "<code>dropped.intel_mac</code>, <code>dropped.win_arm64</code>, <code>gained.win_arm64</code> and "
+        "<code>missing.win_arm64</code> are the lists above, and <code>method</code> repeats these rules. It is "
+        'refreshed weekly by <a href="https://github.com/wheelgap/tracker/blob/main/scripts/build_timeline.py">'
+        "scripts/build_timeline.py</a>, and it's CC0.</li>"
         "</ul></section>"
     )
 
@@ -427,12 +474,12 @@ def page(timeline: dict, page_names: set[str], top: int) -> str:
     rows = valued(series)
     if not rows:
         raise ValueError("the timeline has no month with a compiled package")
-    first, final = series[0]["month"], series[-1]["month"]
-    now = month_name(rows[-1]["month"])
-    title = f"Python's platform shifts, {first[:4]}–{final[:4]}"
+    final = as_of(series[-1])
+    now = as_of(rows[-1])
+    title = f"Python's platform shifts, {series[0]['month'][:4]}–{final.year}"
     lede = (
-        f"Month by month since {month_name(first, full=True)}, how many of today's top compiled Python packages "
-        "shipped a wheel for each platform, rebuilt from PyPI's own release data."
+        f"Month by month since {month_name(series[0]['month'], full=True)}, how many of today's top compiled Python "
+        "packages shipped a wheel for each platform, rebuilt from PyPI's own release data."
     )
     fetched = str(timeline.get("fetched") or timeline["generated"])[:10]
     meta = f'<p class="meta">From PyPI release data fetched {e(fetched)}, for {timeline["packages"]:,} packages.</p>'
@@ -442,14 +489,16 @@ def page(timeline: dict, page_names: set[str], top: int) -> str:
         + '<div class="chart-scroll" tabindex="0" role="region" aria-label="Chart, scrolls sideways">'
         + chart(series)
         + "</div>"
-        + f'<p class="note">Out of the compiled packages each month ({rows[0]["compiled"]:,} in '
-        + f"{e(month_name(rows[0]['month']))}, {rows[-1]['compiled']:,} in {e(now)}). Windows x64 and Linux x86_64, "
-        + f"in the data file too, stay near the top: {tenth(share(rows[-1], 'win_amd64'))} and "
-        + f"{tenth(share(rows[-1], 'linux_x86_64'))} in {e(now)}.</p>"
+        + '<p class="note">Each point is the state on the first day of a month, out of the compiled packages then '
+        + f"({rows[0]['compiled']:,} on {e(day(as_of(rows[0])))}, {rows[-1]['compiled']:,} on {e(day(now))}). The "
+        + f"free-threaded line is the share of {e(FREE_THREADED)}, out of the Python extension packages "
+        + f"({rows[-1]['extensions']:,} on {e(day(now))}). Windows x64 and Linux x86_64, in the data file too, stay "
+        + f"near the top: {tenth(share(rows[-1], 'win_amd64'))} and {tenth(share(rows[-1], 'linux_x86_64'))} on "
+        + f"{e(day(now))}.</p>"
         + f'<details class="history-table"><summary>The chart as a table</summary>{_yearly_table(series)}</details></section>'
         + _dropped_section(timeline["dropped"]["intel_mac"], page_names)
         + _gained_section(timeline["gained"], page_names)
-        + _missing_section(timeline["missing"]["win_arm64"], page_names)
+        + _missing_section(timeline["missing"]["win_arm64"], timeline["dropped"]["win_arm64"], page_names)
         + _method_section(timeline, top)
         + f'<p><a href="{ROOT}platforms/">Wheel coverage by platform today</a></p>'
     )

@@ -3,7 +3,7 @@ by month since 2019, and write data/timeline.json for the Platform history page 
 
     python3 scripts/build_timeline.py fetch data/coverage.json CACHE_DIR
     uv run --no-project --with packaging==26.1 python scripts/build_timeline.py compute data/coverage.json CACHE_DIR data/timeline.json
-    python3 scripts/build_timeline.py check data/timeline.json
+    python3 scripts/build_timeline.py check NEW_TIMELINE --against data/timeline.json
 
 `fetch` downloads https://pypi.org/pypi/NAME/json for every package in the scan that isn't pure and had no lookup
 error, and keeps only what `compute` needs (each file's name, upload time, yanked flag and type) as
@@ -12,7 +12,9 @@ when more than MAX_MISSING of the packages couldn't be fetched.
 
 `compute` reads those files and writes the timeline. It needs `packaging` (for wheel tags and PEP 440 versions), which
 the scan's tools already bring in; `fetch` and `check` are standard library only. `check` validates a timeline's shape
-and size, for the weekly workflow's commit job, which runs no third-party code.
+and size and, with --against, that it is plausible next to the committed one (at least MIN_MONTHS months, no big drop
+in packages, no share moving more than MAX_SHARE_MOVE points in a month both have), for the weekly workflow's commit
+job, which runs no third-party code.
 
 The rules, which the page's "How this is measured" section repeats:
 
@@ -22,6 +24,9 @@ The rules, which the page's "How this is measured" section repeats:
   the next month), with only the files uploaded by then. The current month's point is as of `generated`.
 - A package counts that month only if that release has at least one wheel that isn't `any` ("compiled"), and counts
   for a platform if any of those files has a wheel for it, for any CPython version.
+- Free-threaded is a share of the extension packages (`extensions`): the compiled ones with a wheel built for a CPython
+  ABI. A wheel with ABI `none` (an executable or a shared library, such as ruff's or a CUDA library's) installs on a
+  free-threaded Python as it is, so it has nothing to build.
 """
 
 from __future__ import annotations
@@ -74,6 +79,16 @@ PLATFORMS = {
     "musl_x86_64": re.compile(r"musllinux_\d+_\d+_x86_64"),
 }
 FREE_THREADED_ABI = re.compile(r"cp3\d+t|abi3t")  # abi3t: the free-threaded stable ABI (Python 3.15+)
+# A wheel built against CPython's C API: a Python extension module. Wheels with ABI `none` on a platform (ruff, ninja,
+# CUDA libraries) hold executables or shared libraries that any Python installs, free-threaded ones included.
+CPYTHON_ABI = re.compile(r"cp\d+[dmut]*|abi3t?")
+# Each series key's denominator: free-threaded counts among the extension packages, everything else among the compiled.
+DENOMINATORS = {"freethreaded": "extensions"}
+# check_against(): how far a new timeline may move from the committed one before it is refused.
+MIN_MONTHS = 80
+MIN_COMPILED_SHARE = 0.90  # the latest month's compiled count, against the committed file's latest
+MIN_PACKAGES_SHARE = 0.95
+MAX_SHARE_MOVE = 15.0  # percentage points, for any series in any month both files have
 CPYTHON = re.compile(r"cp(\d)(\d+)")
 
 METHOD = (
@@ -84,8 +99,11 @@ METHOD = (
     "`any` platform, and counts for a platform if one of its wheels is for that platform, for any CPython version. "
     "intel_mac: macosx x86_64, universal2, intel, universal, fat3 or fat64; apple_silicon: macosx arm64 or "
     "universal2; win_arm64 and win_amd64: those tags; linux_aarch64 and linux_x86_64: manylinux (not musllinux); "
-    "musl_x86_64: musllinux x86_64; freethreaded: a cp3XXt or abi3t ABI. The package set is today's top packages, so it "
-    "leaves out projects that fell out of the top or stopped existing (survivorship bias)."
+    "musl_x86_64: musllinux x86_64. extensions counts the compiled packages with at least one wheel built for a "
+    "CPython ABI (cp3XX, cp3XXt, abi3, abi3t), that is, Python extension packages; freethreaded counts the "
+    "extension packages that ship a free-threaded build (a cp3XXt or abi3t ABI), so its share is of extensions, "
+    "not of compiled. The package set is today's top packages, so it leaves out projects that fell out of the top "
+    "or stopped existing (survivorship bias)."
 )
 
 
@@ -192,8 +210,8 @@ def wheel_tags(filename: str):
 
 
 def tag_flags(tags) -> set[str]:
-    """What a wheel's tags give: "compiled" (a platform that isn't `any`), each key of KEYS it has a wheel for, and
-    "any" for a wheel any platform installs."""
+    """What a wheel's tags give: "compiled" (a platform that isn't `any`), "extension" (built for a CPython ABI), each
+    key of KEYS it has a wheel for, and "any" for a wheel any platform installs."""
     flags: set[str] = set()
     for tag in tags:
         if tag.platform == "any":
@@ -203,9 +221,19 @@ def tag_flags(tags) -> set[str]:
         for key, pattern in PLATFORMS.items():
             if pattern.fullmatch(tag.platform):
                 flags.add(key)
+        if CPYTHON_ABI.fullmatch(tag.abi):
+            flags.add("extension")
         if FREE_THREADED_ABI.fullmatch(tag.abi):
             flags.add("freethreaded")
     return flags
+
+
+def share(row: dict, key: str) -> float | None:
+    """A series row's percentage for `key`, of its denominator (DENOMINATORS); None when that is 0."""
+    total = row.get(DENOMINATORS.get(key, "compiled"))
+    if not isinstance(total, int) or isinstance(total, bool) or total <= 0:
+        return None
+    return row[key] * 100 / total
 
 
 def file_flags(filename: str) -> set[str]:
@@ -316,6 +344,11 @@ def pythons_for(release: dict, key: str) -> list[str]:
     return sorted(found, key=python_sort_key)
 
 
+def last_with(history: list[dict], key: str) -> dict | None:
+    """The newest final release with a wheel for `key` (any of its files, whenever uploaded), or None."""
+    return next((r for r in history if any(key in f for _, f, _, _ in r["files"])), None)
+
+
 def has_sdist(release: dict) -> bool:
     return any(packagetype == "sdist" for _, _, _, packagetype in release["files"])
 
@@ -328,41 +361,59 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
     series = []
     for label, cutoff in months(now):
         counts = dict.fromkeys(KEYS, 0)
-        compiled = 0
+        compiled = extensions = 0
         for history in histories.values():
             found = at(history, cutoff)
             if not found or "compiled" not in found[1]:
                 continue
             compiled += 1
+            extensions += "extension" in found[1]
             for key in KEYS:
                 counts[key] += key in found[1]
-        series.append({"month": label, "as_of": cutoff.isoformat(timespec="seconds"), "compiled": compiled, **counts})
+        series.append({
+            "month": label,
+            "as_of": cutoff.isoformat(timespec="seconds"),
+            "compiled": compiled,
+            "extensions": extensions,
+            **counts,
+        })  # fmt: skip
 
     since = months_back(now, GAINED_MONTHS)
-    dropped, gained, missing = [], [], []
+    dropped, dropped_arm, gained, missing = [], [], [], []
     for name, history in histories.items():
         latest = at(history, now)
         if not latest or "compiled" not in latest[1]:
             continue
         release, flags = latest
         rank = ranks[name]
-        if "intel_mac" not in flags:
-            had = [r for r in history if any("intel_mac" in f for _, f, _, _ in r["files"])]
-            if had:
-                last = had[0]  # newest version first
-                dropped.append({
-                    "name": name,
-                    "rank": rank,
-                    "last_version": last["version"],
-                    "last_pythons": pythons_for(last, "intel_mac"),
-                    "latest_version": release["version"],
-                    "latest_has_sdist": has_sdist(release),
-                    "latest_has_apple_silicon": "apple_silicon" in flags,
-                    "latest_has_any_wheel": "any" in flags,
-                })  # fmt: skip
+        last_mac = last_with(history, "intel_mac") if "intel_mac" not in flags else None
+        if last_mac:
+            dropped.append({
+                "name": name,
+                "rank": rank,
+                "last_version": last_mac["version"],
+                "last_pythons": pythons_for(last_mac, "intel_mac"),
+                "latest_version": release["version"],
+                "latest_has_sdist": has_sdist(release),
+                "latest_has_apple_silicon": "apple_silicon" in flags,
+                "latest_has_any_wheel": "any" in flags,
+            })  # fmt: skip
+        last_arm = last_with(history, "win_arm64") if "win_arm64" not in flags else None
+        if last_arm:
+            dropped_arm.append({
+                "name": name,
+                "rank": rank,
+                "last_version": last_arm["version"],
+                "last_pythons": pythons_for(last_arm, "win_arm64"),
+                "latest_version": release["version"],
+                "latest_has_sdist": has_sdist(release),
+                "latest_has_win_amd64": "win_amd64" in flags,
+                "latest_has_any_wheel": "any" in flags,
+            })  # fmt: skip
         if "win_arm64" in flags:
             before = at(history, since)
-            if not (before and "win_arm64" in before[1]):
+            # Only projects that had a release then: a project first released since isn't a gain.
+            if before and "win_arm64" not in before[1]:
                 uploads = sorted(
                     (uploaded, r["version"])
                     for r in history
@@ -380,6 +431,7 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
                 "latest_version": release["version"],
                 "has_sdist": has_sdist(release),
                 "has_win_amd64": "win_amd64" in flags,
+                "last_win_arm64": last_arm["version"] if last_arm else None,
             })  # fmt: skip
 
     def by_rank(rows: list[dict]) -> list[dict]:
@@ -388,7 +440,7 @@ def compute(packages: list[dict], projects: dict[str, dict], now: dt.datetime) -
     return {
         "packages": len(histories),
         "series": series,
-        "dropped": {"intel_mac": by_rank(dropped)},
+        "dropped": {"intel_mac": by_rank(dropped), "win_arm64": by_rank(dropped_arm)},
         "gained": {"since": f"{since:%Y-%m-%d}", "win_arm64": by_rank(gained)},
         "missing": {"win_arm64": by_rank(missing)[:MISSING_SHOWN]},
     }
@@ -459,20 +511,28 @@ def check(timeline: object) -> list[str]:
     if not _is_int(timeline.get("packages")) or timeline["packages"] <= 0:
         problems.append("packages isn't a positive count")
     series = timeline.get("series")
-    if not _rows(series, {"month": str, "as_of": str, "compiled": int, **dict.fromkeys(KEYS, int)}) or not series:
-        problems.append("series isn't a list of {month, as_of, compiled, " + ", ".join(KEYS) + "}")
+    fields = {"month": str, "as_of": str, "compiled": int, "extensions": int, **dict.fromkeys(KEYS, int)}
+    if not _rows(series, fields) or not series:
+        problems.append("series isn't a list of {" + ", ".join(fields) + "}")
     else:
         labels = [row["month"] for row in series]
         if labels != sorted(set(labels)) or not all(re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", m) for m in labels):
             problems.append("series months aren't unique YYYY-MM, oldest first")
-        if any(not 0 <= row[k] <= row["compiled"] for row in series for k in KEYS):
-            problems.append("a series count is outside 0..compiled")
+        if any(not 0 <= row["extensions"] <= row["compiled"] for row in series) or any(
+            not 0 <= row[k] <= row[DENOMINATORS.get(k, "compiled")] for row in series for k in KEYS
+        ):
+            problems.append("a series count is outside 0..its denominator")
     dropped = timeline.get("dropped")
     if not isinstance(dropped, dict) or not _rows(dropped.get("intel_mac"), {
         "name": str, "rank": int, "last_version": str, "last_pythons": list, "latest_version": str,
         "latest_has_sdist": bool, "latest_has_apple_silicon": bool, "latest_has_any_wheel": bool,
     }):  # fmt: skip
         problems.append("dropped.intel_mac has another shape")
+    if not isinstance(dropped, dict) or not _rows(dropped.get("win_arm64"), {
+        "name": str, "rank": int, "last_version": str, "last_pythons": list, "latest_version": str,
+        "latest_has_sdist": bool, "latest_has_win_amd64": bool, "latest_has_any_wheel": bool,
+    }):  # fmt: skip
+        problems.append("dropped.win_arm64 has another shape")
     gained = timeline.get("gained")
     if (
         not isinstance(gained, dict)
@@ -482,29 +542,69 @@ def check(timeline: object) -> list[str]:
         problems.append("gained has another shape")
     missing = timeline.get("missing")
     if not isinstance(missing, dict) or not _rows(
-        missing.get("win_arm64"), {"name": str, "rank": int, "latest_version": str, "has_sdist": bool, "has_win_amd64": bool}
+        missing.get("win_arm64"), {"name": str, "rank": int, "latest_version": str, "has_sdist": bool,
+                                   "has_win_amd64": bool, "last_win_arm64": (str, type(None))}
     ):  # fmt: skip
         problems.append("missing.win_arm64 has another shape")
     return problems
 
 
-def check_file(path: Path) -> int:
+def check_against(timeline: dict, committed: object) -> list[str]:
+    """Why a new timeline (which passed check()) is implausible next to the committed one ([] when it isn't). Fails
+    closed: a committed file that can't be compared is a problem too. Standard library only."""
+    if not isinstance(committed, dict) or check(committed):
+        return ["the committed timeline can't be read to compare against"]
+    problems = []
+    series, old = timeline["series"], committed["series"]
+    if len(series) < MIN_MONTHS:
+        problems.append(f"only {len(series)} months, expected at least {MIN_MONTHS}")
+    if series[-1]["compiled"] < MIN_COMPILED_SHARE * old[-1]["compiled"]:
+        problems.append(
+            f"the latest month has {series[-1]['compiled']} compiled packages, under {MIN_COMPILED_SHARE:.0%} of "
+            f"the committed {old[-1]['compiled']}"
+        )
+    if timeline["packages"] < MIN_PACKAGES_SHARE * committed["packages"]:
+        problems.append(
+            f"{timeline['packages']} packages, under {MIN_PACKAGES_SHARE:.0%} of the committed {committed['packages']}"
+        )
+    before = {row["month"]: row for row in old}
+    for row in series:
+        then = before.get(row["month"])
+        if then is None:
+            continue
+        for key in KEYS:
+            new, was = share(row, key), share(then, key)
+            if new is not None and was is not None and abs(new - was) > MAX_SHARE_MOVE:
+                problems.append(f"{key} in {row['month']} moved {new - was:+.1f} points from the committed file")
+    return problems
+
+
+def read_json(path: Path) -> object:
+    """A file's JSON, or None if it isn't a regular file of at most MAX_BYTES holding JSON."""
     if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
-        print(f"build_timeline: {path} isn't a regular file of at most {MAX_BYTES:,} bytes", file=sys.stderr)
-        return 1
+        return None
     try:
-        timeline = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
-        print(f"build_timeline: {path} isn't JSON", file=sys.stderr)
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def check_file(path: Path, committed: Path | None = None) -> int:
+    """0 if `path` is a well-formed timeline and, with `committed`, a plausible successor to it; 1 otherwise."""
+    timeline = read_json(path)
+    if timeline is None:
+        print(f"build_timeline: {path} isn't a regular JSON file of at most {MAX_BYTES:,} bytes", file=sys.stderr)
         return 1
     problems = check(timeline)
+    if not problems and committed is not None:
+        problems = check_against(timeline, read_json(committed))
     for problem in problems:
         print(f"build_timeline: {path}: {problem}", file=sys.stderr)
     return 1 if problems else 0
 
 
 def main(argv: list[str]) -> int:
-    usage = "usage: build_timeline.py fetch COVERAGE CACHE | compute COVERAGE CACHE OUT | check TIMELINE"
+    usage = "usage: build_timeline.py fetch COVERAGE CACHE | compute COVERAGE CACHE OUT | check TIMELINE [--against COMMITTED]"
     if argv[:1] == ["fetch"] and len(argv) == 3:
         return fetch(Path(argv[1]), Path(argv[2]))
     if argv[:1] == ["compute"] and len(argv) == 4:
@@ -514,6 +614,8 @@ def main(argv: list[str]) -> int:
         return 0
     if argv[:1] == ["check"] and len(argv) == 2:
         return check_file(Path(argv[1]))
+    if argv[:1] == ["check"] and len(argv) == 4 and argv[2] == "--against":
+        return check_file(Path(argv[1]), Path(argv[3]))
     print(usage, file=sys.stderr)
     return 2
 
