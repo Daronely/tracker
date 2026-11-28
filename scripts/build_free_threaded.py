@@ -323,9 +323,9 @@ def card(
         raise ValueError("the timeline has no month with a Python extension package")
     share = build_platform_history.whole(build_timeline.share(rows[-1], "freethreaded"))
     lines = [f"{proposed:,} of the top {len(records):,} without one {'has' if proposed == 1 else 'have'} an open PR "
-             "to add it"]  # fmt: skip
+             "about it"]  # fmt: skip
     if proofs and proposed:
-        lines.append(f"{kept:,} of those verified to keep the GIL off")
+        lines.append(f"{kept:,} of those kept the GIL off on import in a proof run")
     return build_platform_pages.share_card(
         URL, "Free-threaded Python", f"{share} of top Python extension packages ship a build for it", lines,
         "freethreaded", emphasis=share,

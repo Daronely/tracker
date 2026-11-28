@@ -142,15 +142,15 @@ class CardDataTests(unittest.TestCase):
         self.assertEqual(card["eyebrow"], "Free-threaded Python")
         self.assertEqual(card["headline"], "30% of top Python extension packages ship a build for it")
         self.assertEqual(card["emphasis"], "30%")
-        self.assertEqual(card["lines"], ["2 of the top 3 without one have an open PR to add it",
-                                         "1 of those verified to keep the GIL off"])  # fmt: skip
+        self.assertEqual(card["lines"], ["2 of the top 3 without one have an open PR about it",
+                                         "1 of those kept the GIL off on import in a proof run"])  # fmt: skip
         page = build_free_threaded.page(data, {}, set(), [kept, turned_on, windows])
         self.assertIn("Of the top 3, 2 have an open pull request about free-threading", page)
         self.assertIn("<strong>1 of the 2 packages with an open pull request</strong> have a proof of it that built "
                       "3.14t wheels and kept the GIL off on import", page)  # fmt: skip
         # No proofs: no verified line on the card, and no note on the page.
         bare = build_free_threaded.card(data, {}, [], timeline(3, 10))
-        self.assertEqual(bare["lines"], ["2 of the top 3 without one have an open PR to add it"])
+        self.assertEqual(bare["lines"], ["2 of the top 3 without one have an open PR about it"])
         self.assertNotIn("packages with an open pull request</strong>", build_free_threaded.page(data, {}, set(), []))
 
     def test_free_threaded_share_is_the_history_pages_figure(self):
