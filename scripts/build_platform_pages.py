@@ -59,8 +59,7 @@ def _page(
   <meta name="description" content="{e(lede, quote=True)}">
 {build_campaigns.og_tags(title, lede, canonical, card)}
   <link rel="canonical" href="{e(canonical, quote=True)}">{feed}
-  <link rel="stylesheet" href="{root}brand.css">
-  <link rel="stylesheet" href="{root}style.css">
+{build_campaigns.stylesheets(root)}
   <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
 </head>
 <body>

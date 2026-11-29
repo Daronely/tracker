@@ -1064,7 +1064,7 @@ class CampaignTests(unittest.TestCase):
         self.assertIn("Never file the same request across many projects at once", page)
         self.assertIn("https://github.com/wheelgap/tracker/blob/main/docs/adding-wheels-upstream.md", page)
         self.assertNotIn("<script", page)
-        self.assertIn('href="../../style.css"', page)
+        self.assertIn('href="../../style.css?v=', page)
 
     def test_appends_campaign_url_to_existing_sitemap(self):
         self.write_inputs()
@@ -1114,7 +1114,7 @@ python = "3.13"
         self.assertIn("1 of 3", second)
         self.assertIn("<td>2</td>", second)
         self.assertNotIn("<script", index)
-        self.assertIn('href="../style.css"', index)
+        self.assertIn('href="../style.css?v=', index)
         self.assertIn(build_campaigns.CSP, index)
         # Each campaign page links back to the index.
         page = (self.site / "campaigns" / "win-arm64" / "index.html").read_text(encoding="utf-8")

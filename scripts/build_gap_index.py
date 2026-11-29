@@ -136,8 +136,7 @@ def moved_page() -> str:
   <title>Gap wheels have moved · wheelgap tracker</title>
   <meta name="description" content="The gap wheels now live at {e(NEW_HOME)}">
   <link rel="canonical" href="{e(NEW_HOME)}">
-  <link rel="stylesheet" href="../brand.css">
-  <link rel="stylesheet" href="../style.css">
+{build_campaigns.stylesheets("../")}
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>

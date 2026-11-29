@@ -214,8 +214,7 @@ def page(items: list[dict], scanned: set[str]) -> str:
 {build_campaigns.og_tags("New wheels · wheelgap tracker", summary, BASE_URL + "new/")}
   <link rel="canonical" href="{e(BASE_URL)}new/">
   <link rel="alternate" type="application/atom+xml" title="New wheels" href="../new.xml">
-  <link rel="stylesheet" href="../brand.css">
-  <link rel="stylesheet" href="../style.css">
+{build_campaigns.stylesheets("../")}
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>

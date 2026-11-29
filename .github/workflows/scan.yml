@@ -291,6 +291,10 @@ jobs:
         run: |
           mkdir -p _site/data
           cp -r site/. _site/
+          # The hand-written pages and modules link the site's CSS and JS with versioned URLs (?v= and a hash of the
+          # file), so a browser never pairs new HTML with a cached old stylesheet. The generated pages below write theirs
+          # that way; this stamps the copies of site/'s own (scripts/assets.py).
+          python3 scripts/assets.py _site
           cp data/*.json _site/data/
           # The three pages' link preview cards, before those pages are built (each names its card only if it's in the
           # site). Stdlib only: a card from the cards job is copied in only if it's a 1280x640 PNG drawn from the card

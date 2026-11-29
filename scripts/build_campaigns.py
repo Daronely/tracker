@@ -39,8 +39,9 @@ import tomllib
 from pathlib import Path
 
 if __package__:  # imported as scripts.build_campaigns (the tests)
-    from . import check_notes, update_changes, update_history
+    from . import assets, check_notes, update_changes, update_history
 else:  # run as python scripts/build_campaigns.py
+    import assets
     import check_notes
     import update_changes
     import update_history
@@ -172,6 +173,8 @@ STATUS_TEXT = {
 # Results that install without a build: a wheel, or (on Pyodide) Pyodide's own build. A campaign counts both as
 # having the wheel; `bundled` only appears on pyodide targets, so today it only matters for a Pyodide campaign.
 INSTALLABLE = ("wheel", "bundled")
+# The <link> tags of the two stylesheets every generated page uses, with versioned URLs (scripts/assets.py).
+stylesheets = assets.stylesheets
 CSP = "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 ASK_FIRST = (
     "Pick one package, not a list. Search its issue tracker first: someone may have asked already. "
@@ -1046,8 +1049,7 @@ def page(
   <meta property="og:image:alt" content="wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="{e(url)}">
-  <link rel="stylesheet" href="../../brand.css">
-  <link rel="stylesheet" href="../../style.css">
+{assets.stylesheets("../../")}
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -1147,8 +1149,7 @@ def index_page(listings: list[dict], generated: str, wheelgap: str) -> str:
   <meta property="og:image:alt" content="wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="{e(BASE_URL)}campaigns/">
-  <link rel="stylesheet" href="../brand.css">
-  <link rel="stylesheet" href="../style.css">
+{assets.stylesheets("../")}
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>

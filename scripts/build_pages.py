@@ -764,8 +764,7 @@ def page(
   <meta property="og:image:alt" content="wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="{e(url)}">
-  <link rel="stylesheet" href="../../brand.css">
-  <link rel="stylesheet" href="../../style.css">
+{build_campaigns.stylesheets("../../")}
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 </head>
 <body>

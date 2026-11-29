@@ -56,8 +56,7 @@ def page() -> str:
   <meta name="description" content="{e(summary)}">
 {build_campaigns.og_tags("Data API · wheelgap tracker", summary, BASE_URL + "api/")}
   <link rel="canonical" href="{e(BASE_URL)}api/">
-  <link rel="stylesheet" href="../brand.css">
-  <link rel="stylesheet" href="../style.css">
+{build_campaigns.stylesheets("../")}
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>

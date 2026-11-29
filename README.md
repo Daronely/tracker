@@ -173,6 +173,7 @@ If you want to help a project ship a missing wheel, see [How to get a missing wh
 ```sh
 rm -rf _site && mkdir -p _site/data
 cp -r site/. _site/
+python3 scripts/assets.py _site
 cp data/*.json _site/data/
 python3 scripts/build_lookup.py data/coverage.json _site/data/packages
 python3 scripts/build_csv.py data/coverage.json _site/data/coverage.csv \

@@ -211,11 +211,18 @@ pre { background: var(--surface); border: 1px solid var(--line); border-radius: 
 /* Windows on ARM fixes (platforms/windows-arm/): one row per package, its diff folded in a <details>. */
 .fixes td { vertical-align: top; }
 .fixes td p { margin: 0 0 4px; }
-.fixes td:last-child { min-width: 14em; max-width: 28em; }
+/* The columns fit the 888px page at 1280px: a long path in the change's text (.github/workflows/....yml) can break,
+   and an open diff scrolls inside its own box instead of widening the column (width 0, then the cell's width). */
+.fixes td:last-child { min-width: 16em; max-width: 28em; overflow-wrap: anywhere; }
 .fixes th:nth-child(2), .fixes td:nth-child(2) { width: 12em; min-width: 11em; }
 .fixes th:nth-child(3), .fixes td:nth-child(3) { width: 9em; }
 .fixes td:nth-child(3) .status { white-space: nowrap; }
-.fixes td:nth-child(4) { min-width: 17em; }
+.fixes pre.diff { width: 0; min-width: 100%; box-sizing: border-box; }
+/* On a phone the table scrolls sideways anyway, so the proof and the change keep their wider columns there. */
+@media (max-width: 719px) {
+  .fixes td:nth-child(4) { min-width: 17em; }
+  .fixes td:last-child { min-width: 21em; }
+}
 .fixes details { margin-top: 4px; }
 .fixes summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 .fixes ul { margin: 4px 0; padding-left: 18px; font-size: 0.85rem; }
