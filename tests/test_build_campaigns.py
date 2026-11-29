@@ -887,6 +887,8 @@ class CampaignTests(unittest.TestCase):
         self.assertIn('<a href="../../campaigns/">Campaigns</a>', nav)
         self.assertIn('<a href="../../new/">New wheels</a>', nav)
         self.assertIn('<a href="../../drops/">Dropped platforms</a>', nav)
+        # The links in their own box, which scrolls sideways in one row on a phone
+        self.assertIn('<div class="wg-subnav-inner">\n      <div class="wg-subnav-links">\n        <a href="../../">', nav)
 
         # A section's own page in the row
         nav_new = build_campaigns.site_nav("../", current="new")
@@ -918,6 +920,9 @@ class CampaignTests(unittest.TestCase):
         self.assertIn('<button class="wg-menu-btn" type="button" popovertarget="wg-nav" aria-label="Menu"><svg ', bar)
         self.assertIn('</svg></button>\n      <nav class="wg-nav" id="wg-nav" popover aria-label="wheelgap">', bar)
         self.assertEqual(bar.count('id="wg-nav"'), 1)
+        # Its first child closes it (a tap outside the links), out of the tab order and hidden from screen readers
+        self.assertIn('popover aria-label="wheelgap">\n        <button class="wg-menu-close" type="button" '
+                      'popovertarget="wg-nav" popovertargetaction="hide" tabindex="-1" aria-hidden="true"></button>', bar)
 
         # A misspelt section fails the build rather than quietly marking nothing
         with self.assertRaises(ValueError):

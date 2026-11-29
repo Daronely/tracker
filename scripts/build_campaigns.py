@@ -72,6 +72,14 @@ MARK = (
     '<path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/>'
     '<circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg>'
 )
+# Inside the menu, first: a transparent button over the whole window and under the links, shown while the menu is
+# open, that closes it. A tap outside the links lands on it, so it closes the menu without reaching the page under it.
+# No script (the tracker's pages allow none inline): popovertargetaction="hide" does it. Hidden from screen readers
+# and the tab order, which have Escape.
+MENU_CLOSE = (
+    '<button class="wg-menu-close" type="button" popovertarget="wg-nav" popovertargetaction="hide" tabindex="-1"'
+    ' aria-hidden="true"></button>'
+)
 # The menu button's icon: three lines in the text colour.
 MENU_ICON = (
     '<svg class="wg-menu-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">'
@@ -94,6 +102,8 @@ def site_bar(current: str | None = None, *, inside: bool = False) -> str:
         '      <button class="wg-menu-btn" type="button" popovertarget="wg-nav" aria-label="Menu">'
         f"{MENU_ICON}</button>",
         '      <nav class="wg-nav" id="wg-nav" popover aria-label="wheelgap">',
+        # The open menu's backdrop (brand.css): a tap outside the links closes the menu and reaches nothing else.
+        f"        {MENU_CLOSE}",
     ]
     for key, href, label in SITE_LINKS:
         mark = f' aria-current="{"true" if inside else "page"}"' if key == current else ""
@@ -782,11 +792,16 @@ def site_nav(root: str, current: str | None = None, *, inside: bool = False) -> 
     if current is not None and current not in {key for key, _, _ in NAV_SECTIONS} | set(BAR_SECTIONS):
         raise ValueError(f"site_nav: unknown section {current!r}")
     e = html.escape
-    lines = ['  <nav class="wg-subnav" aria-label="Tracker">', '    <div class="wg-subnav-inner">']
+    lines = [
+        '  <nav class="wg-subnav" aria-label="Tracker">',
+        '    <div class="wg-subnav-inner">',
+        # The links in a box of their own, which scrolls sideways in one row on a phone (brand.css).
+        '      <div class="wg-subnav-links">',
+    ]
     for key, path, label in NAV_SECTIONS:
         mark = f' aria-current="{"true" if inside else "page"}"' if key == current else ""
-        lines.append(f'      <a href="{e(root + path, quote=True)}"{mark}>{e(label)}</a>')
-    lines += ["    </div>", "  </nav>"]
+        lines.append(f'        <a href="{e(root + path, quote=True)}"{mark}>{e(label)}</a>')
+    lines += ["      </div>", "    </div>", "  </nav>"]
     return "\n".join(lines)
 
 
