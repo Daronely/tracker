@@ -259,7 +259,6 @@ button, input, select {
 }
 
 .meta {
-  max-width: var(--wg-measure);
   margin-top: 12px;
   color: var(--text-faint);
   font-size: 0.86rem;
@@ -269,6 +268,9 @@ button, input, select {
 #week-summary a {
   text-decoration-line: underline;
 }
+
+/* The scan's own lines stop at a readable length; the boxed agreement banner keeps the column's width. */
+.meta:not(.agreement-banner) { max-width: var(--wg-measure); }
 
 .agreement-banner {
   margin-top: 8px;

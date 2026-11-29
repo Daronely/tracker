@@ -66,8 +66,10 @@ h2 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: -0.01em; }
 .section-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .section-head h2 { margin: 0; }
 .note { color: var(--muted); margin: 0 0 14px; font-size: 0.94rem; }
-/* Running text stops at a readable line length; tables, cards and charts keep the page's full width. */
-main > p, section > p, section > ul, section > ol, .note, details.fold > p, details.fold > ul { max-width: var(--wg-measure); }
+/* Running text stops at a readable line length; tables, cards, charts and boards (the history page's ul.stats, the
+   checker's ol#platforms: lists with a class or id) keep the page's full width. */
+main > p, section > p, .note, details.fold > p,
+section > :is(ul, ol):not([class], [id]), details.fold > ul:not([class], [id]) { max-width: var(--wg-measure); }
 
 .tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: 21px; padding: 3px; background: var(--surface); }
 .tabs button {
