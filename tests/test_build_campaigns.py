@@ -914,6 +914,10 @@ class CampaignTests(unittest.TestCase):
             ("/wheelgap/", "Docs"), ("/wheels/", "Gap wheels"), ("https://github.com/wheelgap/wheelgap", "GitHub"),
         ])
         self.assertIn('<a class="wg-brand" href="/"', bar)
+        # On a phone the links are a popover behind the menu button, which comes right before them (no script)
+        self.assertIn('<button class="wg-menu-btn" type="button" popovertarget="wg-nav" aria-label="Menu"><svg ', bar)
+        self.assertIn('</svg></button>\n      <nav class="wg-nav" id="wg-nav" popover aria-label="wheelgap">', bar)
+        self.assertEqual(bar.count('id="wg-nav"'), 1)
 
         # A misspelt section fails the build rather than quietly marking nothing
         with self.assertRaises(ValueError):

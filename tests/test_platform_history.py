@@ -457,7 +457,8 @@ class BuildTests(unittest.TestCase):
     def test_svg_is_well_formed_and_labelled(self):
         build_timeline.build(self.coverage, self.cache, self.out, NOW)
         page = build_platform_history.build(self.out, self.coverage, self.site()).read_text(encoding="utf-8")
-        svg = re.search(r'<svg\b(?![^>]*class="wg-mark").*?</svg>', page, re.S).group(0)  # the chart, not the logo
+        # The chart, not the logo or the menu button's icon.
+        svg = re.search(r'<svg\b(?![^>]*class="wg-m(?:ark|enu-icon)").*?</svg>', page, re.S).group(0)
         root = ET.fromstring(svg)  # raises if it isn't well-formed XML
         ns = "{http://www.w3.org/2000/svg}"
         self.assertEqual(root.get("role"), "img")

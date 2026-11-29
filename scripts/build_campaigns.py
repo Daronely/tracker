@@ -72,11 +72,18 @@ MARK = (
     '<path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/>'
     '<circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg>'
 )
+# The menu button's icon: three lines in the text colour.
+MENU_ICON = (
+    '<svg class="wg-menu-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">'
+    '<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+    "</svg>"
+)
 
 
 def site_bar(current: str | None = None, *, inside: bool = False) -> str:
-    """The header every wheelgap site shares: the logo (to wheelgap.github.io) and SITE_LINKS, `current`'s link
-    marked aria-current ("page", or "true" with `inside` for a page within that section)."""
+    """The header every wheelgap site shares: the logo (to wheelgap.github.io), the menu button and SITE_LINKS,
+    `current`'s link marked aria-current ("page", or "true" with `inside` for a page within that section). The links
+    are a popover the button opens on a phone; site/brand.css shows them in the bar where they fit."""
     if current is not None and current not in {key for key, _, _ in SITE_LINKS}:
         raise ValueError(f"site_bar: unknown section {current!r}")
     e = html.escape
@@ -84,7 +91,9 @@ def site_bar(current: str | None = None, *, inside: bool = False) -> str:
         '  <header class="wg-header">',
         '    <div class="wg-bar">',
         f'      <a class="wg-brand" href="/" aria-label="wheelgap home">{MARK}<span>wheelgap</span></a>',
-        '      <nav class="wg-nav" aria-label="wheelgap">',
+        '      <button class="wg-menu-btn" type="button" popovertarget="wg-nav" aria-label="Menu">'
+        f"{MENU_ICON}</button>",
+        '      <nav class="wg-nav" id="wg-nav" popover aria-label="wheelgap">',
     ]
     for key, href, label in SITE_LINKS:
         mark = f' aria-current="{"true" if inside else "page"}"' if key == current else ""
