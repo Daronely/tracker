@@ -40,7 +40,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.55 var(--sans);
+  font: var(--wg-text-size)/1.55 var(--sans);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -58,7 +58,7 @@ header.wrap { padding-top: 40px; }
 .crumbs a:hover { color: var(--text); }
 .crumbs [aria-current] { color: var(--text); }
 h1 { margin: 10px 0 12px; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -0.02em; }
-.lede { max-width: 62ch; margin: 0; font-size: 1.06rem; }
+.lede { max-width: var(--wg-measure); margin: 0; font-size: 1.06rem; }
 .meta { color: var(--muted); font-size: 0.9rem; }
 
 section { margin-top: 44px; }
@@ -66,6 +66,8 @@ h2 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: -0.01em; }
 .section-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .section-head h2 { margin: 0; }
 .note { color: var(--muted); margin: 0 0 14px; font-size: 0.94rem; }
+/* Running text stops at a readable line length; tables, cards and charts keep the page's full width. */
+main > p, section > p, section > ul, section > ol, .note, details.fold > p, details.fold > ul { max-width: var(--wg-measure); }
 
 .tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: 21px; padding: 3px; background: var(--surface); }
 .tabs button {
@@ -82,6 +84,8 @@ h2 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: -0.01em; }
   padding: 12px 16px;
 }
 .platforms button:hover, .platforms button:focus-visible { background: var(--bg); }
+/* Inset, since the list clips anything outside it; all: unset above drops the browser's own ring. */
+.platforms button:focus-visible { outline: 2px solid var(--wg-focus); outline-offset: -2px; }
 .platforms button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--accent); background: var(--bg); }
 .pname { font-weight: 600; }
 .pname small { display: block; font: 400 0.78rem var(--mono); color: var(--muted); }
@@ -119,16 +123,19 @@ h2 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: -0.01em; }
 .notes .card p:last-child { margin-bottom: 0; }
 .matrix { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .matrix th, .matrix td { padding: 6px 8px; text-align: left; border-top: 1px solid var(--line); }
-.matrix thead th { border-top: 0; color: var(--muted); font: 600 0.8rem var(--mono); }
+/* About 40px a one-line row, as on every wheelgap table (brand.css's --wg-row-height). */
+.matrix td { height: var(--wg-row-height); padding-top: 8px; padding-bottom: 8px; }
+.matrix thead th { border-top: 0; border-bottom: 1px solid var(--wg-line-strong); color: var(--muted); font: 600 0.8rem var(--mono); }
 .matrix-scroll { overflow-x: auto; }
 .matrix-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .status { display: inline-block; font: 600 0.78rem var(--mono); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-.s-wheel { color: var(--wheel); background: color-mix(in srgb, var(--wheel) 14%, transparent); }
-.s-bundled { color: var(--bundled); background: color-mix(in srgb, var(--bundled) 14%, transparent); }
-.s-source { color: var(--source); background: color-mix(in srgb, var(--source) 16%, transparent); }
-.s-missing { color: var(--missing); background: color-mix(in srgb, var(--missing) 14%, transparent); }
-.s-unknown, .s-none { color: var(--muted); background: var(--bar-bg); }
+/* The tracker home's pills (home.css): each colour on its own -bg token, >= 4.5:1 in light and dark. */
+.s-wheel { color: var(--wheel); background: var(--wg-wheel-bg); }
+.s-bundled { color: var(--bundled); background: var(--wg-bundled-bg); }
+.s-source { color: var(--source); background: var(--wg-source-bg); }
+.s-missing { color: var(--missing); background: var(--wg-missing-bg); }
+.s-unknown, .s-none { color: var(--unknown); background: var(--wg-unknown-bg); }
 .bver { display: block; margin-top: 2px; color: var(--muted); font-size: 0.72rem; line-height: 1.3; }
 
 .gaps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }

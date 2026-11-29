@@ -65,7 +65,7 @@ html {
 body {
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.55 var(--sans);
+  font: var(--wg-text-size)/1.55 var(--sans);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -74,10 +74,10 @@ body {
 
 a {
   color: var(--navy);
-  text-decoration: none;
+  text-decoration-line: none;
 }
 a:hover {
-  text-decoration: underline;
+  text-decoration-line: underline;
 }
 
 code, pre {
@@ -217,7 +217,7 @@ button, input, select {
 }
 
 .lede {
-  max-width: 68ch;
+  max-width: var(--wg-measure);
   font-size: 1.05rem;
   color: var(--text-muted);
   line-height: 1.6;
@@ -259,6 +259,7 @@ button, input, select {
 }
 
 .meta {
+  max-width: var(--wg-measure);
   margin-top: 12px;
   color: var(--text-faint);
   font-size: 0.86rem;
@@ -266,7 +267,7 @@ button, input, select {
 
 /* The summary's links sit in faint text, so they're underlined rather than told apart by colour alone. */
 #week-summary a {
-  text-decoration: underline;
+  text-decoration-line: underline;
 }
 
 .agreement-banner {
@@ -295,7 +296,6 @@ button, input, select {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px 18px;
-  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
 }
@@ -330,7 +330,6 @@ button, input, select {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   padding: 22px;
-  box-shadow: var(--shadow-sm);
   margin-bottom: 24px;
 }
 
@@ -349,6 +348,7 @@ button, input, select {
   letter-spacing: -0.015em;
 }
 .section-sub {
+  max-width: var(--wg-measure);
   font-size: 0.88rem;
   color: var(--text-muted);
   margin-top: 3px;
@@ -442,7 +442,6 @@ button, input, select {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px 16px;
-  box-shadow: var(--shadow-sm);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -454,7 +453,6 @@ button, input, select {
 }
 .leaderboard-card:hover {
   border-color: var(--line-strong);
-  box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
 .leaderboard-card:focus-visible {
@@ -464,7 +462,6 @@ button, input, select {
 .leaderboard-card.active-platform-card {
   border: 2px solid var(--amber);
   background: var(--surface-alt);
-  box-shadow: var(--shadow-md);
 }
 
 .card-top-row {
@@ -948,7 +945,6 @@ button, input, select {
   padding: 12px 16px;
   border-radius: var(--radius);
   border: 1.5px solid transparent;
-  box-shadow: var(--shadow-sm);
   transition: all 0.15s ease;
 }
 
@@ -1292,7 +1288,14 @@ button, input, select {
   text-align: left;
   border-bottom: 1px solid var(--line);
 }
+/* The same one-line row height as every wheelgap table (brand.css). */
+.packages-table td {
+  height: var(--wg-row-height);
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
 .packages-table thead th {
+  border-bottom-color: var(--line-strong);
   background: var(--surface-alt);
   font: 600 0.76rem var(--mono);
   color: var(--text-muted);
@@ -1617,7 +1620,7 @@ button, input, select {
 }
 a.blocker-ex {
   color: var(--text-muted);
-  text-decoration: underline;
+  text-decoration-line: underline;
   text-decoration-color: var(--line);
 }
 a.blocker-ex:hover {
@@ -1699,7 +1702,6 @@ a.blocker-ex:hover {
   border-radius: var(--radius);
   background: var(--surface);
   padding: 20px;
-  box-shadow: var(--shadow-sm);
 }
 .card h3 {
   font: 700 1.2rem var(--mono);
@@ -1726,8 +1728,14 @@ a.blocker-ex:hover {
   text-align: left;
   border-top: 1px solid var(--line);
 }
+.matrix td {
+  height: var(--wg-row-height);
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
 .matrix thead th {
   border-top: 0;
+  border-bottom: 1px solid var(--line-strong);
   background: var(--surface-alt);
   color: var(--text-muted);
   font: 600 0.76rem var(--mono);
@@ -1804,7 +1812,6 @@ a.blocker-ex:hover {
   background: linear-gradient(135deg, var(--surface) 0%, var(--surface-alt) 100%);
   border: 2px solid var(--line);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 .cta-header h2 {
   font-size: 1.3rem;
@@ -2178,7 +2185,6 @@ a.blocker-ex:hover {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 .home-fold > summary::-webkit-details-marker { display: none; }
 .home-fold > summary::before {
@@ -2213,4 +2219,4 @@ a.blocker-ex:hover {
 }
 
 /* The shared footer's own lines (brand.css): their links underlined, as on every other wheelgap page. */
-.wg-footer-inner > p a { text-decoration: underline; }
+.wg-footer-inner > p a { text-decoration-line: underline; }
