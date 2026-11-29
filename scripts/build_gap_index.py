@@ -136,11 +136,13 @@ def moved_page() -> str:
   <title>Gap wheels have moved · wheelgap tracker</title>
   <meta name="description" content="The gap wheels now live at {e(NEW_HOME)}">
   <link rel="canonical" href="{e(NEW_HOME)}">
+  <link rel="stylesheet" href="../brand.css">
   <link rel="stylesheet" href="../style.css">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{build_campaigns.site_header("../")}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
     <h1>Gap wheels have moved</h1>
     <p class="lede">The gap wheels now have their own repo, <a href="https://github.com/wheelgap/wheels">wheelgap/wheels</a>, and their own page: <a href="{e(NEW_HOME)}">{e(NEW_HOME)}</a>.</p>
@@ -152,6 +154,7 @@ def moved_page() -> str:
       <p>The old index, <code>{e(INDEX_URL)}</code>, still works for now and serves the same files.</p>
     </section>
   </main>
+{build_campaigns.FOOTER}
 </body>
 </html>
 """

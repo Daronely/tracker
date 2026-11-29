@@ -71,11 +71,12 @@ def test_package_page_has_site_nav():
     pkg = make_package("demo")
     scan = make_scan([pkg])
     out = build_pages.page(pkg, scan, "3.14")
-    assert '<nav aria-label="Site">' in out
-    nav = out.split('<nav aria-label="Site">', 1)[1].split("</nav>", 1)[0]
+    assert '<nav class="wg-subnav" aria-label="Tracker">' in out
+    nav = out.split('<nav class="wg-subnav" aria-label="Tracker">', 1)[1].split("</nav>", 1)[0]
     assert "aria-current" not in nav
-    for target in ("../../", "../../check/", "../../platforms/", "../../campaigns/", "../../new/", "../../drops/"):
+    for target in ("../../", "../../campaigns/", "../../new/", "../../drops/"):
         assert f'<a href="{target}"' in nav
+    assert '<a href="/tracker/" aria-current="true">Tracker</a>' in out
 
 
 def test_same_day_losses_come_before_gains():

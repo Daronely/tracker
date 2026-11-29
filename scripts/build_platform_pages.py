@@ -56,13 +56,14 @@ def _page(
   <meta name="description" content="{e(lede, quote=True)}">
 {build_campaigns.og_tags(title, lede, canonical, card)}
   <link rel="canonical" href="{e(canonical, quote=True)}">{feed}
+  <link rel="stylesheet" href="{root}brand.css">
   <link rel="stylesheet" href="{root}style.css">
   <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{build_campaigns.site_header(root, current="platforms", inside=root != "../")}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="{root}">wheelgap tracker</a></p>
-{build_campaigns.site_nav(root, current="platforms", inside=root != "../")}
     <h1>{e(title)}</h1>
     <p class="lede">{e(lede)}</p>
     {meta}

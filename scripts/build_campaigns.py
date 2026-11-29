@@ -54,15 +54,73 @@ BASE_URL = "https://wheelgap.github.io/tracker/"
 NOTES_URL = "https://github.com/wheelgap/tracker/blob/main/notes/"
 TOOL_URL = "https://github.com/wheelgap/wheelgap"
 REPO_URL = "https://github.com/wheelgap/tracker"
+# The links in the header and footer every wheelgap site shares (wheelgap.github.io, this tracker, the docs at
+# /wheelgap/ and the gap wheels at /wheels/): key, href, label. Site-relative, so they're the same on every page of
+# every site. The other sites carry copies of site_bar() and FOOTER_LINKS' markup; site/brand.css styles them.
+SITE_LINKS: tuple[tuple[str, str, str], ...] = (
+    ("check", "/tracker/check/", "Check a repo"),
+    ("tracker", "/tracker/", "Tracker"),
+    ("platforms", "/tracker/platforms/", "Platforms"),
+    ("docs", "/wheelgap/", "Docs"),
+    ("wheels", "/wheels/", "Gap wheels"),
+    ("github", "https://github.com/wheelgap/wheelgap", "GitHub"),
+)
+# The logo mark (site/favicon.svg's wheel and gap), drawn inline so it needs no request and no image CSP.
+MARK = (
+    '<svg class="wg-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false">'
+    '<path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/>'
+    '<path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/>'
+    '<circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg>'
+)
+
+
+def site_bar(current: str | None = None, *, inside: bool = False) -> str:
+    """The header every wheelgap site shares: the logo (to wheelgap.github.io) and SITE_LINKS, `current`'s link
+    marked aria-current ("page", or "true" with `inside` for a page within that section)."""
+    if current is not None and current not in {key for key, _, _ in SITE_LINKS}:
+        raise ValueError(f"site_bar: unknown section {current!r}")
+    e = html.escape
+    lines = [
+        '  <header class="wg-header">',
+        '    <div class="wg-bar">',
+        f'      <a class="wg-brand" href="/" aria-label="wheelgap home">{MARK}<span>wheelgap</span></a>',
+        '      <nav class="wg-nav" aria-label="wheelgap">',
+    ]
+    for key, href, label in SITE_LINKS:
+        mark = f' aria-current="{"true" if inside else "page"}"' if key == current else ""
+        lines.append(f'        <a href="{e(href, quote=True)}"{mark}>{e(label)}</a>')
+    lines += ["      </nav>", "    </div>", "  </header>"]
+    return "\n".join(lines)
+
+
+def footer(*lines: str, source: str = "https://github.com/wheelgap/tracker", licence: str = "MIT licence, data CC0") -> str:
+    """The footer every wheelgap site shares: the page's own `lines` (HTML paragraphs' contents) first, then
+    SITE_LINKS again, the source repository and the licence."""
+    e = html.escape
+    own = "".join(f"      <p>{line}</p>\n" for line in lines)
+    links = "".join(f'\n        <a href="{e(href, quote=True)}">{e(label)}</a>' for _, href, label in SITE_LINKS)
+    return (
+        '  <footer class="wg-footer">\n'
+        '    <div class="wg-footer-inner">\n'
+        f"{own}"
+        '      <nav class="wg-footer-nav" aria-label="wheelgap sites">\n'
+        f'        <a class="wg-brand" href="/">{MARK.replace('width="28" height="28"', 'width="20" height="20"')}<span>wheelgap</span></a>'
+        f"{links}\n"
+        "      </nav>\n"
+        f'      <p class="wg-footer-meta"><a href="{e(source, quote=True)}">Source on GitHub</a> · {e(licence)}</p>\n'
+        "    </div>\n"
+        "  </footer>"
+    )
+
+
 # The footer of every generated page (package, platform, campaign, drops and new wheels pages): the tool
 # first, since a reader of one package's coverage may not know it can check their own project, then this
-# site's data and source. Plain links only: the pages' CSP allows no scripts and no remote images.
-FOOTER = (
-    '  <footer class="wrap">\n'
-    f'    <p>Check your own project: <a href="{BASE_URL}check/">in your browser</a> or with '
+# site's data and source, then the links every wheelgap site's footer has. Plain links only: the pages' CSP allows
+# no scripts and no remote images.
+FOOTER = footer(
+    f'Check your own project: <a href="{BASE_URL}check/">in your browser</a> or with '
     f'<a href="{TOOL_URL}">wheelgap (GitHub)</a> · '
-    f'Data and source: <a href="{REPO_URL}">wheelgap/tracker</a></p>\n'
-    '  </footer>'
+    f'Data and source: <a href="{REPO_URL}">wheelgap/tracker</a>'
 )
 NOTES_DIR = Path(__file__).resolve().parent.parent / "notes"
 # Note kinds (notes/README.md) that mean the campaign shouldn't ask upstream for this wheel. Only
@@ -674,16 +732,18 @@ def og_tags(title: str, description: str, url: str, card: dict | None = None) ->
     return "\n".join(lines)
 
 
-# The site nav every page below the home page carries (#181): section key, path under the site root, label.
-# site/check/index.html and site/404.html carry a hand-written copy; tests/test_site_metadata.py keeps them the same.
+# The tracker's own sections, in the row under the shared header (site_header()) on every page below the home
+# page (#181): section key, path under the site root, label. The home page has the same row, with its search box
+# for "Search packages". site/check/index.html and site/404.html carry a hand-written copy of site_header()'s
+# output; tests/test_site_metadata.py keeps them the same.
 NAV_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("search", "", "Search packages"),
-    ("check", "check/", "Check a repo"),
-    ("platforms", "platforms/", "Platforms"),
     ("campaigns", "campaigns/", "Campaigns"),
     ("new", "new/", "New wheels"),
     ("drops", "drops/", "Dropped platforms"),
 )
+# Sections with a link of their own in the shared header rather than in the row.
+BAR_SECTIONS = ("check", "platforms")
 
 
 def table_open(caption: str, caption_id: str, classes: str = "matrix") -> str:
@@ -703,22 +763,34 @@ def table_open(caption: str, caption_id: str, classes: str = "matrix") -> str:
 
 
 def site_nav(root: str, current: str | None = None, *, inside: bool = False) -> str:
-    """The <nav aria-label="Site"> for a page's header, linking the site's sections.
+    """The tracker's row of section links (NAV_SECTIONS) under the shared header.
 
     `root` is the path from the page to the site root ("../", "../../", or "/tracker/" on the 404 page). `current`
     is the key of the section the page belongs to: its link gets aria-current="page" on the section's own page, or
-    aria-current="true" with `inside` for a page within it (platforms/win-arm64/). Package pages and the 404 page
-    pass no section, so no link is marked.
+    aria-current="true" with `inside` for a page within it (campaigns/musl-aarch64/). A BAR_SECTIONS key, a package
+    page or the 404 page marks no link here.
     """
-    if current is not None and current not in {key for key, _, _ in NAV_SECTIONS}:
+    if current is not None and current not in {key for key, _, _ in NAV_SECTIONS} | set(BAR_SECTIONS):
         raise ValueError(f"site_nav: unknown section {current!r}")
     e = html.escape
-    lines = ['    <nav aria-label="Site">']
+    lines = ['  <nav class="wg-subnav" aria-label="Tracker">', '    <div class="wg-subnav-inner">']
     for key, path, label in NAV_SECTIONS:
         mark = f' aria-current="{"true" if inside else "page"}"' if key == current else ""
         lines.append(f'      <a href="{e(root + path, quote=True)}"{mark}>{e(label)}</a>')
-    lines.append("    </nav>")
+    lines += ["    </div>", "  </nav>"]
     return "\n".join(lines)
+
+
+def site_header(root: str, current: str | None = None, *, inside: bool = False) -> str:
+    """Everything above a page's own header: the skip link, the shared header (site_bar()) and the tracker's row
+    (site_nav()). The shared header marks Check a repo or Platforms for those sections, and Tracker for the rest
+    of the tracker. The skip link goes to the page's id="page_content" (its own <header>)."""
+    site_nav(root, current, inside=inside)  # checks `current`
+    if current in BAR_SECTIONS:
+        bar = site_bar(current, inside=inside)
+    else:
+        bar = site_bar("tracker", inside=True)
+    return "\n".join(['  <a class="wg-skip" href="#page_content">Skip to content</a>', bar, site_nav(root, current, inside=inside)])
 
 
 def page(
@@ -940,13 +1012,14 @@ def page(
   <meta property="og:image:alt" content="wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="{e(url)}">
+  <link rel="stylesheet" href="../../brand.css">
   <link rel="stylesheet" href="../../style.css">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{site_header("../../", current="campaigns", inside=True)}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="../../">wheelgap tracker</a> · <a href="../">Campaigns</a></p>
-{site_nav("../../", current="campaigns", inside=True)}
     <h1>{e(title)}</h1>
     <p class="lede">{e(lede)}</p>
 {sources_html}    <p class="meta">From the wheelgap {e(str(scan["wheelgap"]))} scan of {e(generated)}, using Python {e(python)}{python_why}. As JSON: <a href="../../data/campaigns/{e(campaign['id'])}.json">data/campaigns/{e(campaign['id'])}.json</a>.</p>
@@ -1040,13 +1113,14 @@ def index_page(listings: list[dict], generated: str, wheelgap: str) -> str:
   <meta property="og:image:alt" content="wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="{e(BASE_URL)}campaigns/">
+  <link rel="stylesheet" href="../brand.css">
   <link rel="stylesheet" href="../style.css">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{site_header("../", current="campaigns")}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
-{site_nav("../", current="campaigns")}
     <h1>Campaigns</h1>
     <p class="lede">Each campaign takes one platform and turns the missing wheels among the most-downloaded packages into a to-do list people can work through, one package at a time.</p>
     <p class="meta">From the wheelgap {e(wheelgap)} scan of {e(generated)}.</p>

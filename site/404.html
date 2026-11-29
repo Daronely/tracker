@@ -6,21 +6,36 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Not found | wheelgap tracker</title>
   <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/tracker/brand.css">
   <link rel="stylesheet" href="/tracker/style.css">
   <link rel="stylesheet" href="/tracker/not-found.css">
   <link rel="icon" href="/tracker/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
-    <p class="eyebrow"><a href="https://github.com/wheelgap/wheelgap">wheelgap</a> · <a href="/tracker/">tracker</a></p>
-    <nav aria-label="Site">
+  <a class="wg-skip" href="#page_content">Skip to content</a>
+  <header class="wg-header">
+    <div class="wg-bar">
+      <a class="wg-brand" href="/" aria-label="wheelgap home"><svg class="wg-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+      <nav class="wg-nav" aria-label="wheelgap">
+        <a href="/tracker/check/">Check a repo</a>
+        <a href="/tracker/" aria-current="true">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <nav class="wg-subnav" aria-label="Tracker">
+    <div class="wg-subnav-inner">
       <a href="/tracker/">Search packages</a>
-      <a href="/tracker/check/">Check a repo</a>
-      <a href="/tracker/platforms/">Platforms</a>
       <a href="/tracker/campaigns/">Campaigns</a>
       <a href="/tracker/new/">New wheels</a>
       <a href="/tracker/drops/">Dropped platforms</a>
-    </nav>
+    </div>
+  </nav>
+  <header class="wrap" id="page_content">
+    <p class="eyebrow"><a href="https://github.com/wheelgap/wheelgap">wheelgap</a> · <a href="/tracker/">tracker</a></p>
     <h1>Not found</h1>
     <p class="lede" id="not-found-description">This page couldn't be found.</p>
   </header>
@@ -33,6 +48,21 @@
       <p><a id="not-found-lookup" href="/tracker/#omni-checker">Look up a package</a> · <a href="/tracker/check/">Check a repository</a></p>
     </section>
   </main>
+
+  <footer class="wg-footer">
+    <div class="wg-footer-inner">
+      <nav class="wg-footer-nav" aria-label="wheelgap sites">
+        <a class="wg-brand" href="/"><svg class="wg-mark" viewBox="0 0 64 64" width="20" height="20" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+        <a href="/tracker/check/">Check a repo</a>
+        <a href="/tracker/">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+      <p class="wg-footer-meta"><a href="https://github.com/wheelgap/tracker">Source on GitHub</a> · MIT licence, data CC0</p>
+    </div>
+  </footer>
 
   <script src="/tracker/logic.js"></script>
   <script src="/tracker/not-found.js"></script>

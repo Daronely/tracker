@@ -83,13 +83,14 @@ def page(items: list[dict], waiting: int, scanned: set[str]) -> str:
 {build_campaigns.og_tags("Dropped platforms · wheelgap tracker", summary, BASE_URL + "drops/")}
   <link rel="canonical" href="{e(BASE_URL)}drops/">
   <link rel="alternate" type="application/atom+xml" title="Dropped platforms" href="../drops.xml">
+  <link rel="stylesheet" href="../brand.css">
   <link rel="stylesheet" href="../style.css">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{build_campaigns.site_header("../", current="drops")}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
-{build_campaigns.site_nav("../", current="drops")}
     <h1>Dropped platforms</h1>
     <p class="lede">The day a top package's new release has no wheel for a platform its previous release had one for. Projects that depend on it find out at install time, one failed build at a time; this page and its feed tell you the day it happens.</p>
   </header>

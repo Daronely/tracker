@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/ 'wasm-unsafe-eval'; worker-src 'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/; connect-src 'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/ https://pypi.org https://files.pythonhosted.org https://api.github.com https://raw.githubusercontent.com https://wheelgap.github.io/wheels/data/gap-wheels.json; base-uri 'none'; form-action 'none'">
   <title>Check a Repo's Wheels</title>
   <meta name="description" content="Paste a GitHub repository: see which of its Python dependencies have no prebuilt wheel for the platforms it ships to, and the release that fixes each one. Runs in your browser.">
+  <link rel="stylesheet" href="../brand.css">
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="check.css">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -23,16 +24,30 @@
   <script type="module" src="check.mjs"></script>
 </head>
 <body>
-  <header class="wrap">
-    <p class="eyebrow"><a href="https://github.com/wheelgap/wheelgap">wheelgap</a> · <a href="../">tracker</a> · repo check</p>
-    <nav aria-label="Site">
+  <a class="wg-skip" href="#page_content">Skip to content</a>
+  <header class="wg-header">
+    <div class="wg-bar">
+      <a class="wg-brand" href="/" aria-label="wheelgap home"><svg class="wg-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+      <nav class="wg-nav" aria-label="wheelgap">
+        <a href="/tracker/check/" aria-current="page">Check a repo</a>
+        <a href="/tracker/">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <nav class="wg-subnav" aria-label="Tracker">
+    <div class="wg-subnav-inner">
       <a href="../">Search packages</a>
-      <a href="../check/" aria-current="page">Check a repo</a>
-      <a href="../platforms/">Platforms</a>
       <a href="../campaigns/">Campaigns</a>
       <a href="../new/">New wheels</a>
       <a href="../drops/">Dropped platforms</a>
-    </nav>
+    </div>
+  </nav>
+  <header class="wrap" id="page_content">
+    <p class="eyebrow"><a href="https://github.com/wheelgap/wheelgap">wheelgap</a> · <a href="../">tracker</a> · repo check</p>
     <h1>Will your Python project install everywhere?</h1>
     <p class="lede">Paste a GitHub repository. wheelgap reads its lockfile (or its requirements.txt or pyproject.toml), works out the platforms you ship to from your CI and Dockerfiles, and shows every dependency with no prebuilt wheel there (so it's compiled from source, or can't be installed) with the release that fixes it.</p>
     <form class="search repo-form" id="form">
@@ -130,8 +145,20 @@
     <p class="note star-line" id="star-line" hidden>wheelgap is open source. Run this check in CI with the <a href="https://github.com/wheelgap/wheelgap/blob/main/docs/ci.md#github-action">GitHub Action</a>, or <a href="https://github.com/wheelgap/wheelgap"><span aria-hidden="true">★</span> star the project on GitHub</a>.</p>
   </main>
 
-  <footer class="wrap">
-    <p>Runs in your browser: Python and wheelgap load from jsDelivr and PyPI, the repo's files come straight from GitHub, and release lists from PyPI, which is also asked for each package's files when the repo's file doesn't list them (a requirements.txt or pyproject.toml, say). Nothing goes through a server of ours, and only public repos can be read. The first check downloads about 10 MB, cached after that. <a href="../">Wheel coverage of the top 5,000 packages</a> · <a href="https://github.com/wheelgap/tracker/tree/main/site/check">Source</a> · <a href="https://github.com/wheelgap/wheelgap/issues/new?template=bug_report.yml">Report a wrong result</a></p>
+  <footer class="wg-footer">
+    <div class="wg-footer-inner">
+      <p>Runs in your browser: Python and wheelgap load from jsDelivr and PyPI, the repo's files come straight from GitHub, and release lists from PyPI, which is also asked for each package's files when the repo's file doesn't list them (a requirements.txt or pyproject.toml, say). Nothing goes through a server of ours, and only public repos can be read. The first check downloads about 10 MB, cached after that. <a href="../">Wheel coverage of the top 5,000 packages</a> · <a href="https://github.com/wheelgap/tracker/tree/main/site/check">Source</a> · <a href="https://github.com/wheelgap/wheelgap/issues/new?template=bug_report.yml">Report a wrong result</a></p>
+      <nav class="wg-footer-nav" aria-label="wheelgap sites">
+        <a class="wg-brand" href="/"><svg class="wg-mark" viewBox="0 0 64 64" width="20" height="20" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+        <a href="/tracker/check/">Check a repo</a>
+        <a href="/tracker/">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+      <p class="wg-footer-meta"><a href="https://github.com/wheelgap/tracker">Source on GitHub</a> · MIT licence, data CC0</p>
+    </div>
   </footer>
 </body>
 </html>

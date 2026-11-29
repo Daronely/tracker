@@ -1,41 +1,31 @@
 :root {
-  --bg: #fbfaf7;
-  --surface: #ffffff;
-  --text: #1c1917;
-  --muted: #6b645c;
-  --line: #e7e2da;
-  --accent: #b45309;
-  --wheel: #15803d;
-  --bundled: #0e7490;
-  --source: #d97706;
-  --missing: #dc2626;
-  --unknown: #a8a29e;
-  --bar-bg: #efebe4;
+  /* The colours, fonts and radius are the ones every wheelgap site shares, from brand.css (linked before this
+     file), light and dark. */
+  --bg: var(--wg-bg);
+  --surface: var(--wg-surface);
+  --text: var(--wg-text);
+  --muted: var(--wg-muted);
+  --line: var(--wg-line);
+  --accent: var(--wg-accent);
+  --wheel: var(--wg-wheel);
+  --bundled: var(--wg-bundled);
+  --source: var(--wg-source);
+  --missing: var(--wg-missing);
+  --unknown: var(--wg-unknown);
+  --bar-bg: var(--wg-bar-bg);
   /* Platform history chart lines (platforms/history/), checked for colour-blind separation on both surfaces. */
   --c-intel_mac: #2a78d6;
   --c-apple_silicon: #e87ba4;
   --c-linux_aarch64: #008300;
   --c-win_arm64: #6250d6;
   --c-freethreaded: #eb6834;
-  --radius: 10px;
-  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: var(--wg-radius);
+  --mono: var(--wg-mono);
+  --sans: var(--wg-sans);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14120f;
-    --surface: #1c1a16;
-    --text: #f2efe9;
-    --muted: #a39c92;
-    --line: #2e2a24;
-    --accent: #f59e0b;
-    --wheel: #22c55e;
-    --bundled: #22d3ee;
-    --source: #f59e0b;
-    --missing: #f87171;
-    --unknown: #78716c;
-    --bar-bg: #2a2621;
     --c-intel_mac: #3987e5;
     --c-apple_silicon: #d55181;
     --c-linux_aarch64: #0ca30c;
@@ -61,31 +51,9 @@ pre code { overflow-wrap: inherit; word-break: inherit; }
 
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
 
-header { padding-top: 48px; }
+header.wrap { padding-top: 40px; }
 .eyebrow { margin: 0; font: 600 0.8rem/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .eyebrow a { color: inherit; text-decoration: none; }
-nav[aria-label="Site"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-  margin: 12px 0 6px;
-  font-size: 0.92rem;
-}
-nav[aria-label="Site"] a {
-  color: var(--muted);
-  text-decoration: none;
-  white-space: nowrap;
-}
-nav[aria-label="Site"] a:hover,
-nav[aria-label="Site"] a:focus-visible {
-  color: var(--text);
-  text-decoration: underline;
-}
-nav[aria-label="Site"] a[aria-current] {
-  color: var(--text);
-  font-weight: 600;
-}
 h1 { margin: 10px 0 12px; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -0.02em; }
 .lede { max-width: 62ch; margin: 0; font-size: 1.06rem; }
 .meta { color: var(--muted); font-size: 0.9rem; }
@@ -127,16 +95,6 @@ h2 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: -0.01em; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 0.85rem; margin: 10px 2px 0; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 .sw-wheel { background: var(--wheel); } .sw-bundled { background: var(--bundled); } .sw-source { background: var(--source); } .sw-missing { background: var(--missing); }
-
-.trends { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; }
-.trends li {
-  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start;
-  padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
-}
-.trends .spark { grid-column: 1 / -1; width: 100%; height: auto; overflow: visible; }
-.spark path { fill: none; stroke: var(--wheel); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.spark circle { fill: var(--wheel); }
-.trends .change { grid-column: 1 / -1; color: var(--muted); font: 0.75rem var(--mono); }
 
 .search { display: flex; gap: 8px; margin: 10px 0 14px; }
 .search input {
@@ -182,26 +140,16 @@ h2 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: -0.01em; }
 .cta { border-top: 1px solid var(--line); padding-top: 32px; }
 pre { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
 
-footer { margin: 56px auto 40px; color: var(--muted); font-size: 0.85rem; }
-
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (max-width: 640px) {
-  header { padding-top: 32px; }
+  header.wrap { padding-top: 28px; }
   .platforms button { grid-template-columns: 1fr auto; }
   .platforms .bar { grid-column: 1 / -1; grid-row: 2; }
 }
 
-.badge-snippet { margin-top: 16px; }
-.badge-snippet .sub { margin: 0 0 8px; }
 .badge-md { margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font: 0.8rem var(--mono); white-space: pre-wrap; word-break: break-all; }
-.copy-badge { font: 0.85rem var(--sans); padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: inherit; cursor: pointer; }
-.copy-badge:hover { border-color: var(--text); }
 
-.lab-summary { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
-.lab-summary li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.lab-summary .pname { min-width: 11em; font-family: var(--mono); font-size: 0.9rem; }
-.lab-counts { display: flex; flex-wrap: wrap; gap: 6px; }
 .lab-table td { vertical-align: top; }
 .lab-where { color: var(--muted); font-size: 0.8rem; }
 .lab-where details { margin-top: 4px; }

@@ -4,7 +4,7 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from scripts import build_new_wheels, build_pages
+from scripts import build_campaigns, build_new_wheels, build_pages
 from table_checks import check_tables
 
 
@@ -229,8 +229,8 @@ def test_home_page_footer_links_the_new_wheels_page():
 
 def test_new_wheels_page_has_site_nav():
     page = build_new_wheels.page([], set())
-    assert '<nav aria-label="Site">' in page
+    assert build_campaigns.site_header("../", current="new") in page
     assert '<a href="../new/" aria-current="page">New wheels</a>' in page
-    assert page.count("aria-current=") == 1
-    for target in ("../", "../check/", "../platforms/", "../campaigns/", "../new/", "../drops/"):
+    assert page.count("aria-current=") == 2  # and Tracker in the shared header
+    for target in ("../", "/tracker/check/", "/tracker/platforms/", "../campaigns/", "../new/", "../drops/"):
         assert f'<a href="{target}"' in page

@@ -56,13 +56,14 @@ def page() -> str:
   <meta name="description" content="{e(summary)}">
 {build_campaigns.og_tags("Data API · wheelgap tracker", summary, BASE_URL + "api/")}
   <link rel="canonical" href="{e(BASE_URL)}api/">
+  <link rel="stylesheet" href="../brand.css">
   <link rel="stylesheet" href="../style.css">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{build_campaigns.site_header("../")}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
-{build_campaigns.site_nav("../")}
     <h1>Data API</h1>
     <p class="lede">{e(summary)} Static files, rebuilt after every nightly scan, so a script or an agent can ask "does numpy have a wheel for Linux ARM64 on Python 3.13, and has that changed lately?" without downloading the whole scan or reading HTML.</p>
   </header>

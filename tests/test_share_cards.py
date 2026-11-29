@@ -198,11 +198,15 @@ class CardDataTests(unittest.TestCase):
 
     def test_colours_are_the_stylesheets(self):
         css = (ROOT / "site" / "style.css").read_text(encoding="utf-8")
-        light = css.split("@media (prefers-color-scheme: dark)")[0]
+        brand = (ROOT / "site" / "brand.css").read_text(encoding="utf-8")
+        light = {
+            "--c": css.split("@media (prefers-color-scheme: dark)")[0],
+            "--wg": brand.split("@media (prefers-color-scheme: dark)")[0],
+        }
         for name, value in share_cards.COLOURS.items():
-            var = f"--c-{name}" if name in build_timeline.KEYS else f"--{name}"
+            prefix = "--c" if name in build_timeline.KEYS else "--wg"
             with self.subTest(name=name):
-                self.assertIn(f"{var}: {value};", light)
+                self.assertIn(f"{prefix}-{name}: {value};", light[prefix])
         favicon = (ROOT / "site" / "favicon.svg").read_text(encoding="utf-8")
         self.assertIn(share_cards.NAVY, favicon)
         self.assertIn(share_cards.AMBER, favicon)

@@ -43,13 +43,13 @@ FONTS = {
     "mono": "DejaVuSansMono.ttf",
     "mono-bold": "DejaVuSansMono-Bold.ttf",
 }
-# The site's light colours (site/style.css's :root; tests/test_share_cards.py keeps them the same) and the
-# wordmark's (site/favicon.svg, site/og.png).
+# The site's light colours (site/brand.css's --wg-* and site/style.css's --c-*; tests/test_share_cards.py keeps them
+# the same) and the wordmark's (site/favicon.svg, site/og.png).
 COLOURS = {
-    "bg": "#fbfaf7",
-    "text": "#1c1917",
-    "muted": "#6b645c",
-    "line": "#e7e2da",
+    "bg": "#f8f9fa",
+    "text": "#1a1f2c",
+    "muted": "#596579",
+    "line": "#e2e8f0",
     "intel_mac": "#2a78d6",
     "apple_silicon": "#e87ba4",
     "linux_aarch64": "#008300",

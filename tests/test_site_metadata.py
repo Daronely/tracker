@@ -135,8 +135,16 @@ class SiteMetadataTests(unittest.TestCase):
         check_html = (ROOT / "site/check/index.html").read_text(encoding="utf-8")
         not_found_html = (ROOT / "site/404.html").read_text(encoding="utf-8")
 
-        self.assertIn(build_campaigns.site_nav("../", current="check"), check_html)
-        self.assertIn(build_campaigns.site_nav("/tracker/"), not_found_html)
+        home_html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+
+        self.assertIn(build_campaigns.site_header("../", current="check"), check_html)
+        self.assertIn(build_campaigns.site_header("/tracker/"), not_found_html)
+        # The home page has the shared header, then its own row (its search box, its sections, export, theme).
+        self.assertIn(build_campaigns.site_bar("tracker"), home_html)
+        for page in (check_html, not_found_html, home_html):
+            self.assertEqual(page.count("<footer"), 1)
+            self.assertIn('<p class="wg-footer-meta"><a href="https://github.com/wheelgap/tracker">Source on GitHub</a>', page)
+            self.assertIn('class="wg-skip"', page)
 
 
 if __name__ == "__main__":

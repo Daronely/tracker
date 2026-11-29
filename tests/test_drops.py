@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from scripts import build_drops, update_drops
+from scripts import build_campaigns, build_drops, update_drops
 from table_checks import check_tables
 
 LABELS = ["3.14 linux-x86_64", "3.14 win-amd64", "3.14 win-arm64"]
@@ -393,8 +393,8 @@ def test_home_page_footer_links_the_drops_page():
 
 def test_drops_page_has_site_nav():
     page = build_drops.page([], 0, set())
-    assert '<nav aria-label="Site">' in page
+    assert build_campaigns.site_header("../", current="drops") in page
     assert '<a href="../drops/" aria-current="page">Dropped platforms</a>' in page
-    assert page.count("aria-current=") == 1
-    for target in ("../", "../check/", "../platforms/", "../campaigns/", "../new/", "../drops/"):
+    assert page.count("aria-current=") == 2  # and Tracker in the shared header
+    for target in ("../", "/tracker/check/", "/tracker/platforms/", "../campaigns/", "../new/", "../drops/"):
         assert f'<a href="{target}"' in page

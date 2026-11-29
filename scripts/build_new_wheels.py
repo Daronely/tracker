@@ -180,13 +180,14 @@ def page(items: list[dict], scanned: set[str]) -> str:
 {build_campaigns.og_tags("New wheels · wheelgap tracker", summary, BASE_URL + "new/")}
   <link rel="canonical" href="{e(BASE_URL)}new/">
   <link rel="alternate" type="application/atom+xml" title="New wheels" href="../new.xml">
+  <link rel="stylesheet" href="../brand.css">
   <link rel="stylesheet" href="../style.css">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{build_campaigns.site_header("../", current="new")}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
-{build_campaigns.site_nav("../", current="new")}
     <h1>New wheels</h1>
     <p class="lede">Top packages that recently shipped a prebuilt wheel for a platform where they previously built from source or couldn't install.</p>
   </header>

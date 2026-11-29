@@ -764,13 +764,14 @@ def page(
   <meta property="og:image:alt" content="wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="{e(url)}">
+  <link rel="stylesheet" href="../../brand.css">
   <link rel="stylesheet" href="../../style.css">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="wrap">
+{build_campaigns.site_header("../../")}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="../../">wheelgap tracker</a></p>
-{build_campaigns.site_nav("../../")}
     <h1>{e(name)} wheel coverage</h1>
     <p>{e(summary)}</p>
     <p class="meta">From the wheelgap {e(str(scan["wheelgap"]))} scan of {e(str(scan["generated"])[:10])}.</p>

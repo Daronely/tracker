@@ -272,7 +272,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("<title>Windows on ARM: where the top Python packages stand</title>", page)
         self.assertIn(f'http-equiv="Content-Security-Policy" content="{html.escape(build_campaigns.CSP)}"', page)
         self.assertIn('<link rel="canonical" href="https://wheelgap.github.io/tracker/platforms/windows-arm/">', page)
-        self.assertIn('<a href="../../platforms/" aria-current="true">Platforms</a>', page)
+        self.assertIn('<a href="/tracker/platforms/" aria-current="true">Platforms</a>', page)
         self.assertNotIn("<script", page)
         for tag in re.findall(r"<(?:link|script|img|source|use|image)\b[^>]*>", page):
             if 'rel="canonical"' not in tag:

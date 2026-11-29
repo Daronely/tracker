@@ -438,7 +438,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn("<title>Python&#x27;s platform shifts, 2019–2026</title>", page)
         self.assertIn(f'http-equiv="Content-Security-Policy" content="{html.escape(build_campaigns.CSP)}"', page)
         self.assertIn('<link rel="canonical" href="https://wheelgap.github.io/tracker/platforms/history/">', page)
-        self.assertIn('<a href="../../platforms/" aria-current="true">Platforms</a>', page)
+        self.assertIn('<a href="/tracker/platforms/" aria-current="true">Platforms</a>', page)
         self.assertNotIn("<script", page)
         self.assertNotIn("<img", page)
         self.assertNotIn("<iframe", page)
@@ -457,7 +457,7 @@ class BuildTests(unittest.TestCase):
     def test_svg_is_well_formed_and_labelled(self):
         build_timeline.build(self.coverage, self.cache, self.out, NOW)
         page = build_platform_history.build(self.out, self.coverage, self.site()).read_text(encoding="utf-8")
-        svg = re.search(r"<svg\b.*?</svg>", page, re.S).group(0)
+        svg = re.search(r'<svg\b(?![^>]*class="wg-mark").*?</svg>', page, re.S).group(0)  # the chart, not the logo
         root = ET.fromstring(svg)  # raises if it isn't well-formed XML
         ns = "{http://www.w3.org/2000/svg}"
         self.assertEqual(root.get("role"), "img")

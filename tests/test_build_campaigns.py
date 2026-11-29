@@ -858,44 +858,63 @@ class CampaignTests(unittest.TestCase):
 
     def test_campaign_pages_have_site_nav(self):
         page = self.built_page()
-        self.assertIn('<nav aria-label="Site">', page)
+        self.assertIn(build_campaigns.site_header("../../", current="campaigns", inside=True), page)
+        # The shared header marks Tracker, the tracker's row marks Campaigns.
+        self.assertIn('<a href="/tracker/" aria-current="true">Tracker</a>', page)
         self.assertIn('<a href="../../campaigns/" aria-current="true">Campaigns</a>', page)
-        self.assertEqual(page.count("aria-current="), 1)
-        for target in ("../../", "../../check/", "../../platforms/", "../../campaigns/", "../../new/", "../../drops/"):
+        self.assertEqual(page.count("aria-current="), 2)
+        for target in ("../../", "/tracker/check/", "/tracker/platforms/", "../../campaigns/", "../../new/", "../../drops/"):
             self.assertIn(f'<a href="{target}"', page)
 
         index = (self.site / "campaigns" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<nav aria-label="Site">', index)
+        self.assertIn(build_campaigns.site_header("../", current="campaigns"), index)
         self.assertIn('<a href="../campaigns/" aria-current="page">Campaigns</a>', index)
-        self.assertEqual(index.count("aria-current="), 1)
-        for target in ("../", "../check/", "../platforms/", "../campaigns/", "../new/", "../drops/"):
+        self.assertEqual(index.count("aria-current="), 2)
+        for target in ("../", "/tracker/check/", "/tracker/platforms/", "../campaigns/", "../new/", "../drops/"):
             self.assertIn(f'<a href="{target}"', index)
 
     def test_site_nav_helper_behavior(self):
         # Package page / default: no aria-current
         nav = build_campaigns.site_nav("../../")
-        self.assertIn('<nav aria-label="Site">', nav)
+        self.assertIn('<nav class="wg-subnav" aria-label="Tracker">', nav)
         self.assertNotIn("aria-current", nav)
         self.assertIn('<a href="../../">Search packages</a>', nav)
-        self.assertIn('<a href="../../check/">Check a repo</a>', nav)
-        self.assertIn('<a href="../../platforms/">Platforms</a>', nav)
         self.assertIn('<a href="../../campaigns/">Campaigns</a>', nav)
         self.assertIn('<a href="../../new/">New wheels</a>', nav)
         self.assertIn('<a href="../../drops/">Dropped platforms</a>', nav)
 
-        # A section's own page
-        nav_plat = build_campaigns.site_nav("../", current="platforms")
-        self.assertIn('<a href="../platforms/" aria-current="page">Platforms</a>', nav_plat)
-        self.assertEqual(nav_plat.count("aria-current"), 1)
+        # A section's own page in the row
+        nav_new = build_campaigns.site_nav("../", current="new")
+        self.assertIn('<a href="../new/" aria-current="page">New wheels</a>', nav_new)
+        self.assertEqual(nav_new.count("aria-current"), 1)
 
-        # A page inside the section
-        nav_plat_sub = build_campaigns.site_nav("../../", current="platforms", inside=True)
-        self.assertIn('<a href="../../platforms/" aria-current="true">Platforms</a>', nav_plat_sub)
-        self.assertEqual(nav_plat_sub.count("aria-current"), 1)
+        # Check a repo and Platforms are in the shared header, which marks them instead of Tracker
+        head = build_campaigns.site_header("../", current="platforms")
+        self.assertIn('<a href="/tracker/platforms/" aria-current="page">Platforms</a>', head)
+        self.assertEqual(head.count("aria-current"), 1)
+        head_sub = build_campaigns.site_header("../../", current="platforms", inside=True)
+        self.assertIn('<a href="/tracker/platforms/" aria-current="true">Platforms</a>', head_sub)
+        self.assertEqual(head_sub.count("aria-current"), 1)
+
+        # A package page: Tracker, and nothing in the row
+        head_pkg = build_campaigns.site_header("../../")
+        self.assertIn('<a href="/tracker/" aria-current="true">Tracker</a>', head_pkg)
+        self.assertEqual(head_pkg.count("aria-current"), 1)
+        self.assertTrue(head_pkg.startswith('  <a class="wg-skip" href="#page_content">'))
+
+        # Every link of the shared header, in order
+        bar = build_campaigns.site_bar()
+        self.assertEqual(re.findall(r'<a href="([^"]+)">([^<]+)</a>', bar), [
+            ("/tracker/check/", "Check a repo"), ("/tracker/", "Tracker"), ("/tracker/platforms/", "Platforms"),
+            ("/wheelgap/", "Docs"), ("/wheels/", "Gap wheels"), ("https://github.com/wheelgap/wheelgap", "GitHub"),
+        ])
+        self.assertIn('<a class="wg-brand" href="/"', bar)
 
         # A misspelt section fails the build rather than quietly marking nothing
         with self.assertRaises(ValueError):
             build_campaigns.site_nav("../", current="platform")
+        with self.assertRaises(ValueError):
+            build_campaigns.site_bar("platform")
 
     def test_bad_baseline_is_rejected(self):
         for fields in ({"schema": 2}, {"packages": [{"rank": 1}]}, {"start": None}, {"campaign": None},

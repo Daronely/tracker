@@ -55,11 +55,16 @@ def footer(page: str) -> str:
 
 
 def test_footer_names_the_checker_and_the_tool_first_then_the_data_repo():
-    assert links(build_campaigns.FOOTER) == [
+    own = links(build_campaigns.FOOTER)[:3]
+    assert own == [
         ("https://wheelgap.github.io/tracker/check/", "in your browser"),
         (TOOL, "wheelgap (GitHub)"),
         (DATA, "wheelgap/tracker"),
     ]
+    # Then the links every wheelgap site's footer has: the header's again, the source and the licence.
+    assert links(build_campaigns.FOOTER)[3:] == [("/", "wheelgap")] + [
+        (href, label) for _, href, label in build_campaigns.SITE_LINKS
+    ] + [(DATA, "Source on GitHub")]
     assert "Check your own project: <a" in build_campaigns.FOOTER
     # Plain links only: nothing the pages' Content-Security-Policy would block, nothing fetched.
     assert not re.search(r"<(img|iframe|script|link)\b", build_campaigns.FOOTER)

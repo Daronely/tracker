@@ -7,120 +7,45 @@
 [hidden] { display: none !important; }
 
 :root {
-  --navy: #1f4e79;
-  --navy-dark: #143654;
-  --navy-light: #2b689e;
-  --amber: #f2a900;
-  --amber-dark: #b45309;
-  --amber-light: #fef3c7;
-
-  --bg: #f8f9fa;
-  --surface: #ffffff;
-  --surface-alt: #f1f3f5;
-  --surface-hover: #e9ecef;
-  --text: #1a1f2c;
-  --text-muted: #596579;
-  --text-faint: #8a96a8;
-  --line: #e2e8f0;
-  --line-strong: #cbd5e1;
-  --accent: #1f4e79;
-
-  /* WCAG AA validated status colors (>= 4.5:1 text contrast) */
-  --wheel: #15803d;
-  --wheel-bg: #dcfce7;
-  --bundled: #0e7490;
-  --bundled-bg: #cffafe;
-  --source: #b45309;
-  --source-bg: #fef3c7;
-  --missing: #dc2626;
-  --missing-bg: #fee2e2;
-  --unknown: #64748b;
-  --unknown-bg: #f1f5f9;
-
-  --bar-bg: #e2e8f0;
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --radius-full: 9999px;
-
-  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-}
-
-[data-theme="dark"],
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0d1117;
-    --surface: #161b22;
-    --surface-alt: #1c2128;
-    --surface-hover: #262c36;
-    --text: #f0f6fc;
-    --text-muted: #8b949e;
-    --text-faint: #6e7681;
-    --line: #30363d;
-    --line-strong: #444c56;
-    --accent: #58a6ff;
-    --navy: #58a6ff;
-    --navy-dark: #388bfd;
-    --amber: #f59e0b;
-    --amber-dark: #d97706;
-
-    --wheel: #22c55e;
-    --wheel-bg: rgba(34, 197, 94, 0.15);
-    --bundled: #22d3ee;
-    --bundled-bg: rgba(34, 211, 238, 0.15);
-    --source: #f59e0b;
-    --source-bg: rgba(245, 158, 11, 0.15);
-    --missing: #f87171;
-    --missing-bg: rgba(248, 113, 113, 0.15);
-    --unknown: #94a3b8;
-    --unknown-bg: rgba(148, 163, 184, 0.15);
-
-    --bar-bg: #21262d;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.6);
-    --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.7);
-  }
-}
-
-[data-theme="dark"] {
-  --bg: #0d1117;
-  --surface: #161b22;
-  --surface-alt: #1c2128;
-  --surface-hover: #262c36;
-  --text: #f0f6fc;
-  --text-muted: #8b949e;
-  --text-faint: #6e7681;
-  --line: #30363d;
-  --line-strong: #444c56;
-  --accent: #58a6ff;
-  --navy: #58a6ff;
-  --navy-dark: #388bfd;
-  --amber: #f59e0b;
-  --amber-dark: #d97706;
-
-  --wheel: #22c55e;
-  --wheel-bg: rgba(34, 197, 94, 0.15);
-  --bundled: #22d3ee;
-  --bundled-bg: rgba(34, 211, 238, 0.15);
-  --source: #f59e0b;
-  --source-bg: rgba(245, 158, 11, 0.15);
-  --missing: #f87171;
-  --missing-bg: rgba(248, 113, 113, 0.15);
-  --unknown: #94a3b8;
-  --unknown-bg: rgba(148, 163, 184, 0.15);
-
-  --bar-bg: #21262d;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.7);
+  /* The colours, fonts, radii and shadows every wheelgap site shares, from brand.css (linked before this file).
+     brand.css switches them to dark with prefers-color-scheme, or with the theme toggle's data-theme on <html>. */
+  --navy: var(--wg-navy);
+  --navy-dark: var(--wg-navy-dark);
+  --navy-light: var(--wg-navy-light);
+  --amber: var(--wg-amber);
+  --amber-dark: var(--wg-amber-dark);
+  --amber-light: var(--wg-amber-light);
+  --bg: var(--wg-bg);
+  --surface: var(--wg-surface);
+  --surface-alt: var(--wg-surface-alt);
+  --surface-hover: var(--wg-surface-hover);
+  --text: var(--wg-text);
+  --text-muted: var(--wg-muted);
+  --text-faint: var(--wg-faint);
+  --line: var(--wg-line);
+  --line-strong: var(--wg-line-strong);
+  --accent: var(--wg-accent);
+  --wheel: var(--wg-wheel);
+  --wheel-bg: var(--wg-wheel-bg);
+  --bundled: var(--wg-bundled);
+  --bundled-bg: var(--wg-bundled-bg);
+  --source: var(--wg-source);
+  --source-bg: var(--wg-source-bg);
+  --missing: var(--wg-missing);
+  --missing-bg: var(--wg-missing-bg);
+  --unknown: var(--wg-unknown);
+  --unknown-bg: var(--wg-unknown-bg);
+  --bar-bg: var(--wg-bar-bg);
+  --radius-sm: var(--wg-radius-sm);
+  --radius: var(--wg-radius);
+  --radius-lg: var(--wg-radius-lg);
+  --radius-full: var(--wg-radius-full);
+  --mono: var(--wg-mono);
+  --sans: var(--wg-sans);
+  --shadow-sm: var(--wg-shadow-sm);
+  --shadow: var(--wg-shadow);
+  --shadow-md: var(--wg-shadow-md);
+  --shadow-lg: var(--wg-shadow-lg);
 }
 
 /* ==========================================================================
@@ -177,24 +102,6 @@ button, input, select {
   border: 0;
 }
 
-.skip-link {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  z-index: 999;
-  background: var(--navy);
-  color: #ffffff;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  transform: translateY(-150%);
-  transition: transform 0.15s ease;
-}
-.skip-link:focus {
-  transform: translateY(0);
-  outline: 2px solid var(--amber);
-}
-
 .wrap {
   width: 100%;
   max-width: 1240px;
@@ -219,58 +126,12 @@ button, input, select {
 }
 
 /* ==========================================================================
-   Top Navigation Bar
+   Search, export and theme controls, in the tracker's row under the shared header (brand.css .wg-subnav)
    ========================================================================== */
 
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  box-shadow: var(--shadow-sm);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.topbar-inner {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 0 20px;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-}
-
-.logo-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text);
-  font-weight: 700;
-  font-size: 1.05rem;
-  letter-spacing: -0.01em;
-}
-.logo-link:hover {
-  text-decoration: none;
-}
-.brand-icon {
-  flex-shrink: 0;
-}
-.brand-title strong {
-  font-weight: 600;
-  color: var(--navy);
-}
-
 .cmd-trigger {
-  flex: 1;
-  max-width: 440px;
+  flex: 0 1 300px;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -305,12 +166,6 @@ button, input, select {
   color: var(--text-muted);
 }
 
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .action-btn {
   display: inline-flex;
   align-items: center;
@@ -333,11 +188,6 @@ button, input, select {
 }
 .action-btn:focus-visible {
   outline: 2px solid var(--amber);
-}
-.action-btn.icon-only {
-  padding: 0;
-  width: 36px;
-  justify-content: center;
 }
 
 /* ==========================================================================
@@ -2274,20 +2124,6 @@ a.blocker-ex:hover {
    ========================================================================== */
 
 @media (max-width: 640px) {
-  .topbar-inner {
-    padding: 0 12px;
-    gap: 8px;
-  }
-  
-  .topbar-actions {
-    gap: 6px;
-  }
-  
-  .logo-link {
-    gap: 8px;
-    font-size: 0.95rem;
-  }
-  
   .verdict-text-block {
     flex-basis: 100%;
     min-width: 0;
@@ -2335,6 +2171,8 @@ a.blocker-ex:hover {
 .spark-note:empty { display: none; }
 .spark-note { margin-top: 10px; }
 .footer-credit { margin: 14px 0 0; font-size: 0.8rem; color: var(--text-muted); }
+/* The links every wheelgap site's footer ends with (brand.css), under the home page's own. */
+.site-footer .wg-footer-nav { margin-top: 20px; }
 
 @media (prefers-reduced-motion: reduce) {
   html {
