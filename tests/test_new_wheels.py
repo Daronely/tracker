@@ -246,7 +246,28 @@ def test_the_page_shows_the_last_14_days_and_points_older_ones_at_the_feed_and_j
     page = build_new_wheels.page(items, {"newest"})
     assert "newest" in page and "day-14" in page and "day-15" not in page and ">old<" not in page
     assert "<h2>The last 14 days</h2>" in page
-    assert ('Older: 2 more releases in the <a href="../new.xml">Atom feed</a> and '
-            '<a href="../data/changes.json">changes.json</a>, which keeps 90 days.') in page
+    assert ('Older: 2 more releases are in <a href="../data/changes.json">changes.json</a>, which keeps 90 days. '
+            'The <a href="../new.xml">Atom feed</a> has them too (it keeps the newest 50).') in page
     # Nothing older: no line about it.
     assert "Older:" not in build_new_wheels.page(items[:2], set())
+
+
+def test_the_older_line_says_how_many_of_them_the_feed_has():
+    # The feed has only the newest FEED_LIMIT releases: the line counts the older ones in it from the data.
+    def item(date, name):
+        return {"date": date, "name": name, "version": "1.0", "targets": ["3.14 win-arm64"], "was": ""}
+
+    limit = build_new_wheels.FEED_LIMIT
+    recent = [item("2026-11-28", f"new{i}") for i in range(limit - 10)]
+    older = [item("2026-10-01", f"old{i}") for i in range(30)]
+    page = build_new_wheels.page(recent + older, set())
+    assert "Older: 30 more releases are in" in page
+    assert f'The <a href="../new.xml">Atom feed</a> has the newest {limit}, so 10 of them.' in page
+    page = build_new_wheels.page([item("2026-11-28", f"new{i}") for i in range(limit)] + older[:1], set())
+    assert "Older: 1 more release is in" in page
+    assert f'The <a href="../new.xml">Atom feed</a> has only the newest {limit}, all on this page.' in page
+    # What the line says is what the feed holds.
+    import xml.etree.ElementTree as ET
+    feed = build_new_wheels.feed(recent + older, "2026-11-28", set())
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    assert len(ET.fromstring(feed).findall("a:entry", ns)) == limit

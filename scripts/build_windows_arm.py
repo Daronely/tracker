@@ -509,7 +509,9 @@ def page(
 
 def _proofs_method() -> str:
     return (
-        '<details class="fold" id="proofs"><summary><h2>How a proof is run</h2></summary>'
+        # Not folded: the "(how)" link above points here, and without a script (these pages' CSP allows none) a link
+        # can't open a <details> in every browser.
+        '<section aria-labelledby="proofs"><h2 id="proofs">How a proof is run</h2>'
         "<p>A proof runs cibuildwheel with <code>--archs ARM64</code> on GitHub's windows-11-arm runner, in the "
         "wheelgap tracker's "
         '<a href="https://github.com/wheelgap/tracker/blob/main/.github/workflows/upstream-proof.yml">Upstream proof '
@@ -527,7 +529,7 @@ def _proofs_method() -> str:
         "and 3.14 only. It doesn't review the pull request's code, and a later commit isn't covered. A build that "
         "fails may need steps the project's workflow runs before cibuildwheel, which a proof doesn't run.</p>"
         f"{MATURIN_METHOD.format(how=MATURIN_WINDOWS)}"
-        "</details>"
+        "</section>"
     )
 
 

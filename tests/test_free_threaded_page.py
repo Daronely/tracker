@@ -214,3 +214,14 @@ class CommittedTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProofsSectionTests(unittest.TestCase):
+    def test_the_how_link_lands_on_an_open_section(self):
+        # The verified note's "(how)" link points at #proofs; with no script on the page it must not be a closed fold.
+        proof = {"repo": "owner/repo", "pr": 1}
+        page = build_free_threaded.page(data(record()), {}, {"pkg"}, [proof])
+        self.assertIn('<section aria-labelledby="proofs"><h2 id="proofs">How a proof is run</h2>', page)
+        self.assertNotIn('<details class="fold" id="proofs">', page)
+        self.assertEqual(page.count('id="proofs"'), 1)
+

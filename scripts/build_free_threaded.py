@@ -300,7 +300,9 @@ def _method(data: dict) -> str:
 
 def _proofs_method() -> str:
     return (
-        '<details class="fold" id="proofs"><summary><h2>How a proof is run</h2></summary>'
+        # Not folded: the "(how)" link above points here, and without a script (these pages' CSP allows none) a link
+        # can't open a <details> in every browser.
+        '<section aria-labelledby="proofs"><h2 id="proofs">How a proof is run</h2>'
         "<p>A proof runs cibuildwheel with <code>--platform linux --archs x86_64</code> and "
         "<code>CIBW_BUILD=cp314t-*</code> on GitHub's ubuntu-24.04 runner, in the wheelgap tracker's "
         '<a href="https://github.com/wheelgap/tracker/blob/main/.github/workflows/upstream-proof.yml">Upstream proof '
@@ -321,7 +323,7 @@ def _proofs_method() -> str:
         "built on Linux x86-64 and the project's own tests passed; it doesn't review the code, and a later commit "
         "isn't covered.</p>"
         + build_windows_arm.MATURIN_METHOD.format(how=MATURIN_LINUX)
-        + "</details>"
+        + "</section>"
     )
 
 

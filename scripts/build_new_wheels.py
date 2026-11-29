@@ -164,7 +164,7 @@ def recent(items: list[dict], days: int = PAGE_DAYS) -> list[dict]:
 
 def page(items: list[dict], scanned: set[str]) -> str:
     e = html.escape
-    older = len(items)
+    total = older = len(items)
     items = recent(items)[:PAGE_LIMIT]
     older -= len(items)
     rows = "\n".join(
@@ -183,9 +183,19 @@ def page(items: list[dict], scanned: set[str]) -> str:
         if items
         else '        <p class="note">No new wheels recorded yet.</p>\n'
     )
+    # Everything older is in changes.json; the Atom feed has only the newest FEED_LIMIT releases, so it holds only
+    # those of the older ones that fall within them.
+    in_feed = max(0, min(FEED_LIMIT, total) - len(items))
+    feed = f'<a href="../new.xml">Atom feed</a>'
+    if not in_feed:
+        feed_note = f" The {feed} has only the newest {FEED_LIMIT}, all on this page."
+    elif in_feed == older:
+        feed_note = f" The {feed} has {'it' if older == 1 else 'them'} too (it keeps the newest {FEED_LIMIT})."
+    else:
+        feed_note = f" The {feed} has the newest {FEED_LIMIT}, so {in_feed:,} of them."
     more = (
-        f'      <p class="note">Older: {older:,} more {"release" if older == 1 else "releases"} in the '
-        f'<a href="../new.xml">Atom feed</a> and <a href="../data/changes.json">changes.json</a>, which keeps {update_changes.KEEP_DAYS} days.</p>\n'
+        f'      <p class="note">Older: {older:,} more {"release is" if older == 1 else "releases are"} in '
+        f'<a href="../data/changes.json">changes.json</a>, which keeps {update_changes.KEEP_DAYS} days.{feed_note}</p>\n'
         if older else ""
     )
     summary = "Top PyPI packages that recently gained prebuilt wheels."
