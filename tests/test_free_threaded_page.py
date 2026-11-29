@@ -142,6 +142,28 @@ class PageTests(unittest.TestCase):
         self.assertIn("platforms/free-threaded/", build_windows_arm.page(win, {}, set(), free_threaded=True))
         self.assertNotIn("platforms/free-threaded/", build_windows_arm.page(win, {}, set()))
 
+    def test_breadcrumbs_name_each_page_by_its_short_name(self):
+        # Platforms › the page's own short name (the same constant as its link preview card's, and the start of its
+        # title), never its URL slug.
+        def crumb(name):
+            return ('<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Platforms</a> <span aria-hidden="true">›</span> '
+                    f'<span aria-current="page">{name}</span></nav>')
+
+        timeline = json.loads((ROOT / "data" / "timeline.json").read_text(encoding="utf-8"))
+        win = json.loads((ROOT / "data" / "upstream-fixes.json").read_text(encoding="utf-8"))
+        pages = [
+            (build_free_threaded, build_free_threaded.page(data(record()), {}, {"pkg"}), "Free-threaded Python"),
+            (build_windows_arm, build_windows_arm.page(win, {}, set()), "Windows on ARM"),
+            (build_platform_history, build_platform_history.page(timeline, set(), 5000), "Platform history"),
+        ]
+        for module, page, name in pages:
+            with self.subTest(name):
+                self.assertEqual(module.NAME, name)
+                self.assertIn(crumb(name), page)
+                self.assertNotRegex(page, r'aria-current="page">(free-threaded|windows-arm|history)<')
+        self.assertTrue(build_free_threaded.TITLE.startswith(f"{build_free_threaded.NAME}: "))
+        self.assertTrue(build_windows_arm.TITLE.startswith(f"{build_windows_arm.NAME}: "))
+
 
 class CommittedTests(unittest.TestCase):
     def test_committed_file_passes_and_renders(self):

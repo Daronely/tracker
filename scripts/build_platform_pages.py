@@ -38,16 +38,17 @@ def _page(
     root: str,
     feeds: list[tuple[str, str]] | None = None,
     card: dict | None = None,
+    crumb: str | None = None,
 ) -> str:
     """feeds: (title, href) of each Atom feed the page advertises to feed readers. card: the page's own link preview
-    (share_card()), when its image is in the site; otherwise the site's og.png."""
+    (share_card()), when its image is in the site; otherwise the site's og.png. crumb: the page's short name, for
+    a page inside platforms/, whose breadcrumb then names the index as its parent (the index itself passes none)."""
     e = html.escape
     feed = "".join(
         f'\n  <link rel="alternate" type="application/atom+xml" title="{e(feed_title)}" href="{e(feed_href)}">'
         for feed_title, feed_href in feeds or []
     )
-    # A page inside platforms/ (win-arm64/, windows-arm/, history/...) names the index as its parent; the index has none.
-    crumbs = "" if root == "../" else build_campaigns.breadcrumb("../", "Platforms", canonical.rstrip("/").rsplit("/", 1)[-1]) + "\n"
+    crumbs = build_campaigns.breadcrumb("../", "Platforms", crumb) + "\n" if crumb else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -450,6 +451,7 @@ def build(
                 url,
                 "../../",
                 feeds=[(f"New {platform} wheels", f"../../new/{platform}.xml")],
+                crumb=friendly,
             ),
             encoding="utf-8",
         )

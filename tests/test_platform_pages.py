@@ -134,8 +134,10 @@ class PlatformPageTests(unittest.TestCase):
         # on platform page (win): platforms has aria-current="true", no other does
         self.assertIn('<a href="/tracker/platforms/" aria-current="true">Platforms</a>', win)
         # ...besides the breadcrumb's, naming the page under the index; the index has no breadcrumb.
+        # The page's own name for the platform, as in its title, not the URL's slug.
         self.assertIn('<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Platforms</a> <span aria-hidden="true">›</span> '
-                      '<span aria-current="page">win-arm64</span></nav>', win)
+                      f'<span aria-current="page">{build_pages.PLATFORM_NAMES["win-arm64"]}</span></nav>', win)
+        self.assertIn(f'without {build_pages.PLATFORM_NAMES["win-arm64"]} wheels</h1>', win)
         self.assertEqual(win.count('aria-current='), 2)
         self.assertNotIn('class="crumbs"', root)
         for target in ("../../", "/tracker/check/", "/tracker/platforms/", "../../campaigns/", "../../new/", "../../drops/"):

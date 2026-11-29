@@ -31,7 +31,8 @@ else:
 BASE = build_pages.BASE_URL
 URL = f"{BASE}platforms/windows-arm/"
 ROOT = "../../"
-TITLE = "Windows on ARM: where the top Python packages stand"
+NAME = "Windows on ARM"  # the page's short name: its breadcrumb and its link preview card
+TITLE = f"{NAME}: where the top Python packages stand"
 STATUSES = build_upstream_fixes.STATUSES
 # The badge colour of each status, from the site's result colours.
 BADGES = {
@@ -445,7 +446,7 @@ def card(data: dict, lab: dict[str, dict[str, dict]], proofs: list[dict] | None 
         lines.append(f"{built:,} {'builds' if built == 1 else 'build'} on a real Windows ARM runner · {passed:,} "
                      f"{'passes its' if passed == 1 else 'pass their'} own tests")  # fmt: skip
     return build_platform_pages.share_card(
-        URL, "Windows on ARM",
+        URL, NAME,
         f"{proposed:,} of the top {len(records):,} Python packages missing it {'has' if proposed == 1 else 'have'} an "
         "open PR to add it",
         lines, "win_arm64", emphasis=f"{proposed:,}",
@@ -503,7 +504,7 @@ def page(
            if free_threaded else "")
         + f'<a href="{ROOT}platforms/">Wheel coverage by platform</a></p>'
     )
-    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT, card=preview)
+    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT, card=preview, crumb=NAME)
 
 
 def _proofs_method() -> str:

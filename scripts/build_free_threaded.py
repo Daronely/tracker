@@ -37,7 +37,8 @@ BASE = build_pages.BASE_URL
 URL = f"{BASE}platforms/free-threaded/"
 ROOT = "../../"
 TARGET = "freethreaded"
-TITLE = "Free-threaded Python: where the top packages stand"
+NAME = "Free-threaded Python"  # the page's short name: its breadcrumb and its link preview card
+TITLE = f"{NAME}: where the top packages stand"
 STATUSES = build_upstream_fixes.FT_STATUSES
 BADGES = {**build_windows_arm.BADGES, "gil-on": "s-source"}
 EXPLAIN = {
@@ -341,7 +342,7 @@ def card(
     if proofs and proposed:
         lines.append(f"{kept:,} of those kept the GIL off on import in a proof run")
     return build_platform_pages.share_card(
-        URL, "Free-threaded Python", f"{share} of top Python extension packages ship a build for it", lines,
+        URL, NAME, f"{share} of top Python extension packages ship a build for it", lines,
         "freethreaded", emphasis=share,
     )
 
@@ -394,7 +395,7 @@ def page(
         + f'<a href="{ROOT}platforms/history/">Platform history</a> · '
         + f'<a href="{ROOT}platforms/">Wheel coverage by platform</a></p>'
     )
-    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT, card=preview)
+    return build_platform_pages._page(TITLE, lede, meta, content, URL, ROOT, card=preview, crumb=NAME)
 
 
 def load(

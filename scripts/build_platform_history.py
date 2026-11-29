@@ -42,6 +42,8 @@ LINES = (
     ("linux_aarch64", "Linux ARM", ""),
     ("freethreaded", "Free-threaded builds", "of Python extension packages"),
 )
+
+NAME = "Platform history"  # the page's short name: its breadcrumb and its link preview card
 NAMES = {key: name for key, name, _ in LINES}
 # Where the headline's "since" stats start: the state on this day, the start of the year before each platform took
 # off. If the timeline has no point on that day (a test fixture), its first point is used.
@@ -514,7 +516,7 @@ def card(timeline: dict) -> dict:
         "lines": lines, "years": years, "from": day(first), "to": day(final),
         "note": "Share of top compiled Python packages with a wheel (free-threaded: of extension packages)",
     }  # fmt: skip
-    return build_platform_pages.share_card(URL, "Platform history", title(timeline), [], "win_arm64", chart=chart)
+    return build_platform_pages.share_card(URL, NAME, title(timeline), [], "win_arm64", chart=chart)
 
 
 CHECK = build_platform_pages.check_box(
@@ -568,7 +570,7 @@ def page(
         + _method_section(timeline, top)
         + f'<p><a href="{ROOT}platforms/">Wheel coverage by platform today</a></p>'
     )
-    return build_platform_pages._page(title(timeline), lede, meta, content, URL, ROOT, card=preview)
+    return build_platform_pages._page(title(timeline), lede, meta, content, URL, ROOT, card=preview, crumb=NAME)
 
 
 def load(timeline_path: Path) -> dict:
