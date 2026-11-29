@@ -143,7 +143,6 @@ def moved_page() -> str:
 <body>
 {build_campaigns.site_header("../")}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
     <h1>Gap wheels have moved</h1>
     <p class="lede">The gap wheels now have their own repo, <a href="https://github.com/wheelgap/wheels">wheelgap/wheels</a>, and their own page: <a href="{e(NEW_HOME)}">{e(NEW_HOME)}</a>.</p>
   </header>

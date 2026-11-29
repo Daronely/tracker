@@ -63,13 +63,11 @@ def page() -> str:
 <body>
 {build_campaigns.site_header("../")}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
     <h1>Data API</h1>
     <p class="lede">{e(summary)} Static files, rebuilt after every nightly scan, so a script or an agent can ask "does numpy have a wheel for Linux ARM64 on Python 3.13, and has that changed lately?" without downloading the whole scan or reading HTML.</p>
   </header>
   <main class="wrap">
-    <section aria-labelledby="data-api">
-      <h2 id="data-api">Data API</h2>
+    <section id="data-api">
       <pre><code>{e(CURL)}</code></pre>
       <p>Use the package's <a href="https://packaging.python.org/en/latest/specifications/name-normalization/">normalized name</a> (lowercase, with runs of <code>-</code>, <code>_</code> and <code>.</code> replaced by <code>-</code>, so <code>Foo_Bar</code> is <code>foo-bar</code>). A 404 means the package isn't in the scan's top 5,000, or the name isn't normalized.</p>
       <ul>
@@ -79,7 +77,7 @@ def page() -> str:
         <li><a href="../data/timeline.json"><code>data/timeline.json</code></a>: the month-by-month history since 2019 behind <a href="../platforms/history/">Python's platform shifts</a>, rebuilt weekly from PyPI's release data: per month (<code>series</code>), how many compiled packages had a wheel for Intel and Apple Silicon Macs, Windows on ARM and x64, Linux ARM and x86_64 and musl x86_64, and how many Python extension packages shipped a free-threaded build, plus the packages that dropped Intel Mac or Windows on ARM wheels, gained Windows on ARM wheels, or have none in their latest release.</li>
         <li><code>badge/&lt;name&gt;.json</code> (and <code>badge/&lt;name&gt;-tree.json</code> for the top 500, counting whole dependency trees): <a href="https://shields.io/badges/endpoint-badge">shields.io endpoint</a> badges for a README.</li>
       </ul>
-      <h3>Recent changes and drops</h3>
+      <h2 id="changes-and-drops">Recent changes and drops</h2>
       <p>In a package's file, <code>changes</code> is, for each target, its {limit} newest wheels gained or lost in the nightly scans (the log keeps {update_changes.KEEP_DAYS} days), as <code>{{date, from, target, to, version}}</code>, where <code>from</code> and <code>to</code> are results. <code>drops</code> is, for each target, its {limit} newest <a href="../drops/">dropped platforms</a> (kept for a year), as <code>{{date, from, target, version}}</code>, where <code>from</code> is the release that had the wheel and <code>version</code> the one without it. Both are newest first, and <code>[]</code> when there are none. For example:</p>
       <pre><code>{e(example())}</code></pre>
       <p>Every file carries <code>"schema": 1</code>. New fields are added without changing it; it goes up only if a field changes meaning or goes away. Every field is described in the <a href="{e(README_URL)}">README</a>. The data is CC0.</p>

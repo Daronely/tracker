@@ -781,6 +781,16 @@ def site_nav(root: str, current: str | None = None, *, inside: bool = False) -> 
     return "\n".join(lines)
 
 
+def breadcrumb(parent_href: str, parent: str, current: str) -> str:
+    """The line above a page's h1 that names its parent page, for a page that has one (Campaigns › musl-aarch64,
+    Platforms › win-arm64). Other pages have none: the shared header already marks their section."""
+    e = html.escape
+    return (
+        f'    <nav class="crumbs" aria-label="Breadcrumb"><a href="{e(parent_href, quote=True)}">{e(parent)}</a>'
+        f' <span aria-hidden="true">›</span> <span aria-current="page">{e(current)}</span></nav>'
+    )
+
+
 def site_header(root: str, current: str | None = None, *, inside: bool = False) -> str:
     """Everything above a page's own header: the skip link, the shared header (site_bar()) and the tracker's row
     (site_nav()). The shared header marks Check a repo or Platforms for those sections, and Tracker for the rest
@@ -1019,7 +1029,7 @@ def page(
 <body>
 {site_header("../../", current="campaigns", inside=True)}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="../../">wheelgap tracker</a> · <a href="../">Campaigns</a></p>
+{breadcrumb("../", "Campaigns", campaign["id"])}
     <h1>{e(title)}</h1>
     <p class="lede">{e(lede)}</p>
 {sources_html}    <p class="meta">From the wheelgap {e(str(scan["wheelgap"]))} scan of {e(generated)}, using Python {e(python)}{python_why}. As JSON: <a href="../../data/campaigns/{e(campaign['id'])}.json">data/campaigns/{e(campaign['id'])}.json</a>.</p>
@@ -1120,7 +1130,6 @@ def index_page(listings: list[dict], generated: str, wheelgap: str) -> str:
 <body>
 {site_header("../", current="campaigns")}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
     <h1>Campaigns</h1>
     <p class="lede">Each campaign takes one platform and turns the missing wheels among the most-downloaded packages into a to-do list people can work through, one package at a time.</p>
     <p class="meta">From the wheelgap {e(wheelgap)} scan of {e(generated)}.</p>

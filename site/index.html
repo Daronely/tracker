@@ -126,6 +126,7 @@
         <h1 class="hero-title">Python wheel coverage</h1>
         <p class="lede">Which of the <strong id="n-packages"><span class="skeleton-text">top</span></strong> most-downloaded PyPI packages ship a prebuilt wheel for each platform. A package without one is compiled from source on install, which is slow and needs a compiler, or can't be installed at all.</p>
         <p class="hero-star"><a class="star-link" href="https://github.com/wheelgap/wheelgap"><span aria-hidden="true">★</span> Star wheelgap on GitHub</a> <span>The open source tool behind this data: it checks your own lockfile the same way.</span></p>
+        <p class="hero-cta"><a class="hero-cta-btn" href="check/">Check your own project</a> <span>Paste a GitHub repo: it finds the dependencies with no wheel for your platforms. It runs in your browser.</span></p>
         <p class="meta" id="meta">Fetching scan data…</p>
         <p class="meta" id="week-summary" hidden></p>
         <p class="meta agreement-banner" id="agreement" hidden></p>
@@ -198,226 +199,6 @@
 
       </section>
 
-      <!-- ====================================================================
-           2. STREAMLINED INSTANT ANSWER OMNI-CHECKER (Collapsible One-Liner Info)
-           "Does numpy have a wheel for Alpine ARM on Python 3.13?" -> Answered in 2s
-           ==================================================================== -->
-      <section class="panel-card omni-panel" id="omni-checker" aria-labelledby="omni-title">
-        <div class="omni-header">
-          <div class="omni-title-wrap">
-            <span class="omni-badge"><span aria-hidden="true">⚡</span> Instant Checker</span>
-            <h2 id="omni-title" class="omni-title">Package Compatibility</h2>
-          </div>
-
-          <!-- One-Liner Strip: Visible when minimized, showing selected package verdict & quick actions -->
-          <div class="omni-minimized-summary" id="omni-minimized-summary" hidden>
-            <!-- Populated dynamically with one-liner verdict & quick actions -->
-          </div>
-
-          <div class="omni-header-actions">
-            <button type="button" class="omni-toggle-btn" id="omni-toggle-btn" aria-expanded="true" title="Minimize or expand instant checker controls">
-              <span id="omni-toggle-icon" aria-hidden="true">▲</span> <span id="omni-toggle-text">Minimize</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="omni-collapsible-body" id="omni-body">
-          <form class="omni-form" id="search-form">
-            <!-- Package Search & Autocomplete with Clear Button (No heavy 5000-option datalist) -->
-            <div class="omni-field omni-pkg-field">
-              <label for="search" class="omni-label">Package Name</label>
-              <div class="autocomplete-wrapper">
-                <input id="search" placeholder="Type package (e.g. numpy, grpcio, psycopg2)…" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="search-autocomplete" aria-expanded="false">
-                <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear package input" title="Clear input">✕</button>
-                <div class="autocomplete-menu" id="search-autocomplete" role="listbox" aria-label="Package suggestions" hidden></div>
-                <div class="visually-hidden" id="search-status" role="status" aria-live="polite"></div>
-              </div>
-            </div>
-
-            <!-- Python Version Selector -->
-            <div class="omni-field omni-py-field">
-              <label for="omni-python-select" class="omni-label">Python</label>
-              <select id="omni-python-select" class="omni-select" aria-label="Select Python version">
-                <!-- Dynamically populated: 3.13, 3.14, 3.14t, 3.15, 3.15t -->
-              </select>
-            </div>
-
-            <!-- Platform Selector -->
-            <div class="omni-field omni-pl-field">
-              <label for="omni-platform-select" class="omni-label">Target Platform</label>
-              <select id="omni-platform-select" class="omni-select" aria-label="Select target platform">
-                <!-- Dynamically populated: Alpine ARM64, Linux x86_64, Windows ARM64, etc. -->
-              </select>
-            </div>
-
-            <!-- Look Up & Clear All Buttons -->
-            <div class="omni-field omni-action-field">
-              <label class="omni-label" style="visibility:hidden">Action</label>
-              <div class="omni-actions-group">
-                <button type="submit" class="btn-primary omni-btn" id="omni-submit-btn">Check</button>
-                <button type="button" class="btn-secondary omni-btn omni-reset-btn" id="omni-reset-btn" title="Clear package and reset all filters">Clear All</button>
-              </div>
-            </div>
-          </form>
-
-          <!-- Fast Presets for Core Questions -->
-          <div class="omni-presets" id="omni-presets">
-            <span class="preset-label">Quick checks:</span>
-            <button type="button" class="preset-chip" data-pkg="numpy" data-py="3.13" data-pl="musl-aarch64">numpy · Alpine ARM (3.13)</button>
-            <button type="button" class="preset-chip" data-pkg="grpcio" data-py="3.13" data-pl="musl-aarch64">grpcio · Alpine ARM</button>
-            <button type="button" class="preset-chip" data-pkg="psycopg2" data-py="3.13" data-pl="musl-aarch64">psycopg2 · Alpine ARM</button>
-            <button type="button" class="preset-chip" data-pkg="torch" data-py="3.13" data-pl="musl-aarch64">torch · Alpine ARM</button>
-            <button type="button" class="preset-chip" data-pkg="grpcio" data-py="3.14t" data-pl="musl-aarch64">grpcio · 3.14t</button>
-          </div>
-
-          <!-- The Instant Visual Answer Card (One-Liner / Compact High-Density Verdict) -->
-          <div class="omni-answer-card" id="omni-answer" aria-live="polite">
-            <div class="omni-answer-placeholder">Type a package or select targets to get an instant answer.</div>
-          </div>
-        </div>
-
-        <aside class="card" aria-label="Unofficial gap wheels">
-          <p class="sub"><strong>Unofficial gap wheels:</strong> wheels PyPI is missing, so far for Windows on ARM with
-            Python 3.14 and 3.14t, built by wheelgap from the PyPI sdist, each built twice and checked byte for byte.
-            <a href="https://wheelgap.github.io/wheels/">About the gap wheels</a></p>
-        </aside>
-
-        <!-- Standalone Matrix Card View (Expandable if requested) -->
-        <div id="lookup" aria-live="polite"></div>
-      </section>
-
-      <!-- ====================================================================
-           3. EXPLORER & ECOSYSTEM PULSE: Two-Column Split Layout
-           Interactive Data Table with 2026 Enterprise Pagination + Recent Changes
-           ==================================================================== -->
-      <div class="content-split-grid">
-        <!-- Package Gaps Data Table Section -->
-        <section class="panel-card explorer-panel" aria-labelledby="gaps-title">
-          <div class="section-head flex-wrap">
-            <div class="title-with-desc">
-              <h2 id="gaps-title">Packages without a wheel on <span id="gaps-platform" class="highlight-target">…</span></h2>
-              <p class="section-sub">Sortable and filterable. Click a package name to see it on every platform and Python.</p>
-            </div>
-
-            <!-- Mobile Quick Tools (Merged into grid on mobile to save space) -->
-            <div class="mobile-quick-toolbar" id="mobile-quick-toolbar">
-              <span class="mobile-quick-label">Quick Links:</span>
-              <a href="#agreement" class="mobile-quick-chip" id="mobile-link-pip">Pip Check</a>
-              <a href="#pulse-title" class="mobile-quick-chip" id="mobile-link-pulse">Recent Changes</a>
-              <a href="#health-hub" class="mobile-quick-chip" id="mobile-link-trends">Trends</a>
-            </div>
-
-            <!-- Table Filter Toolbar -->
-            <div class="filter-toolbar">
-              <div class="status-filter-pills" role="radiogroup" aria-label="Filter by gap status">
-                <button type="button" class="pill-filter active" data-filter="all" role="radio" aria-checked="true" tabindex="0" id="filter-pill-all">All Gaps</button>
-                <button type="button" class="pill-filter pill-source" data-filter="source" role="radio" aria-checked="false" tabindex="-1" id="filter-pill-source">from source</button>
-                <button type="button" class="pill-filter pill-missing" data-filter="missing" role="radio" aria-checked="false" tabindex="-1" id="filter-pill-missing">cannot install</button>
-              </div>
-              <div class="table-search-box">
-                <input type="search" id="gaps-search" placeholder="Filter gap packages by name…" aria-label="Filter gap packages by name" autocomplete="off" spellcheck="false">
-              </div>
-            </div>
-          </div>
-
-          <!-- Enterprise Pagination Controls (Top Bar) -->
-          <div class="pagination-bar top-pagination" id="pagination-top">
-            <span class="pagination-info" id="pagination-info-top">Showing 0 of 0 packages</span>
-            <div class="pagination-controls" id="pagination-buttons-top"></div>
-            <div class="page-size-selector">
-              <label for="page-size-top">Rows:</label>
-              <select id="page-size-top" class="page-size-select">
-                <option value="25" selected>25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-                <option value="all">All</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- The Table -->
-          <div class="table-wrapper">
-            <table class="packages-table" id="packages-table">
-              <thead>
-                <tr>
-                  <th scope="col" class="th-rank sortable" data-sort="rank" aria-sort="ascending"><button type="button"># <span class="sort-icon" aria-hidden="true">▲</span></button></th>
-                  <th scope="col" class="th-name sortable" data-sort="name"><button type="button">Package <span class="sort-icon" aria-hidden="true">⇅</span></button></th>
-                  <th scope="col" class="th-status sortable" data-sort="status"><button type="button">Status <span class="sort-icon" aria-hidden="true">⇅</span></button></th>
-                  <th scope="col" class="th-dl sortable" data-sort="downloads" style="text-align:right"><button type="button">Downloads (30d) <span class="sort-icon" aria-hidden="true">⇅</span></button></th>
-                  <th scope="col" class="th-actions" style="text-align:right">Quick Links</th>
-                </tr>
-              </thead>
-              <tbody id="gaps" aria-live="polite">
-                <!-- Dynamically populated table rows -->
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Enterprise Pagination Controls (Bottom Bar) -->
-          <div class="pagination-bar bottom-pagination" id="pagination-bottom">
-            <span class="pagination-info" id="pagination-info-bottom"></span>
-            <div class="pagination-controls" id="pagination-buttons-bottom"></div>
-            <div class="page-size-selector">
-              <label for="page-size-bottom">Rows:</label>
-              <select id="page-size-bottom" class="page-size-select">
-                <option value="25" selected>25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-                <option value="all">All</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Legacy button hook for backward compatibility -->
-          <button class="more visually-hidden" id="more" hidden>Show more</button>
-        </section>
-
-        <!-- Sidebar Column: Ecosystem Pulse & Top Blockers -->
-        <aside class="sidebar-col">
-          <!-- Top Install Blockers (#93) -->
-          <section class="panel-card blockers-card" id="blockers-card" aria-labelledby="blockers-title">
-            <div class="section-head">
-              <div class="title-with-desc">
-                <h3 id="blockers-title" class="sub-heading">Blocking the Most Installs</h3>
-                <span class="time-badge" id="blockers-target-badge">…</span>
-              </div>
-            </div>
-            <p class="pulse-note" id="blockers-note">Packages breaking top-500 dependency trees on this platform.</p>
-            <ol class="pulse-feed blockers-feed" id="blockers-feed">
-              <li class="feed-placeholder">Loading top blockers…</li>
-            </ol>
-            <div class="pulse-footer">
-              <a href="data/blockers.json" class="pulse-link" target="_blank" rel="noopener">Raw blockers.json →</a>
-            </div>
-          </section>
-
-          <!-- Ecosystem Pulse (Recent Changes Feed) -->
-          <section class="panel-card pulse-card" aria-labelledby="pulse-title">
-            <div class="section-head">
-              <div class="title-with-desc">
-                <h3 id="pulse-title" class="sub-heading">Ecosystem Pulse</h3>
-                <span class="time-badge">Recent Changes</span>
-              </div>
-            </div>
-            <p class="pulse-note">Packages that gained or lost wheels in recent nightly scans from <code>changes.json</code>.</p>
-            <ol class="pulse-feed" id="pulse-feed">
-              <li class="feed-placeholder">Scanning recent changes…</li>
-            </ol>
-            <div class="pulse-footer">
-              <a href="data/changes.json" class="pulse-link" target="_blank" rel="noopener">Raw changes.json →</a>
-            </div>
-          </section>
-        </aside>
-      </div>
-
-      <!-- Build lab (site/lab.js fills it in from data/lab.json) -->
-      <section class="panel-card lab-panel" aria-labelledby="lab-title" id="lab-section" hidden>
-        <h2 id="lab-title">Build lab: no wheel, but does it build?</h2>
-        <p class="section-sub" id="lab-note"></p>
-        <ul class="lab-summary" id="lab-summary"></ul>
-        <div class="matrix-scroll"><table class="matrix lab-table" id="lab-table"></table></div>
-      </section>
-
       <!-- Call to Action Banner -->
       <section class="cta-banner">
         <div class="cta-header">
@@ -430,31 +211,250 @@
         </div>
         <p class="cta-support">Compatible with <code>uv.lock</code>, <code>poetry.lock</code>, <code>pdm.lock</code>, <code>Pipfile.lock</code>, <code>pylock.toml</code>, and <code>requirements.txt</code>. Works as a GitHub Action and pre-commit hook. <a href="https://github.com/wheelgap/wheelgap">wheelgap on GitHub →</a></p>
       </section>
+
+      <!-- The package browser and the build lab, folded to keep the page short. app.js opens a fold that a link
+           (#package=, a table setting, or an id inside it) points into. -->
+      <details class="home-fold" id="packages-fold">
+        <summary><span class="fold-title">Show all packages</span><span class="fold-sub">Look up any package on any platform, browse the gap table, and see what blocks the most installs and what changed recently.</span></summary>
+        <div class="fold-body">
+        <!-- ====================================================================
+             2. STREAMLINED INSTANT ANSWER OMNI-CHECKER (Collapsible One-Liner Info)
+             "Does numpy have a wheel for Alpine ARM on Python 3.13?" -> Answered in 2s
+             ==================================================================== -->
+        <section class="panel-card omni-panel" id="omni-checker" aria-labelledby="omni-title">
+          <div class="omni-header">
+            <div class="omni-title-wrap">
+              <span class="omni-badge"><span aria-hidden="true">⚡</span> Instant Checker</span>
+              <h2 id="omni-title" class="omni-title">Package Compatibility</h2>
+            </div>
+
+            <!-- One-Liner Strip: Visible when minimized, showing selected package verdict & quick actions -->
+            <div class="omni-minimized-summary" id="omni-minimized-summary" hidden>
+              <!-- Populated dynamically with one-liner verdict & quick actions -->
+            </div>
+
+            <div class="omni-header-actions">
+              <button type="button" class="omni-toggle-btn" id="omni-toggle-btn" aria-expanded="true" title="Minimize or expand instant checker controls">
+                <span id="omni-toggle-icon" aria-hidden="true">▲</span> <span id="omni-toggle-text">Minimize</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="omni-collapsible-body" id="omni-body">
+            <form class="omni-form" id="search-form">
+              <!-- Package Search & Autocomplete with Clear Button (No heavy 5000-option datalist) -->
+              <div class="omni-field omni-pkg-field">
+                <label for="search" class="omni-label">Package Name</label>
+                <div class="autocomplete-wrapper">
+                  <input id="search" placeholder="Type package (e.g. numpy, grpcio, psycopg2)…" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="search-autocomplete" aria-expanded="false">
+                  <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear package input" title="Clear input">✕</button>
+                  <div class="autocomplete-menu" id="search-autocomplete" role="listbox" aria-label="Package suggestions" hidden></div>
+                  <div class="visually-hidden" id="search-status" role="status" aria-live="polite"></div>
+                </div>
+              </div>
+
+              <!-- Python Version Selector -->
+              <div class="omni-field omni-py-field">
+                <label for="omni-python-select" class="omni-label">Python</label>
+                <select id="omni-python-select" class="omni-select" aria-label="Select Python version">
+                  <!-- Dynamically populated: 3.13, 3.14, 3.14t, 3.15, 3.15t -->
+                </select>
+              </div>
+
+              <!-- Platform Selector -->
+              <div class="omni-field omni-pl-field">
+                <label for="omni-platform-select" class="omni-label">Target Platform</label>
+                <select id="omni-platform-select" class="omni-select" aria-label="Select target platform">
+                  <!-- Dynamically populated: Alpine ARM64, Linux x86_64, Windows ARM64, etc. -->
+                </select>
+              </div>
+
+              <!-- Look Up & Clear All Buttons -->
+              <div class="omni-field omni-action-field">
+                <label class="omni-label" style="visibility:hidden">Action</label>
+                <div class="omni-actions-group">
+                  <button type="submit" class="btn-primary omni-btn" id="omni-submit-btn">Check</button>
+                  <button type="button" class="btn-secondary omni-btn omni-reset-btn" id="omni-reset-btn" title="Clear package and reset all filters">Clear All</button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Fast Presets for Core Questions -->
+            <div class="omni-presets" id="omni-presets">
+              <span class="preset-label">Quick checks:</span>
+              <button type="button" class="preset-chip" data-pkg="numpy" data-py="3.13" data-pl="musl-aarch64">numpy · Alpine ARM (3.13)</button>
+              <button type="button" class="preset-chip" data-pkg="grpcio" data-py="3.13" data-pl="musl-aarch64">grpcio · Alpine ARM</button>
+              <button type="button" class="preset-chip" data-pkg="psycopg2" data-py="3.13" data-pl="musl-aarch64">psycopg2 · Alpine ARM</button>
+              <button type="button" class="preset-chip" data-pkg="torch" data-py="3.13" data-pl="musl-aarch64">torch · Alpine ARM</button>
+              <button type="button" class="preset-chip" data-pkg="grpcio" data-py="3.14t" data-pl="musl-aarch64">grpcio · 3.14t</button>
+            </div>
+
+            <!-- The Instant Visual Answer Card (One-Liner / Compact High-Density Verdict) -->
+            <div class="omni-answer-card" id="omni-answer" aria-live="polite">
+              <div class="omni-answer-placeholder">Type a package or select targets to get an instant answer.</div>
+            </div>
+          </div>
+
+          <aside class="card" aria-label="Unofficial gap wheels">
+            <p class="sub"><strong>Unofficial gap wheels:</strong> wheels PyPI is missing, so far for Windows on ARM with
+              Python 3.14 and 3.14t, built by wheelgap from the PyPI sdist, each built twice and checked byte for byte.
+              <a href="https://wheelgap.github.io/wheels/">About the gap wheels</a></p>
+          </aside>
+
+          <!-- Standalone Matrix Card View (Expandable if requested) -->
+          <div id="lookup" aria-live="polite"></div>
+        </section>
+
+        <!-- ====================================================================
+             3. EXPLORER & ECOSYSTEM PULSE: Two-Column Split Layout
+             Interactive Data Table with 2026 Enterprise Pagination + Recent Changes
+             ==================================================================== -->
+        <div class="content-split-grid">
+          <!-- Package Gaps Data Table Section -->
+          <section class="panel-card explorer-panel" aria-labelledby="gaps-title">
+            <div class="section-head flex-wrap">
+              <div class="title-with-desc">
+                <h2 id="gaps-title">Packages without a wheel on <span id="gaps-platform" class="highlight-target">…</span></h2>
+                <p class="section-sub">Sortable and filterable. Click a package name to see it on every platform and Python.</p>
+              </div>
+
+              <!-- Mobile Quick Tools (Merged into grid on mobile to save space) -->
+              <div class="mobile-quick-toolbar" id="mobile-quick-toolbar">
+                <span class="mobile-quick-label">Quick Links:</span>
+                <a href="#agreement" class="mobile-quick-chip" id="mobile-link-pip">Pip Check</a>
+                <a href="#pulse-title" class="mobile-quick-chip" id="mobile-link-pulse">Recent Changes</a>
+                <a href="#health-hub" class="mobile-quick-chip" id="mobile-link-trends">Trends</a>
+              </div>
+
+              <!-- Table Filter Toolbar -->
+              <div class="filter-toolbar">
+                <div class="status-filter-pills" role="radiogroup" aria-label="Filter by gap status">
+                  <button type="button" class="pill-filter active" data-filter="all" role="radio" aria-checked="true" tabindex="0" id="filter-pill-all">All Gaps</button>
+                  <button type="button" class="pill-filter pill-source" data-filter="source" role="radio" aria-checked="false" tabindex="-1" id="filter-pill-source">from source</button>
+                  <button type="button" class="pill-filter pill-missing" data-filter="missing" role="radio" aria-checked="false" tabindex="-1" id="filter-pill-missing">cannot install</button>
+                </div>
+                <div class="table-search-box">
+                  <input type="search" id="gaps-search" placeholder="Filter gap packages by name…" aria-label="Filter gap packages by name" autocomplete="off" spellcheck="false">
+                </div>
+              </div>
+            </div>
+
+            <!-- Enterprise Pagination Controls (Top Bar) -->
+            <div class="pagination-bar top-pagination" id="pagination-top">
+              <span class="pagination-info" id="pagination-info-top">Showing 0 of 0 packages</span>
+              <div class="pagination-controls" id="pagination-buttons-top"></div>
+              <div class="page-size-selector">
+                <label for="page-size-top">Rows:</label>
+                <select id="page-size-top" class="page-size-select">
+                  <option value="25" selected>25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="all">All</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- The Table -->
+            <div class="table-wrapper">
+              <table class="packages-table" id="packages-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="th-rank sortable" data-sort="rank" aria-sort="ascending"><button type="button"># <span class="sort-icon" aria-hidden="true">▲</span></button></th>
+                    <th scope="col" class="th-name sortable" data-sort="name"><button type="button">Package <span class="sort-icon" aria-hidden="true">⇅</span></button></th>
+                    <th scope="col" class="th-status sortable" data-sort="status"><button type="button">Status <span class="sort-icon" aria-hidden="true">⇅</span></button></th>
+                    <th scope="col" class="th-dl sortable" data-sort="downloads" style="text-align:right"><button type="button">Downloads (30d) <span class="sort-icon" aria-hidden="true">⇅</span></button></th>
+                    <th scope="col" class="th-actions" style="text-align:right">Quick Links</th>
+                  </tr>
+                </thead>
+                <tbody id="gaps" aria-live="polite">
+                  <!-- Dynamically populated table rows -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Enterprise Pagination Controls (Bottom Bar) -->
+            <div class="pagination-bar bottom-pagination" id="pagination-bottom">
+              <span class="pagination-info" id="pagination-info-bottom"></span>
+              <div class="pagination-controls" id="pagination-buttons-bottom"></div>
+              <div class="page-size-selector">
+                <label for="page-size-bottom">Rows:</label>
+                <select id="page-size-bottom" class="page-size-select">
+                  <option value="25" selected>25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="all">All</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Legacy button hook for backward compatibility -->
+            <button class="more visually-hidden" id="more" hidden>Show more</button>
+          </section>
+
+          <!-- Sidebar Column: Ecosystem Pulse & Top Blockers -->
+          <aside class="sidebar-col">
+            <!-- Top Install Blockers (#93) -->
+            <section class="panel-card blockers-card" id="blockers-card" aria-labelledby="blockers-title">
+              <div class="section-head">
+                <div class="title-with-desc">
+                  <h3 id="blockers-title" class="sub-heading">Blocking the Most Installs</h3>
+                  <span class="time-badge" id="blockers-target-badge">…</span>
+                </div>
+              </div>
+              <p class="pulse-note" id="blockers-note">Packages breaking top-500 dependency trees on this platform.</p>
+              <ol class="pulse-feed blockers-feed" id="blockers-feed">
+                <li class="feed-placeholder">Loading top blockers…</li>
+              </ol>
+              <div class="pulse-footer">
+                <a href="data/blockers.json" class="pulse-link" target="_blank" rel="noopener">Raw blockers.json →</a>
+              </div>
+            </section>
+
+            <!-- Ecosystem Pulse (Recent Changes Feed) -->
+            <section class="panel-card pulse-card" aria-labelledby="pulse-title">
+              <div class="section-head">
+                <div class="title-with-desc">
+                  <h3 id="pulse-title" class="sub-heading">Ecosystem Pulse</h3>
+                  <span class="time-badge">Recent Changes</span>
+                </div>
+              </div>
+              <p class="pulse-note">Packages that gained or lost wheels in recent nightly scans from <code>changes.json</code>.</p>
+              <ol class="pulse-feed" id="pulse-feed">
+                <li class="feed-placeholder">Scanning recent changes…</li>
+              </ol>
+              <div class="pulse-footer">
+                <a href="data/changes.json" class="pulse-link" target="_blank" rel="noopener">Raw changes.json →</a>
+              </div>
+            </section>
+          </aside>
+        </div>
+
+        </div>
+      </details>
+
+      <!-- Build lab (site/lab.js fills it in from data/lab.json and shows the fold) -->
+      <details class="home-fold" id="lab-section" hidden>
+        <summary><span class="fold-title">Show the build lab</span><span class="fold-sub">No wheel, but does it build? Source builds tried on real runners, with the result for each.</span></summary>
+        <div class="fold-body">
+              <section class="panel-card lab-panel" aria-labelledby="lab-title">
+          <h2 id="lab-title">Build lab: no wheel, but does it build?</h2>
+          <p class="section-sub" id="lab-note"></p>
+          <ul class="lab-summary" id="lab-summary"></ul>
+          <div class="matrix-scroll"><table class="matrix lab-table" id="lab-table"></table></div>
+        </section>
+        </div>
+      </details>
+
     </main>
 
-    <!-- Standard Accessible Footer -->
-    <footer class="site-footer wg-footer">
-      <div class="footer-grid">
-        <div class="footer-desc">
-          <p>Each night, wheelgap checks the latest release of top packages from <a href="https://hugovk.dev/top-pypi-packages/">top-pypi-packages</a> against every platform. <span id="pyodide-note">Pyodide counts only wheels on PyPI; it also ships its own builds of many popular packages.</span></p>
-        </div>
-        <div class="footer-nav">
-          <a href="data/coverage.json">Raw data (CC0)</a>
-          <a href="data/coverage.csv">CSV</a>
-          <a href="https://github.com/wheelgap/tracker#api-for-scripts-and-agents">Per-package JSON</a>
-          <a href="api/">Data API</a>
-          <a href="platforms/">Platforms</a>
-          <a href="platforms/history/">Platform history</a>
-          <a href="campaigns/">Campaigns</a>
-          <a href="drops/">Dropped platforms</a>
-          <a href="new/">New wheels</a>
-          <a href="https://wheelgap.github.io/wheels/">Gap wheels</a>
-          <a href="https://github.com/wheelgap/tracker">Source code</a>
-          <a href="https://github.com/wheelgap/wheelgap/discussions/43">Roadmap</a>
-          <a href="https://github.com/wheelgap/wheelgap/issues/new?template=bug_report.yml">Report a wrong result</a>
-        </div>
-      </div>
-      <p class="footer-credit">Design by <a href="https://github.com/kunalkshah1">Kunal Shah (@kunalkshah1)</a>, the winner of the tracker's <a href="https://github.com/wheelgap/wheelgap/discussions/154">redesign challenge</a>.</p>
+  </div>
+
+  <!-- The footer every wheelgap site shares, with this page's own lines first -->
+  <footer class="wg-footer">
+    <div class="wg-footer-inner">
+      <p>Each night, wheelgap checks the latest release of top packages from <a href="https://hugovk.dev/top-pypi-packages/">top-pypi-packages</a> against every platform. <span id="pyodide-note">Pyodide counts only wheels on PyPI; it also ships its own builds of many popular packages.</span></p>
+      <p>Data: <a href="data/coverage.json">Raw data (CC0)</a> · <a href="data/coverage.csv">CSV</a> · <a href="https://github.com/wheelgap/tracker#api-for-scripts-and-agents">Per-package JSON</a> · <a href="api/">Data API</a> · More: <a href="platforms/history/">Platform history</a> · <a href="campaigns/">Campaigns</a> · <a href="new/">New wheels</a> · <a href="drops/">Dropped platforms</a> · <a href="https://github.com/wheelgap/wheelgap/discussions/43">Roadmap</a> · <a href="https://github.com/wheelgap/wheelgap/issues/new?template=bug_report.yml">Report a wrong result</a></p>
+      <p>Design by <a href="https://github.com/kunalkshah1">Kunal Shah (@kunalkshah1)</a>, the winner of the tracker's <a href="https://github.com/wheelgap/wheelgap/discussions/154">redesign challenge</a>.</p>
       <nav class="wg-footer-nav" aria-label="wheelgap sites">
         <a class="wg-brand" href="/"><svg class="wg-mark" viewBox="0 0 64 64" width="20" height="20" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
         <a href="/tracker/check/">Check a repo</a>
@@ -465,8 +465,8 @@
         <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
       </nav>
       <p class="wg-footer-meta"><a href="https://github.com/wheelgap/tracker">Source on GitHub</a> · MIT licence, data CC0</p>
-    </footer>
-  </div>
+    </div>
+  </footer>
 
   <!-- Command Palette Modal (Cmd+K / Ctrl+K) -->
   <div class="cmd-overlay" id="cmd-overlay" role="dialog" aria-modal="true" aria-label="Package Quick Search" hidden>

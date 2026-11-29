@@ -332,7 +332,7 @@ def _stats(counts: dict[str, int]) -> str:
 
 def _maintainers() -> str:
     return (
-        '<section aria-labelledby="maintainers"><h2 id="maintainers">For maintainers</h2>'
+        '<details class="fold" id="maintainers"><summary><h2>For maintainers</h2></summary>'
         "<p>Your package already ships Windows wheels, so adding Windows on ARM is usually a change to the job that "
         "builds them: run it once more on GitHub's <code>windows-11-arm</code> runner, which is an ARM64 machine, "
         "so the wheels are built and tested natively. With cibuildwheel, add <code>windows-11-arm</code> next to "
@@ -343,7 +343,7 @@ def _maintainers() -> str:
         "<code>win_arm64</code> wheels with the rest.</p>"
         "<p>A diff here is a suggestion made by reading your workflow, not by running it: check it against your "
         "own release process (tests, native dependencies, signing, upload) before you merge it. If something here "
-        'is wrong, please <a href="https://github.com/wheelgap/tracker/issues">open an issue</a>.</p></section>'
+        'is wrong, please <a href="https://github.com/wheelgap/tracker/issues">open an issue</a>.</p></details>'
     )
 
 
@@ -351,7 +351,7 @@ def _method(data: dict) -> str:
     e = html.escape
     fetched = str(data.get("fetched") or data["generated"])[:10]
     return (
-        '<section aria-labelledby="method"><h2 id="method">How this is worked out, and its limits</h2><ul>'
+        '<details class="fold" id="method"><summary><h2>How this is worked out, and its limits</h2></summary><ul>'
         f"<li>The packages: the {data['candidates']:,} compiled packages in PyPI's top 5,000 whose latest release "
         f"has a win_amd64 wheel and no win_arm64 one, from the weekly "
         f'<a href="{ROOT}platforms/history/">platform history</a> data; this page covers the top '
@@ -420,7 +420,7 @@ def _method(data: dict) -> str:
         "<code>lab</code>; <code>method</code> repeats these rules. It's refreshed weekly by "
         '<a href="https://github.com/wheelgap/tracker/blob/main/scripts/build_upstream_fixes.py">'
         "scripts/build_upstream_fixes.py</a>, and it's CC0.</li>"
-        "</ul></section>"
+        "</ul></details>"
     )
 
 
@@ -494,7 +494,7 @@ def page(
         + "</section>"
         + _maintainers()
         + '<section aria-labelledby="packages"><h2 id="packages">The packages</h2>'
-        + _table(records, page_names, proofs)
+        + build_platform_pages.rows_fold(_table(records, page_names, proofs), len(records))
         + "</section>"
         + _method(data)
         + _proofs_method()
@@ -508,7 +508,7 @@ def page(
 
 def _proofs_method() -> str:
     return (
-        '<section aria-labelledby="proofs"><h2 id="proofs">How a proof is run</h2>'
+        '<details class="fold" id="proofs"><summary><h2>How a proof is run</h2></summary>'
         "<p>A proof runs cibuildwheel with <code>--archs ARM64</code> on GitHub's windows-11-arm runner, in the "
         "wheelgap tracker's "
         '<a href="https://github.com/wheelgap/tracker/blob/main/.github/workflows/upstream-proof.yml">Upstream proof '
@@ -526,7 +526,7 @@ def _proofs_method() -> str:
         "and 3.14 only. It doesn't review the pull request's code, and a later commit isn't covered. A build that "
         "fails may need steps the project's workflow runs before cibuildwheel, which a proof doesn't run.</p>"
         f"{MATURIN_METHOD.format(how=MATURIN_WINDOWS)}"
-        "</section>"
+        "</details>"
     )
 
 

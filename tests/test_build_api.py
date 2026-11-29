@@ -253,7 +253,9 @@ def test_docs_page_and_sitemap(tmp_path):
         "  <url><loc>https://wheelgap.github.io/tracker/</loc></url>\n</urlset>\n", encoding="utf-8")  # fmt: skip
     build_api.build(site)
     page = (site / "api/index.html").read_text(encoding="utf-8")
-    assert '<h2 id="data-api">Data API</h2>' in page
+    # One heading says Data API (the h1); the section keeps its #data-api anchor.
+    assert page.count(">Data API</h") == 1 and '<h1>Data API</h1>' in page
+    assert '<section id="data-api">' in page
     assert page.count("curl ") == 1
     assert "curl -fsS https://wheelgap.github.io/tracker/data/packages/numpy.json" in page
     for endpoint in ("data/packages/&lt;name&gt;.json", "data/packages.json", "data/pyodide.json", "badge/&lt;name&gt;.json"):

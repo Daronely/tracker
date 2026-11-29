@@ -1850,39 +1850,6 @@ a.blocker-ex:hover {
 }
 
 /* ==========================================================================
-   Footer
-   ========================================================================== */
-
-.site-footer {
-  margin-top: auto;
-  border-top: 1px solid var(--line);
-  padding: 32px 0 40px;
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-.footer-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 20px;
-}
-.footer-desc {
-  max-width: 60ch;
-  line-height: 1.6;
-}
-.footer-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-.footer-nav a {
-  color: var(--text-muted);
-}
-.footer-nav a:hover {
-  color: var(--text);
-}
-
-/* ==========================================================================
    Modals & Drawers
    ========================================================================== */
 
@@ -2167,12 +2134,72 @@ a.blocker-ex:hover {
 .lab-where details { margin-top: 4px; }
 .lab-where code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 
-/* Sparkline note under the platform cards, and the design credit in the footer */
+/* Sparkline note under the platform cards */
 .spark-note:empty { display: none; }
 .spark-note { margin-top: 10px; }
-.footer-credit { margin: 14px 0 0; font-size: 0.8rem; color: var(--text-muted); }
-/* The links every wheelgap site's footer ends with (brand.css), under the home page's own. */
-.site-footer .wg-footer-nav { margin-top: 20px; }
+
+/* The hero's call to action: the repo checker, in the first screen on any width. */
+.hero-cta {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+.hero-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--wg-navy);
+  color: var(--wg-surface);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.hero-cta-btn:hover { background: var(--wg-navy-dark); color: var(--wg-surface); text-decoration: none; }
+.hero-cta-btn:focus-visible { outline: 2px solid var(--wg-amber); outline-offset: 2px; }
+.cta-banner { margin: 0 0 24px; }
+
+/* The package browser and the build lab, folded: a summary bar that opens to the panels it holds. */
+.home-fold { margin-bottom: 24px; }
+.home-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 16px 22px 16px 48px;
+  position: relative;
+  list-style: none;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.home-fold > summary::-webkit-details-marker { display: none; }
+.home-fold > summary::before {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.home-fold[open] > summary::before { transform: rotate(45deg); top: 19px; }
+.home-fold > summary:hover { background: var(--surface-hover); }
+.home-fold > summary:focus-visible { outline: 2px solid var(--wg-focus); outline-offset: 2px; }
+.home-fold .fold-title { color: var(--text); font-size: 1.1rem; font-weight: 700; }
+.home-fold .fold-sub { color: var(--text-muted); font-size: 0.9rem; }
+.home-fold[open] > summary { margin-bottom: 16px; }
+.home-fold .fold-body > :last-child { margin-bottom: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -2184,3 +2211,6 @@ a.blocker-ex:hover {
     animation: none !important;
   }
 }
+
+/* The shared footer's own lines (brand.css): their links underlined, as on every other wheelgap page. */
+.wg-footer-inner > p a { text-decoration: underline; }

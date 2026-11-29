@@ -46,6 +46,8 @@ def _page(
         f'\n  <link rel="alternate" type="application/atom+xml" title="{e(feed_title)}" href="{e(feed_href)}">'
         for feed_title, feed_href in feeds or []
     )
+    # A page inside platforms/ (win-arm64/, windows-arm/, history/...) names the index as its parent; the index has none.
+    crumbs = "" if root == "../" else build_campaigns.breadcrumb("../", "Platforms", canonical.rstrip("/").rsplit("/", 1)[-1]) + "\n"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -63,8 +65,7 @@ def _page(
 <body>
 {build_campaigns.site_header(root, current="platforms", inside=root != "../")}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="{root}">wheelgap tracker</a></p>
-    <h1>{e(title)}</h1>
+{crumbs}    <h1>{e(title)}</h1>
     <p class="lede">{e(lede)}</p>
     {meta}
   </header>
@@ -72,6 +73,24 @@ def _page(
 {build_campaigns.FOOTER}
 </body></html>
 """
+
+
+# A long table on a platform page shows its first SHOWN_ROWS rows, and the rest on "Show all" (style.css's .rows-fold
+# rules, which use the same number). No script: the link targets the table, and a link to one of its rows (#numpy)
+# shows them all too, so every row's anchor still works.
+SHOWN_ROWS = 30
+
+
+def rows_fold(table: str, total: int, what: str = "packages") -> str:
+    """`table` (a table_open() table of `total` rows) showing its first SHOWN_ROWS rows until the visitor asks for
+    all of them. A table that short is returned as it is."""
+    if total <= SHOWN_ROWS:
+        return table
+    return (
+        f'<div class="rows-fold" id="all-{what}">{table}'
+        f'<p class="rows-more">The first {SHOWN_ROWS} of {total:,}. <a href="#all-{what}">Show all {total:,} {what}</a></p>'
+        f'<p class="rows-less"><a href="#{what}">Show the first {SHOWN_ROWS} only</a></p></div>'
+    )
 
 
 def share_card(
@@ -245,14 +264,19 @@ def read_blockers(path: Path, generated: object) -> dict[str, dict] | None:
     return kept
 
 
-def _blockers_section(python: str, label: str, entry: dict, page_names: set[str]) -> str:
+def _blockers_section(python: str, label: str, entry: dict, page_names: set[str], page_python: str | None = None) -> str:
     """The "Blocking the most installs" section for one target's blockers.json entry ("" with no trees checked).
-    A name links to its package page only when the scan has that package, so the link can't be dead."""
+    A name links to its package page only when the scan has that package, so the link can't be dead.
+    page_python: the Python the rest of the page is about; when the checked trees are for another (whole trees are
+    checked for fewer Pythons than the scan has), the section says so, so the page never mixes versions unexplained."""
     e = html.escape
     checked = entry["checked"]
     if checked <= 0:
         return ""
     source = 'From <a href="../../data/blockers.json">data/blockers.json</a>.'
+    if page_python and page_python != python:
+        source = (f"Whole dependency trees are checked for Python {e(python)} here, not {e(page_python)}, so this "
+                  f"section is for Python {e(python)}. {source}")  # fmt: skip
 
     def linked(name: str) -> str:
         slug = build_pages.canonical(name)
@@ -405,7 +429,7 @@ def build(
         if checked_targets:
             blockers_python = build_pages.newest_non_free_threaded(checked_targets)
             blockers_label = next(t["label"] for t in checked_targets if t["python"] == blockers_python)
-            content += _blockers_section(blockers_python, blockers_label, blockers[blockers_label], page_names)
+            content += _blockers_section(blockers_python, blockers_label, blockers[blockers_label], page_names, python)
         picked = over_time(trend)
         if picked:
             content += (

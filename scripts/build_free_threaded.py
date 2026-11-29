@@ -208,7 +208,7 @@ def _stats(counts: dict[str, int]) -> str:
 
 def _maintainers() -> str:
     return (
-        '<section aria-labelledby="maintainers"><h2 id="maintainers">For maintainers</h2>'
+        '<details class="fold" id="maintainers"><summary><h2>For maintainers</h2></summary>'
         "<p>Your package already ships wheels for CPython 3.14, so a free-threaded (3.14t) wheel is usually a small "
         "change to the job that builds them. cibuildwheel 3.1.0 and later build 3.14t by default "
         f"({_doc('cibuildwheel_changelog', 'changelog')}), so the change is often removing a skip such as "
@@ -227,7 +227,7 @@ def _maintainers() -> str:
         "column shows whether importing it kept the GIL off.</p>"
         "<p>A diff here is a suggestion made by reading your configuration, not by running it: check it against "
         "your own release process before you merge it. If something here is wrong, please "
-        '<a href="https://github.com/wheelgap/tracker/issues">open an issue</a>.</p></section>'
+        '<a href="https://github.com/wheelgap/tracker/issues">open an issue</a>.</p></details>'
     )
 
 
@@ -235,7 +235,7 @@ def _method(data: dict) -> str:
     e = html.escape
     fetched = str(data.get("fetched") or data["generated"])[:10]
     return (
-        '<section aria-labelledby="method"><h2 id="method">How this is worked out, and its limits</h2><ul>'
+        '<details class="fold" id="method"><summary><h2>How this is worked out, and its limits</h2></summary><ul>'
         f"<li>The packages: the {data['candidates']:,} compiled packages in PyPI's top 5,000 whose latest release "
         "has a wheel for CPython 3.14 (<code>cp314</code>, or <code>abi3</code> from a CPython tag up to 3.14) and "
         "neither a <code>cp314t</code> wheel nor an <code>abi3t</code> one, from the weekly "
@@ -293,13 +293,13 @@ def _method(data: dict) -> str:
         "ARM page's; <code>method</code> repeats these rules. It's refreshed weekly by "
         '<a href="https://github.com/wheelgap/tracker/blob/main/scripts/build_upstream_fixes.py">'
         "scripts/build_upstream_fixes.py</a>, and it's CC0.</li>"
-        "</ul></section>"
+        "</ul></details>"
     )
 
 
 def _proofs_method() -> str:
     return (
-        '<section aria-labelledby="proofs"><h2 id="proofs">How a proof is run</h2>'
+        '<details class="fold" id="proofs"><summary><h2>How a proof is run</h2></summary>'
         "<p>A proof runs cibuildwheel with <code>--platform linux --archs x86_64</code> and "
         "<code>CIBW_BUILD=cp314t-*</code> on GitHub's ubuntu-24.04 runner, in the wheelgap tracker's "
         '<a href="https://github.com/wheelgap/tracker/blob/main/.github/workflows/upstream-proof.yml">Upstream proof '
@@ -320,7 +320,7 @@ def _proofs_method() -> str:
         "built on Linux x86-64 and the project's own tests passed; it doesn't review the code, and a later commit "
         "isn't covered.</p>"
         + build_windows_arm.MATURIN_METHOD.format(how=MATURIN_LINUX)
-        + "</section>"
+        + "</details>"
     )
 
 
@@ -386,7 +386,7 @@ def page(
         + "</section>"
         + _maintainers()
         + '<section aria-labelledby="packages"><h2 id="packages">The packages</h2>'
-        + _table(records, page_names, proofs)
+        + build_platform_pages.rows_fold(_table(records, page_names, proofs), len(records))
         + "</section>"
         + _method(data)
         + _proofs_method()

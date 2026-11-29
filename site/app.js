@@ -663,7 +663,41 @@ function scrollBehavior() {
 }
 
 function scrollToGaps() {
+  openFold($("packages-fold"));
   $("gaps-title")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+}
+
+// The package browser (#packages-fold) and the build lab (#lab-section) are folded (<details>) to keep the page
+// short. A link into one opens it: #package= or a gap-table setting opens the browser (python= and platform= alone
+// don't: the platform ranking above uses them too), and #<id> opens the fold that holds that element.
+const FOLD_HASH_KEYS = ["package", "status", "q", "sort", "dir", "size", "compiled"];
+
+function openFold(fold) {
+  if (fold && !fold.open) fold.open = true;
+}
+
+function openFoldForHash(hash = location.hash) {
+  const text = String(hash || "").replace(/^#/, "");
+  if (!text) return null;
+  const params = new URLSearchParams(text);
+  if (FOLD_HASH_KEYS.some((key) => params.has(key))) {
+    const fold = $("packages-fold");
+    openFold(fold);
+    // A package's answer is in the checker at the top of the fold; a table setting's result is the gap table.
+    $(params.has("package") ? "omni-checker" : "gaps-title")?.scrollIntoView?.({ block: "start" });
+    return fold;
+  }
+  let target = null;
+  try {
+    target = document.getElementById(decodeURIComponent(text));
+  } catch {
+    return null;
+  }
+  const fold = target?.closest?.("details.home-fold");
+  if (!fold) return null;
+  openFold(fold);
+  target.scrollIntoView?.({ block: "start" });
+  return fold;
 }
 
 // ============================================================================
@@ -1465,6 +1499,7 @@ function initTheme() {
 
 async function main() {
   initTheme();
+  const linkedHash = location.hash; // before writeHash() replaces it with the table's settings
 
   const [data, hist, pyodide, agreement, changes, blockers, drops] = await Promise.all([
     fetch("data/coverage.json").then((r) => r.json()),
@@ -1493,6 +1528,9 @@ async function main() {
   renderAgreement(agreement);
   renderAll();
   if (pkg) renderLookup(pkg);
+  // A shared link into the folded package browser (or the build lab) opens it and scrolls to what it points at.
+  openFoldForHash(linkedHash);
+  window.addEventListener?.("hashchange", () => openFoldForHash());
 
   // Python version tabs
   $("python-tabs").addEventListener("click", (e) => {

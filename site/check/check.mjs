@@ -73,7 +73,22 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 
-const worker = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
+// The worker, and with it Python (about 10 MB the first time), starts only once the visitor is about to check
+// something: the repo box's first focus, a click on an example, a submit, or a link with ?repo=. Reading the page
+// downloads none of it. startWorker() makes it once; every message to it goes through the `worker` it sets.
+let worker = null;
+function startWorker() {
+  if (worker) return worker;
+  worker = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
+  worker.onerror = (e) => {
+    e.preventDefault();
+    workerFailed("The checker stopped (Python couldn't load, or the browser ran out of memory). Reload the page to try again.");
+  };
+  worker.onmessageerror = () => workerFailed("The checker sent something the page couldn't read. Reload the page to try again.");
+  worker.onmessage = onWorkerMessage;
+  if (!state.repo && !state.inputError) status(STAGES.python);
+  return worker;
+}
 let seq = 0;
 let wheelgapVersion = null;
 const state = {
@@ -127,13 +142,7 @@ function workerFailed(message) {
   status(message, true);
   $("go").disabled = false;
 }
-worker.onerror = (e) => {
-  e.preventDefault();
-  workerFailed("The checker stopped (Python couldn't load, or the browser ran out of memory). Reload the page to try again.");
-};
-worker.onmessageerror = () => workerFailed("The checker sent something the page couldn't read. Reload the page to try again.");
-
-worker.onmessage = ({ data }) => {
+function onWorkerMessage({ data }) {
   if (data.type === "progress") {
     if (data.id === undefined ? !state.inputError : data.id === seq) status(STAGES[data.stage] || "Working…"); // not a dropped request's
     return;
@@ -165,7 +174,7 @@ worker.onmessage = ({ data }) => {
     state.fixesDone = true;
     renderTable();
   }
-};
+}
 
 function start(repo, query = null) {
   state.inputError = false;
@@ -177,7 +186,7 @@ function start(repo, query = null) {
   $("go").disabled = true;
   $("repo").value = `${repo.owner}/${repo.name}${repo.ref ? `@${repo.ref}` : ""}`;
   status(wheelgapVersion ? STAGES.tree : STAGES.python);
-  worker.postMessage({ id: ++seq, type: "load", repo, file: query?.lockfile || repo.file || null });
+  startWorker().postMessage({ id: ++seq, type: "load", repo, file: query?.lockfile || repo.file || null });
 }
 
 function onLoaded({ plan, detected, truncated, ref, root, fileInTree, projectName = null }) {
@@ -745,6 +754,7 @@ $("form").addEventListener("submit", (e) => {
   start(repo);
 });
 for (const b of document.querySelectorAll("[data-repo]")) b.addEventListener("click", () => start(parseRepo(b.dataset.repo)));
+$("repo").addEventListener("focus", startWorker, { once: true });
 
 const initial = fromQuery(location.search);
 state.preset = presetFromQuery(location.search);

@@ -108,3 +108,13 @@ def test_page_has_no_executable_script():
     assert tags
     assert len(tags) == page.lower().count("<script")
     assert all(tag == '<script type="application/ld+json">' for tag in tags)
+
+
+def test_one_heading_and_the_badge_folded():
+    page = build(scan())
+    # The h1 keeps its wording (it's the page's SEO title too); the release is a line in the card, not a second heading.
+    assert page.count("<h1>") == 1 and "<h1>" in page
+    assert 'class="card-title"' not in page
+    assert '<strong class="card-release">' in page
+    assert '<details class="fold">\n      <summary><h2>Badge for your README</h2></summary>' in page
+    assert 'class="eyebrow"' not in page

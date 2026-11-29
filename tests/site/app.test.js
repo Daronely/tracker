@@ -1530,3 +1530,73 @@ test("renderWeekSummary builds links, handles an empty week, and keeps '<' as pl
   const dropsOnly = run([], { schema: 1, drops: [{ date: "2026-11-20", name: "databricks", target: "3.13 pyodide" }] });
   assert.equal(text(dropsOnly), "This week: 1 package dropped a platform.");
 });
+
+test("the home page stays short: the call to action comes first, the package browser and build lab are folded", () => {
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+  const at = (s) => { const i = html.indexOf(s); assert.ok(i >= 0, s); return i; };
+  // The hero names the repo checker; the full call to action follows the platform ranking, before the folds.
+  assert.match(html, /<p class="hero-cta"><a class="hero-cta-btn" href="check\/">Check your own project<\/a>/);
+  assert.ok(at('id="kpi-grid"') < at('id="health-hub"'));
+  assert.ok(at('id="health-hub"') < at('<section class="cta-banner">'));
+  assert.ok(at('<section class="cta-banner">') < at('<details class="home-fold" id="packages-fold">'));
+  // The browser (checker, gap table, blockers, recent changes) is in the first fold, the lab in the second, which
+  // lab.js shows once it has results.
+  const fold = html.slice(at('id="packages-fold"'), at('<details class="home-fold" id="lab-section" hidden>'));
+  for (const id of ["omni-checker", "search-form", "packages-table", "blockers-card", "pulse-title"]) assert.match(fold, new RegExp(`id="${id}"`));
+  assert.match(fold, /<summary><span class="fold-title">Show all packages<\/span>/);
+  assert.match(html, /<summary><span class="fold-title">Show the build lab<\/span>/);
+  assert.match(html, /id="lab-table"/);
+  // #3: the export downloads live in the Export dialog only.
+  assert.equal(html.match(/href="data\/history\.csv"/g).length, 1);
+});
+
+test("the home footer is the shared one, and keeps every link the old list had", () => {
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+  const footer = html.slice(html.indexOf('<footer class="wg-footer">'), html.indexOf("</footer>"));
+  assert.equal(html.match(/<footer/g).length, 1);
+  assert.match(footer, /^<footer class="wg-footer">\s*<div class="wg-footer-inner">/);
+  assert.doesNotMatch(html, /class="footer-nav"|footer-grid|site-footer/);
+  const base = "https://wheelgap.github.io/tracker/";
+  const resolved = new Set([...footer.matchAll(/href="([^"]+)"/g)].map((m) => new URL(m[1], base).href));
+  for (const url of [
+    "data/coverage.json", "data/coverage.csv", "https://github.com/wheelgap/tracker#api-for-scripts-and-agents", "api/",
+    "platforms/", "platforms/history/", "campaigns/", "drops/", "new/", "https://wheelgap.github.io/wheels/",
+    "https://github.com/wheelgap/tracker", "https://github.com/wheelgap/wheelgap/discussions/43",
+    "https://github.com/wheelgap/wheelgap/issues/new?template=bug_report.yml",
+  ]) assert.ok(resolved.has(new URL(url, base).href), url);
+});
+
+test("a link into a fold opens it: #package= and table settings open the browser, an id its fold", () => {
+  const src = fs.readFileSync(path.join(SITE, "app.js"), "utf8");
+  const fn = src.match(/^function openFoldForHash\(.*?^}$/ms)[0];
+  const open = src.match(/^function openFold\(.*?^}$/ms)[0];
+  const keys = src.match(/^const FOLD_HASH_KEYS = .*;$/m)[0];
+  const run = (hash) => {
+    const scrolled = [];
+    const el = (id, extra = {}) => ({ id, open: false, scrollIntoView() { scrolled.push(id); }, ...extra });
+    const packages = el("packages-fold");
+    const lab = el("lab-section");
+    const els = {
+      "packages-fold": packages, "lab-section": lab, "omni-checker": el("omni-checker"), "gaps-title": el("gaps-title"),
+      "pulse-title": el("pulse-title", { closest: () => packages }), "lab-table": el("lab-table", { closest: () => lab }),
+      "health-hub": el("health-hub", { closest: () => null }),
+    };
+    const document = { getElementById: (id) => els[id] ?? null };
+    new Function("$", "document", "location", `${keys}\n${open}\n${fn}\nopenFoldForHash();`)(
+      (id) => els[id], document, { hash },
+    );
+    return { packages: packages.open, lab: lab.open, scrolled };
+  };
+  assert.deepEqual(run("#package=numpy"), { packages: true, lab: false, scrolled: ["omni-checker"] });
+  assert.deepEqual(run("#python=3.14&platform=win-arm64&status=missing"), { packages: true, lab: false, scrolled: ["gaps-title"] });
+  assert.deepEqual(run("#python=3.14&platform=win-arm64"), { packages: false, lab: false, scrolled: [] }); // the ranking's too
+  assert.deepEqual(run("#pulse-title"), { packages: true, lab: false, scrolled: ["pulse-title"] });
+  assert.deepEqual(run("#lab-table"), { packages: false, lab: true, scrolled: ["lab-table"] });
+  assert.deepEqual(run("#health-hub"), { packages: false, lab: false, scrolled: [] });
+  assert.deepEqual(run(""), { packages: false, lab: false, scrolled: [] });
+  // Read before writeHash() replaces it, and again on hashchange; a leaderboard click opens the browser too.
+  assert.match(src, /const linkedHash = location\.hash;/);
+  assert.match(src, /openFoldForHash\(linkedHash\);/);
+  assert.match(src, /function scrollToGaps\(\) \{\n  openFold\(\$\("packages-fold"\)\);/);
+  assert.match(fs.readFileSync(path.join(SITE, "lab.js"), "utf8"), /const linked = location\.hash === "#lab-section";/);
+});

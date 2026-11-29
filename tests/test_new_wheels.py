@@ -234,3 +234,19 @@ def test_new_wheels_page_has_site_nav():
     assert page.count("aria-current=") == 2  # and Tracker in the shared header
     for target in ("../", "/tracker/check/", "/tracker/platforms/", "../campaigns/", "../new/", "../drops/"):
         assert f'<a href="{target}"' in page
+
+
+def test_the_page_shows_the_last_14_days_and_points_older_ones_at_the_feed_and_json():
+    def item(date, name):
+        return {"date": date, "name": name, "version": "1.0", "targets": ["3.14 win-arm64"], "was": "built from source"}
+
+    # Counted from the newest night in the data, not today: the newest and the 13 nights before it.
+    items = [item("2026-11-28", "newest"), item("2026-11-15", "day-14"), item("2026-11-14", "day-15"), item("2026-10-01", "old")]
+    assert [r["name"] for r in build_new_wheels.recent(items)] == ["newest", "day-14"]
+    page = build_new_wheels.page(items, {"newest"})
+    assert "newest" in page and "day-14" in page and "day-15" not in page and ">old<" not in page
+    assert "<h2>The last 14 days</h2>" in page
+    assert ('Older: 2 more releases in the <a href="../new.xml">Atom feed</a> and '
+            '<a href="../data/changes.json">changes.json</a>, which keeps 90 days.') in page
+    # Nothing older: no line about it.
+    assert "Older:" not in build_new_wheels.page(items[:2], set())

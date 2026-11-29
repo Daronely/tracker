@@ -16,6 +16,8 @@ from unittest import mock
 from scripts import build_campaigns, build_lab, build_new_wheels, build_pages, build_platform_pages
 from table_checks import check_tables
 
+ROOT = Path(__file__).resolve().parents[1]
+
 # Declared lab coverage for these tests. The musl entry's "platform" is the interpreter's (linux-aarch64), which must
 # not count as lab coverage for Linux ARM64.
 LAB = {
@@ -131,7 +133,11 @@ class PlatformPageTests(unittest.TestCase):
             self.assertIn(f'<a href="{target}"', root)
         # on platform page (win): platforms has aria-current="true", no other does
         self.assertIn('<a href="/tracker/platforms/" aria-current="true">Platforms</a>', win)
-        self.assertEqual(win.count('aria-current='), 1)
+        # ...besides the breadcrumb's, naming the page under the index; the index has no breadcrumb.
+        self.assertIn('<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Platforms</a> <span aria-hidden="true">›</span> '
+                      '<span aria-current="page">win-arm64</span></nav>', win)
+        self.assertEqual(win.count('aria-current='), 2)
+        self.assertNotIn('class="crumbs"', root)
         for target in ("../../", "/tracker/check/", "/tracker/platforms/", "../../campaigns/", "../../new/", "../../drops/"):
             self.assertIn(f'<a href="{target}"', win)
 
@@ -492,6 +498,11 @@ class BlockersSectionTests(unittest.TestCase):
         self.assertIn("on 3.14 win-arm64 because", section)
         self.assertIn("1,498 trees were checked.", section)
         self.assertIn('<a href="../../data/blockers.json">data/blockers.json</a>', section)
+        # The page is about 3.15 and the trees were checked on 3.14: the section says so, from the data (#15).
+        self.assertIn(
+            "Whole dependency trees are checked for Python 3.14 here, not 3.15, so this section is for Python 3.14.",
+            section,
+        )
         self.assertNotIn("<script", win)
 
     def test_none_blocked_line(self):
@@ -606,3 +617,21 @@ class BlockersSectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RowsFoldTests(unittest.TestCase):
+    """rows_fold(): a long table shows its first SHOWN_ROWS rows, with no script; style.css hides the rest."""
+
+    def test_short_tables_are_unchanged_and_long_ones_get_the_links(self):
+        table = "<table><tbody><tr id=\"a\"></tr></tbody></table>"
+        self.assertEqual(build_platform_pages.rows_fold(table, build_platform_pages.SHOWN_ROWS), table)
+        folded = build_platform_pages.rows_fold(table, 120)
+        self.assertTrue(folded.startswith(f'<div class="rows-fold" id="all-packages">{table}'))
+        self.assertIn('The first 30 of 120. <a href="#all-packages">Show all 120 packages</a>', folded)
+        self.assertIn('<a href="#packages">Show the first 30 only</a>', folded)
+
+    def test_the_stylesheet_hides_the_same_number_of_rows(self):
+        css = (ROOT / "site/style.css").read_text(encoding="utf-8")
+        n = build_platform_pages.SHOWN_ROWS + 1
+        # Shown again when the table is the target ("Show all") or one of its rows is (#numpy), so anchors still work.
+        self.assertIn(f".rows-fold:not(:target):not(:has(tr:target)) tbody tr:nth-child(n+{n}) {{ display: none; }}", css)

@@ -862,7 +862,12 @@ class CampaignTests(unittest.TestCase):
         # The shared header marks Tracker, the tracker's row marks Campaigns.
         self.assertIn('<a href="/tracker/" aria-current="true">Tracker</a>', page)
         self.assertIn('<a href="../../campaigns/" aria-current="true">Campaigns</a>', page)
-        self.assertEqual(page.count("aria-current="), 2)
+        # The third is the breadcrumb's, naming this page under its parent (no "wheelgap tracker" eyebrow any more).
+        self.assertIn(
+            '<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Campaigns</a> <span aria-hidden="true">›</span> '
+            '<span aria-current="page">musl-aarch64</span></nav>', page)
+        self.assertEqual(page.count("aria-current="), 3)
+        self.assertNotIn('class="eyebrow"', page)
         for target in ("../../", "/tracker/check/", "/tracker/platforms/", "../../campaigns/", "../../new/", "../../drops/"):
             self.assertIn(f'<a href="{target}"', page)
 

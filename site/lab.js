@@ -2,6 +2,7 @@
 // The build lab section: reads data/builds.json (scripts/build_lab.py) and shows, for packages with no wheel on a
 // platform, whether they build from source there and work. Everything from the file goes in as text, never HTML.
 (function () {
+  const linked = location.hash === "#lab-section"; // read now: app.js replaces the hash once its data is in
   const ORDER = ["gil", "fails", "broken", "partial", "slow", "works", "pure", "unsupported"];
   const PILL = { works: "s-wheel", gil: "s-source", pure: "s-none", unsupported: "s-none", partial: "s-source", slow: "s-source", broken: "s-missing", fails: "s-missing" };
   const LABEL = { works: "works", gil: "GIL back on", pure: "pure Python", unsupported: "unsupported", partial: "no compiled part", broken: "won't load", fails: "fails", slow: "too slow" };
@@ -53,7 +54,13 @@
         );
       }));
       document.getElementById("lab-table").replaceChildren(head, body);
-      document.getElementById("lab-section").hidden = false;
+      // The fold (index.html) shows once there's something in it; a #lab-section link (the platform pages') opens it.
+      const fold = document.getElementById("lab-section");
+      fold.hidden = false;
+      if (linked) {
+        fold.open = true;
+        fold.scrollIntoView();
+      }
     })
     .catch(() => {});
 })();

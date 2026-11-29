@@ -771,15 +771,13 @@ def page(
 <body>
 {build_campaigns.site_header("../../")}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="../../">wheelgap tracker</a></p>
     <h1>{e(name)} wheel coverage</h1>
     <p>{e(summary)}</p>
     <p class="meta">From the wheelgap {e(str(scan["wheelgap"]))} scan of {e(str(scan["generated"])[:10])}.</p>
   </header>
   <main class="wrap">
     <div class="card">
-      <h2 class="card-title">{e(name)} <span class="ver">{e(version)}</span></h2>
-      <p class="sub">{sub}</p>
+      <p class="sub"><strong class="card-release">{e(name)} <span class="ver">{e(version)}</span></strong> · {sub}</p>
 {campaign_line}      {build_campaigns.table_open(f"{name} {version} by platform and Python", "caption-coverage")}
         <thead><tr><th scope="col">Platform</th>{"".join(f'<th scope="col">{e(py)}</th>' for py in pys)}</tr></thead>
         <tbody>
@@ -787,12 +785,11 @@ def page(
         </tbody>
       </table></div>{ask}{why}
     </div>
-{changes_section}{install_section}{gap_section}{lab_section}{notes_section}    <section>
-      <h2>Badge for your README</h2>
+{changes_section}{install_section}{gap_section}{lab_section}{notes_section}    <details class="fold">
+      <summary><h2>Badge for your README</h2></summary>
       <pre class="badge-md">{badge_code}</pre>
-      <p class="sub"><a href="../../data/packages/{e(slug)}.json">Package JSON</a></p>
-    </section>
-    <p class="sub"><a href="../../#package={e(name)}">All {len(scan["packages"]):,} packages</a></p>
+    </details>
+    <p class="sub"><a href="../../data/packages/{e(slug)}.json">Package JSON</a> · <a href="../../#package={e(name)}">All {len(scan["packages"]):,} packages</a></p>
   </main>
 {build_campaigns.FOOTER}
 {json_ld(name, version, url, summary)}</body>

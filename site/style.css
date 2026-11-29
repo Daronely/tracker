@@ -52,8 +52,11 @@ pre code { overflow-wrap: inherit; word-break: inherit; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
 
 header.wrap { padding-top: 40px; }
-.eyebrow { margin: 0; font: 600 0.8rem/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.eyebrow a { color: inherit; text-decoration: none; }
+/* A page's parent, where it has one (build_campaigns.breadcrumb()). */
+.crumbs { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--text); }
+.crumbs [aria-current] { color: var(--text); }
 h1 { margin: 10px 0 12px; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -0.02em; }
 .lede { max-width: 62ch; margin: 0; font-size: 1.06rem; }
 .meta { color: var(--muted); font-size: 0.9rem; }
@@ -223,3 +226,49 @@ pre.diff { margin: 6px 0 0; padding: 8px 10px; font-size: 0.78rem; line-height: 
 .fix-proposed { --c: var(--accent); }
 .fix-gil-on { --c: var(--source); }
 .s-proposed { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* A folded section: <details class="fold" id="…"><summary><h2>Its heading</h2></summary>…</details>. The heading
+   is the control; a link to the section's id lands on it. */
+details.fold { margin-top: 32px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+details.fold > summary {
+  position: relative;
+  display: block;
+  padding: 14px 16px 14px 40px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius);
+}
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 21px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+}
+details.fold[open] > summary::before { transform: rotate(45deg); top: 18px; }
+details.fold > summary:hover { background: var(--wg-surface-alt); }
+details.fold > summary:focus-visible { outline: 2px solid var(--wg-focus); outline-offset: 2px; }
+details.fold > summary :is(h2, h3) { display: inline; margin: 0; font-size: 1.1rem; }
+details.fold > summary h3 { font-size: 1rem; }
+details.fold + details.fold { margin-top: 12px; }
+p + details.fold { margin-top: 12px; }
+details.fold[open] > summary { border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
+details.fold > :not(summary) { margin-left: 16px; margin-right: 16px; }
+details.fold > :nth-child(2) { margin-top: 14px; }
+details.fold > :last-child { margin-bottom: 16px; }
+
+/* A long table showing its first rows (build_platform_pages.rows_fold(), SHOWN_ROWS = 30): all of them once the
+   table, or one of its rows, is the link's target. Without :has() every row shows. */
+.rows-fold:not(:target):not(:has(tr:target)) tbody tr:nth-child(n+31) { display: none; }
+.rows-more, .rows-less { margin: 10px 0 0; color: var(--muted); font-size: 0.94rem; }
+.rows-less { display: none; }
+.rows-fold:target .rows-more { display: none; }
+.rows-fold:target .rows-less { display: block; }
+.rows-fold:has(tr:target) .rows-more { display: none; }
+.rows-fold:has(tr:target) .rows-less { display: block; }
+.card-release { color: var(--text); font-family: var(--mono); }

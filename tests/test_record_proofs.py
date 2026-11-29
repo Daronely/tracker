@@ -422,7 +422,7 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("Proof on windows-11-arm", empty)
         self.assertNotIn("open Windows on ARM pull requests</strong>", empty)
         check_tables(empty)
-        self.assertIn('<h2 id="proofs">How a proof is run</h2>', page)
+        self.assertIn('<details class="fold" id="proofs"><summary><h2>How a proof is run</h2></summary>', page)
         self.assertIn("CPython 3.13 and 3.14 only", page)
         check_tables(page)
         # No open PRs linked: no headline line.

@@ -739,7 +739,7 @@ test("the workflow panel renders and copies the checked release, and clears stal
     assert.ok(found, name);
     return found[0];
   }).join("\n");
-  const ready = source.match(/^worker\.onmessage = \(\{ data \}\) => \{.*?^\};/ms);
+  const ready = source.match(/^function onWorkerMessage\(\{ data \}\) \{.*?^}$/ms);
   const handler = source.match(/^\$\("copy-workflow"\)\.onclick = .*;$/m);
   assert.ok(ready && handler, "the actual ready and copy handlers are used");
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
@@ -765,20 +765,19 @@ test("the workflow panel renders and copies the checked release, and clears stal
   };
   const copied = [];
   const timers = [];
-  const worker = {};
   const env = {
-    ...checkLogic, $, state, worker, el: () => ({}),
+    ...checkLogic, $, state, el: () => ({}),
     renderVerdict() {}, renderSetup() {}, renderTargets() {}, renderTable() {},
     navigator: { clipboard: { async writeText(text) { copied.push(text); } } },
     setTimeout: (fn) => { timers.push(fn); },
     status: () => assert.fail("copy should succeed"),
   };
   const view = new Function(...Object.keys(env),
-    `let wheelgapVersion = null; ${ready[0]}\n${functions}\n${handler[0]}\nreturn { renderNext, render };`,
+    `let wheelgapVersion = null; ${ready[0]}\n${functions}\n${handler[0]}\nreturn { renderNext, render, onWorkerMessage };`,
   )(...Object.values(env));
-  const { renderNext } = view;
+  const { renderNext, onWorkerMessage } = view;
   const version = read("worker.mjs").match(/^export const WHEELGAP = "wheelgap==([^"]+)";$/m)[1];
-  worker.onmessage({ data: { type: "ready", wheelgap: version } });
+  onWorkerMessage({ data: { type: "ready", wheelgap: version } });
   renderNext();
   assert.equal($("workflow").hidden, false);
   const yaml = checkLogic.workflowYaml(state.result, state.pythons, state.platforms, version);
@@ -797,14 +796,14 @@ test("the workflow panel renders and copies the checked release, and clears stal
   unavailable.push({ reason: "space in path", hidden: $("workflow").hidden, text: $("workflow-yaml").textContent });
   assert.equal($("cli").textContent, checkLogic.cliCommand(state.result, state.pythons, state.platforms));
   state.result.lockfile = "uv.lock";
-  worker.onmessage({ data: { type: "ready", wheelgap: null } });
+  onWorkerMessage({ data: { type: "ready", wheelgap: null } });
   renderNext();
   unavailable.push({ reason: "version not available", hidden: $("workflow").hidden, text: $("workflow-yaml").textContent });
   assert.deepEqual(unavailable, [
     { reason: "space in path", hidden: true, text: "" },
     { reason: "version not available", hidden: true, text: "" },
   ]);
-  worker.onmessage({ data: { type: "ready", wheelgap: version } });
+  onWorkerMessage({ data: { type: "ready", wheelgap: version } });
   renderNext();
   assert.equal($("workflow").hidden, false);
   assert.equal($("workflow-yaml").textContent, yaml);
@@ -837,7 +836,7 @@ test("the workflow panel renders and copies the checked release, and clears stal
 
   state.result.outside_environments = [];
   state.result.lockfile = "changed/path/uv.lock";
-  worker.onmessage({ data: { type: "ready", wheelgap: "9.8.7" } });
+  onWorkerMessage({ data: { type: "ready", wheelgap: "9.8.7" } });
   renderNext();
   assert.equal($("workflow").hidden, false);
   const updated = checkLogic.workflowYaml(state.result, state.pythons, state.platforms, "9.8.7");
@@ -2085,4 +2084,40 @@ test("the uv environments alert names Python when restrictions differ between ve
   };
   assert.equal(checkLogic.environmentsText(result), "backend/uv.lock is locked for [tool.uv] environments that leave out Linux x86_64 on Python 3.14, Windows x64 on Python 3.14, so uv sync fails there. Add them to environments and run uv lock to check them.");
   assert.equal(checkLogic.environmentsText({ ...result, outside_environments: [] }), null);
+});
+
+test("Python only starts when the visitor is about to check: the box's first focus, an example, a submit or ?repo=", () => {
+  const html = read("index.html");
+  const source = read("check.mjs");
+  // Nothing at the top level makes the worker: reading the page downloads no Pyodide.
+  assert.equal(source.match(/new Worker\(/g).length, 1);
+  const made = source.match(/^function startWorker\(\) \{.*?^}$/ms);
+  assert.ok(made, "startWorker is in check.mjs");
+  assert.match(made[0], /new Worker\(new URL\("\.\/worker\.mjs", import\.meta\.url\), \{ type: "module" \}\)/);
+  assert.doesNotMatch(source.replace(made[0], ""), /new Worker/);
+  assert.match(source, /^let worker = null;$/m);
+  // The triggers: the box's first focus, and start() (examples, the form and a ?repo= link all go through it).
+  assert.match(source, /^\$\("repo"\)\.addEventListener\("focus", startWorker, \{ once: true \}\);$/m);
+  const start = source.match(/^function start\(repo, query = null\) \{.*?^}$/ms)[0];
+  assert.match(start, /startWorker\(\)\.postMessage\(\{ id: \+\+seq, type: "load"/);
+  assert.match(source, /b\.addEventListener\("click", \(\) => start\(parseRepo\(b\.dataset\.repo\)\)\)/);
+  assert.match(source, /if \(initial\) start\(initial\.repo, initial\);/);
+  // Before then the status line says what will happen; once it starts it says Python is starting.
+  assert.match(html, /<p class="meta" id="status" role="status" aria-live="polite">Runs in your browser: Python loads \(about 10 MB, once\) when you click the box or an example\.<\/p>/);
+
+  const workers = [];
+  const shown = [];
+  class Worker { constructor(url, options) { workers.push([String(url), options]); } }
+  const state = { repo: null, inputError: false };
+  const startWorker = new Function("Worker", "state", "status", "STAGES", "workerFailed", "onWorkerMessage",
+    `let worker = null; const _import = { meta: { url: "https://example.test/tracker/check/check.mjs" } };
+     ${made[0].replace("import.meta.url", "_import.meta.url")}; return startWorker;`,
+  )(Worker, state, (text) => shown.push(text), { python: "Starting Python…" }, () => {}, () => {});
+  assert.equal(workers.length, 0);
+  const first = startWorker();
+  assert.equal(startWorker(), first, "made once");
+  assert.deepEqual(workers, [["https://example.test/tracker/check/worker.mjs", { type: "module" }]]);
+  assert.deepEqual(shown, ["Starting Python…"]);
+  assert.equal(typeof first.onmessage, "function");
+  assert.equal(typeof first.onerror, "function");
 });

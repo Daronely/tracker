@@ -20,17 +20,19 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 if __package__:  # imported as scripts.build_new_wheels (the tests)
-    from . import build_campaigns, build_drops, build_pages
+    from . import build_campaigns, build_drops, build_pages, update_changes
     package_url = build_drops.package_url
 else:
     import build_campaigns
     import build_drops
     import build_pages
+    import update_changes
     package_url = build_drops.package_url
 
 BASE_URL = build_campaigns.BASE_URL
 CSP = build_campaigns.CSP
-PAGE_LIMIT = 200  # releases on the page
+PAGE_DAYS = 14  # the page shows the nights within this many days of the newest; the feeds and changes.json go further
+PAGE_LIMIT = 200  # and at most this many releases
 FEED_LIMIT = 50
 
 WAS_TEXT = {
@@ -145,14 +147,32 @@ def for_platform(items: list[dict], platform: str) -> list[dict]:
     return plat_items
 
 
+def recent(items: list[dict], days: int = PAGE_DAYS) -> list[dict]:
+    """The items (newest first) dated within `days` days of the newest one: the newest night and the 13 before it, by
+    default. Counted from the data, not today, so the page never empties while the scans pause."""
+    dated = []
+    for r in items:
+        try:
+            dated.append((datetime.date.fromisoformat(r["date"]), r))
+        except (TypeError, ValueError):
+            continue
+    if not dated:
+        return []
+    newest = max(d for d, _ in dated)
+    return [r for d, r in dated if (newest - d).days < days]
+
+
 def page(items: list[dict], scanned: set[str]) -> str:
     e = html.escape
+    older = len(items)
+    items = recent(items)[:PAGE_LIMIT]
+    older -= len(items)
     rows = "\n".join(
         f'          <tr><td>{e(r["date"])}</td><td><a href="{e(package_url(r["name"], scanned, "../"))}">{e(r["name"])}</a></td>'
         f'<td><strong>{e(r["version"])}</strong></td>'
         f'<td>{e(", ".join(r["targets"]))}</td>'
         f'<td>{e(r["was"])}</td></tr>'
-        for r in items[:PAGE_LIMIT]
+        for r in items
     )
     body = (
         f"        {build_campaigns.table_open('New wheels, newest first', 'caption-new')}\n"
@@ -163,7 +183,11 @@ def page(items: list[dict], scanned: set[str]) -> str:
         if items
         else '        <p class="note">No new wheels recorded yet.</p>\n'
     )
-    more = f" The page shows the latest {PAGE_LIMIT}." if len(items) > PAGE_LIMIT else ""
+    more = (
+        f'      <p class="note">Older: {older:,} more {"release" if older == 1 else "releases"} in the '
+        f'<a href="../new.xml">Atom feed</a> and <a href="../data/changes.json">changes.json</a>, which keeps {update_changes.KEEP_DAYS} days.</p>\n'
+        if older else ""
+    )
     summary = "Top PyPI packages that recently gained prebuilt wheels."
     platform_links = " · ".join(
         f'<a href="{e(plat)}.xml">{e(plat)}</a>'
@@ -187,15 +211,14 @@ def page(items: list[dict], scanned: set[str]) -> str:
 <body>
 {build_campaigns.site_header("../", current="new")}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="../">wheelgap tracker</a></p>
     <h1>New wheels</h1>
     <p class="lede">Top packages that recently shipped a prebuilt wheel for a platform where they previously built from source or couldn't install.</p>
   </header>
   <main class="wrap">
     <section>
-      <h2>Latest new wheels</h2>
-      <p class="note">From the nightly comparison of wheelgap coverage scans. Only changes to prebuilt wheels are listed; releases whose wheels were still uploading (gaining wheels within 7 days of losing them) are excluded.{more} Subscribe: <a href="../new.xml">Atom feed</a>. Feeds by platform: {platform_links}.</p>
-{body}    </section>
+      <h2>The last {PAGE_DAYS} days</h2>
+      <p class="note">From the nightly comparison of wheelgap coverage scans. Only changes to prebuilt wheels are listed; releases whose wheels were still uploading (gaining wheels within 7 days of losing them) are excluded. Subscribe: <a href="../new.xml">Atom feed</a>. Feeds by platform: {platform_links}.</p>
+{body}{more}    </section>
   </main>
 {build_campaigns.FOOTER}
 </body>
