@@ -29,9 +29,9 @@ permissions:
 
 env:
   # The wheelgap release that produces the data. Bump it to pick up new targets.
-  WHEELGAP: "wheelgap==0.14.0"
+  WHEELGAP: "wheelgap==0.15.0"
   # The one the optional passes (install trees, releases with wheels, issue trackers) run.
-  WHEELGAP_INSTALL: "wheelgap==0.14.0"
+  WHEELGAP_INSTALL: "wheelgap==0.15.0"
   # The Pyodide releases whose own builds count as `bundled` (--pyodide-lock), one per Python the scan has a
   # pyodide target for. Each is a committed copy of the release's pyodide-lock.json, listed with its URL and
   # sha256 in pyodide/locks.json, so the scan never depends on a CDN and a Pyodide release doesn't change the

@@ -101,7 +101,9 @@ def _poetry_lock() -> str:
 
 
 def _pdm_lock() -> str:
-    out = ['[metadata]\ngroups = ["default"]\nstrategy = ["inherit_metadata"]\n']
+    # A cross-platform lock records the cross_platform strategy, as PDM writes one: since 0.15.0, wheelgap reads a lock
+    # without it (and without [[metadata.targets]]) as locked for one unnamed machine, every cell unknown.
+    out = ['[metadata]\ngroups = ["default"]\nstrategy = ["cross_platform", "inherit_metadata"]\n']
     for (name, version), files in FILES.items():
         out.append(f'[[package]]\nname = "{name}"\nversion = "{version}"\nrequires_python = ">=3.13"')
         if name in MARKERS:

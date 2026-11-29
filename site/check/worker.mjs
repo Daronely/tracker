@@ -10,7 +10,7 @@ import { rawUrl, trimProject, trimReleases, projectNameFromMetadata, metadataFil
 // When this changes, re-read what that release's pypi._fill_json_data, pypi._newest_matching, pypi._sha256,
 // cutoff.before_cutoff and suggest._has_wheel read from PyPI's JSON: trimProject/trimReleases in check-logic.mjs keep
 // only those fields.
-export const WHEELGAP = "wheelgap==0.14.0";
+export const WHEELGAP = "wheelgap==0.15.0";
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_FIX_LOOKUPS = 80;
 const MAX_GAP_WHEELS_BYTES = 4 * 1024 * 1024;
@@ -213,7 +213,9 @@ function configsJson(repo) {
 // reads from disk. So the ones the repo has there (the driver's configs_for) are fetched before the driver reads the
 // file, and kept while it does: returns them, for dropOtherProjects. One that can't be fetched is left out, and the
 // driver, finding it in the repo's list but not on disk, looks nothing of the file up on PyPI. A *.py.lock also needs
-// its sibling script and uv settings: the driver refuses its check if a required one couldn't be fetched.
+// its sibling script and uv settings: the driver refuses its check if a required one couldn't be fetched. A poetry.lock
+// needs the pyproject.toml beside it, for the project's own dependencies: without it, wheelgap 0.15.0 answers unknown
+// for a Poetry 1.x lock's packages that only a direct dependency could install on a target.
 async function fetchConfigs(id, repo, lockfile) {
   const { py, driver } = await ready;
   if (id !== latestCheck) throw new Failure("stale", "superseded by a newer check");

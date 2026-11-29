@@ -556,13 +556,18 @@ def fetched_script_lock(tmp_path, files, *, unread=(), lockfile="jobs/run.py.loc
     # A pyproject without [tool.uv] doesn't stop uv's search for a configuration above it.
     {"jobs/pyproject.toml": '[project]\nname = "demo"\n', "uv.toml": "no-build = true\n"},
 ])
-def test_script_lock_fetches_build_settings_and_reports_the_cli_refusal(tmp_path, files):
+def test_script_lock_fetches_build_settings_and_applies_them_as_the_cli_does(tmp_path, files):
+    # Since 0.15.0, wheelgap applies a script's and the folders' no-build and no-binary settings to its lock, as
+    # `uv run` does (0.14.0 refused the lock). The browser has to fetch them to give the same answer.
     full, browser, listing = fetched_script_lock(tmp_path, files)
-    with pytest.raises(sources.SourceError) as cli:
-        sources.load_file(full / "jobs/run.py.lock")
-    expected = str(cli.value).replace(f"{full}/", "")
+    sources.load_file(full / "jobs/run.py.lock")  # the CLI reads it
+    expected = json.loads(driver.check(str(full), "jobs/run.py.lock", options(), "{}", listing))
     result = json.loads(driver.check(str(browser), "jobs/run.py.lock", options(), "{}", listing))
-    assert result == {"kind": "source", "error": expected}
+    assert "error" not in result, result
+    assert result == expected
+    alone, _, alone_listing = fetched_script_lock(tmp_path / "alone", {})
+    lock_alone = json.loads(driver.check(str(alone), "jobs/run.py.lock", options(), "{}", alone_listing))
+    assert result["rows"] != lock_alone["rows"]  # the settings changed the answer
 
 
 @pytest.mark.parametrize("missing", [
@@ -631,6 +636,107 @@ def test_check_reports_a_lockfile_that_needs_the_index_for_its_missing_files(rep
     (repo / "pixi.lock").write_text("version: 7" + chr(10) + "environments:" + chr(10) + "  default: {}" + chr(10) + "packages: []" + chr(10), encoding="utf-8")
     pixi = json.loads(driver.check(str(repo), "pixi.lock", options(), "{}"))
     assert "error" not in pixi and pixi["rows"] == []
+
+
+# A Poetry 1.x lock (lock-version before 2.1): markers on dependency edges only. click needs colorama on Windows
+# only, and the project depends on both; colorama has only an sdist here. As wheelgap's own #815 test.
+POETRY_1X_LOCK = (
+    '[[package]]\nname = "click"\nversion = "8.1.7"\n'
+    'files = [{ file = "click-8.1.7-py3-none-any.whl" }]\n\n[package.dependencies]\n'
+    'colorama = {version = "*", markers = "platform_system == \\"Windows\\""}\n\n'
+    '[[package]]\nname = "colorama"\nversion = "0.4.6"\nfiles = [{ file = "colorama-0.4.6.tar.gz" }]\n\n'
+    '[metadata]\nlock-version = "2.0"\n'
+)
+POETRY_PYPROJECT = '[tool.poetry.dependencies]\npython = "^3.11"\nclick = "^8.1"\ncolorama = "^0.4"\n'
+
+
+def fetched_poetry_lock(tmp_path, files, lockfile="app/poetry.lock", *, listing=None):
+    """The full checkout and the browser's files: the lock and what configs_for() names, as the worker fetches them
+    (a file the repo doesn't have fails to fetch, so it's left out)."""
+    full, browser = tmp_path / "full", tmp_path / "browser"
+    for root in (full, browser):
+        (root / ".git").mkdir(parents=True)
+    for name, text in {lockfile: POETRY_1X_LOCK, **files}.items():
+        (full / name).parent.mkdir(parents=True, exist_ok=True)
+        (full / name).write_text(text, encoding="utf-8")
+    listing = configs(full) if listing is None else listing
+    for name in [lockfile, *json.loads(driver.configs_for(lockfile, listing))]:
+        if (full / name).is_file():
+            (browser / name).parent.mkdir(parents=True, exist_ok=True)
+            (browser / name).write_bytes((full / name).read_bytes())
+    return full, browser, listing
+
+
+def poetry_options():
+    return options(platforms=["linux-x86_64", "win-amd64"])
+
+
+def test_the_readers_that_read_the_pyproject_beside_the_lock_are_the_pinned_wheelgaps():
+    # When the pin moves, this fails if another reader starts reading its project's dependencies from beside it.
+    import inspect
+
+    readers = {kind for kind, read in sources.READERS.items() if "_project_dependencies(" in inspect.getsource(read)}
+    assert readers == set(driver.SIBLING_PYPROJECT_READERS)
+    assert 'path.parent / "pyproject.toml"' in inspect.getsource(sources.parse_poetry_lock)
+
+
+def test_configs_for_a_poetry_lock_names_the_pyproject_beside_it():
+    listing = json.dumps(["app/pyproject.toml", "pyproject.toml", "uv.toml"])
+    assert json.loads(driver.configs_for("app/poetry.lock", listing)) == ["app/pyproject.toml"]
+    assert json.loads(driver.configs_for("poetry.lock", listing)) == ["pyproject.toml"]  # not the folders' settings
+    assert json.loads(driver.configs_for("other/poetry.lock", listing)) == []  # none beside it
+    # A truncated file list may leave it out: it's asked for anyway, and one that isn't there fails to fetch.
+    assert json.loads(driver.configs_for("app/poetry.lock", "null")) == ["app/pyproject.toml"]
+    # A pdm.lock reads its pyproject.toml only for a selection of groups, which the page doesn't make.
+    assert json.loads(driver.configs_for("app/pdm.lock", listing)) == []
+
+
+@pytest.mark.parametrize("listing", [None, "null"])
+def test_a_poetry_1x_lock_is_checked_with_the_pyproject_beside_it(tmp_path, listing):
+    # Since 0.15.0, wheelgap needs the pyproject.toml beside a Poetry 1.x lock for the project's direct dependencies.
+    # With it, colorama is a direct dependency that Poetry installs on Linux too, from its sdist: a gap there.
+    full, browser, listing = fetched_poetry_lock(tmp_path, {"app/pyproject.toml": POETRY_PYPROJECT}, listing=listing)
+    assert (browser / "app" / "pyproject.toml").is_file()
+    result = json.loads(driver.check(str(browser), "app/poetry.lock", poetry_options(), "{}", listing))
+    assert "error" not in result, result
+    assert result == json.loads(driver.check(str(full), "app/poetry.lock", poetry_options(), "{}", listing))
+    (row,) = result["rows"]
+    assert row["name"] == "colorama" and row["gaps"] == ["3.13 linux-x86_64", "3.13 win-amd64"]
+    assert row["unknown"] == [] and "reason" not in row
+    assert result["configs"] == ["app/pyproject.toml"]
+
+
+def test_a_poetry_1x_lock_without_a_pyproject_says_why_its_cells_are_unknown(tmp_path):
+    # With no pyproject.toml beside the lock, wheelgap can't tell whether colorama is a direct dependency: unknown on
+    # Linux, where no dependency installs it and it has no wheel, and the row says why, as the CLI's unknown_reasons.
+    full, browser, listing = fetched_poetry_lock(tmp_path, {})
+    result = json.loads(driver.check(str(browser), "app/poetry.lock", poetry_options(), "{}", listing))
+    (row,) = result["rows"]
+    assert (row["name"], row["gaps"], row["unknown"]) == ("colorama", ["3.13 win-amd64"], ["3.13 linux-x86_64"])
+    assert "the pyproject.toml beside the lock is needed to tell" in row["reason"]
+    assert "(there is no pyproject.toml beside poetry.lock)" in row["reason"]
+    assert str(browser) not in row["reason"]
+    # The Python API's answer for the same lock in a checkout.
+    import wheelgap
+
+    lin, win = wheelgap.make_targets(["3.13"], ["linux-x86_64", "win-amd64"])
+    (api_row,) = [r for r in wheelgap.check_lockfile(full / "app" / "poetry.lock", [lin, win]) if r.name == "colorama"]
+    assert row["reason"] == api_row.unknown_reasons[lin].replace(f"{full}/", "")
+
+
+def test_a_pdm_lock_locked_for_one_machine_says_why_its_cells_are_unknown(tmp_path):
+    # Since 0.15.0, a pdm.lock without the cross_platform strategy or [[metadata.targets]] was locked for one machine
+    # it doesn't name: every cell is unknown, and each row says why.
+    (tmp_path / "pdm.lock").write_text(
+        '[metadata]\ngroups = ["default"]\nstrategy = ["inherit_metadata"]\n\n'
+        '[[package]]\nname = "fastlib"\nversion = "2.0.0"\nrequires_python = ">=3.13"\n'
+        'files = [{file = "fastlib-2.0.0.tar.gz", hash = "sha256:00"}]\n',
+        encoding="utf-8",
+    )
+    result = json.loads(driver.check(str(tmp_path), "pdm.lock", options(), "{}", "[]"))
+    (row,) = result["rows"]
+    assert row["gaps"] == [] and len(row["unknown"]) == 3
+    assert row["reason"] == "pdm.lock was locked for a single machine and does not record which one; target coverage is unknown"
 
 
 def wheel(name, requires_python=None):
@@ -938,7 +1044,6 @@ def test_pytorch_extra_index_checks_pypi_packages_and_marks_torch_unknown(tmp_pa
         "--no-i\n",
         "-rcorp.txt\n",
         "--requirem corp.txt\n",
-        "-c https://corp.example/constraints.txt\n",
         "--extra-index-url https://pypi.example.org/simple\n",  # another host
         "--extra-index-url https://download.pytorch.org.evil.example/whl\n",
         "--extra-index-url https://download.pytorch.org:8443/whl/cu128\n",
@@ -955,6 +1060,21 @@ def test_any_index_option_but_a_whole_pytorch_line_keeps_the_file_private(tmp_pa
     r = json.loads(driver.check(str(tmp_path), "requirements.txt", options(), "{}", NO_CONFIGS))
     assert "error" not in r, r
     assert "purewheel" in r["private"] and r["extra_indexes"] == []
+
+
+def test_a_constraints_file_by_url_is_an_input_error(tmp_path):
+    # Since 0.15.0, wheelgap refuses a -c given by URL (pip would apply its pins, which wheelgap doesn't download)
+    # rather than checking the packages it constrains at their newest release. The page says what the CLI says.
+    (tmp_path / "requirements.txt").write_text(
+        TORCH_LINE + "-c https://corp.example/constraints.txt\npurewheel==3.1\n", encoding="utf-8"
+    )
+    with pytest.raises(sources.SourceError) as cli:
+        sources.load_file(tmp_path / "requirements.txt")
+    expected = str(cli.value).replace(f"{tmp_path}/", "")
+    assert json.loads(driver.needs(str(tmp_path), "requirements.txt", NO_CONFIGS)) == {"error": expected, "kind": "source"}
+    r = json.loads(driver.check(str(tmp_path), "requirements.txt", options(), "{}", NO_CONFIGS))
+    assert r == {"error": expected, "kind": "source"}
+    assert "constraints file by URL" in r["error"]
 
 
 @pytest.mark.parametrize(
@@ -1095,8 +1215,16 @@ def test_every_index_setting_wheelgap_reads_nearby_keeps_the_file_private(tmp_pa
     assert json.loads(driver.needs(str(tmp_path), f"app/{lockfile}", configs(tmp_path)))["total"] == 1
     # ...and with the setting in the repo's root, above it, it isn't.
     (tmp_path / name).write_text(text, encoding="utf-8")
-    assert sources.load_file(tmp_path / "app" / lockfile).pypi_only is False
     assert name in json.loads(driver.configs_for(f"app/{lockfile}", configs(tmp_path)))  # (a pyproject.toml: itself too)
+    if lockfile == "pyproject.toml" and text == "[tool.uv\n":
+        # Since 0.15.0, a first pyproject.toml above a project that doesn't parse stops wheelgap, as it stops uv sync:
+        # the page, which fetched it, says what the CLI says.
+        with pytest.raises(sources.SourceError) as cli:
+            sources.load_file(tmp_path / "app" / lockfile)
+        r = json.loads(driver.check(str(tmp_path), f"app/{lockfile}", options(), "{}", configs(tmp_path)))
+        assert r == {"error": str(cli.value).replace(f"{tmp_path}/", ""), "kind": "source", "project": True}
+        return
+    assert sources.load_file(tmp_path / "app" / lockfile).pypi_only is False
     assert kept_private(tmp_path, f"app/{lockfile}", configs(tmp_path))["private"] == ["corp-secret-lib"]
 
 
@@ -1256,8 +1384,13 @@ def test_pyproject_with_other_sources_reports_every_private_dependency(tmp_path,
     )
     assert json.loads(driver.needs(str(tmp_path), "pyproject.toml", configs(tmp_path)))["lookups"] == []
     r = json.loads(driver.check(str(tmp_path), "pyproject.toml", options(), "{}", configs(tmp_path)))
-    assert (r["listed"], r["packages"], r["private_count"]) == (3, 0, 3)
-    assert r["private"] == r["skipped"] == ["fastapi", "mylib", "numpy"]
+    if "workspace" in settings:
+        # Since 0.15.0, wheelgap follows [tool.uv.sources]: a workspace source is skipped as one, not kept private.
+        assert (r["listed"], r["packages"], r["private_count"]) == (3, 0, 2)
+        assert r["private"] == ["fastapi", "numpy"] and r["skipped"] == ["fastapi", "mylib", "numpy"]
+    else:
+        assert (r["listed"], r["packages"], r["private_count"]) == (3, 0, 3)
+        assert r["private"] == r["skipped"] == ["fastapi", "mylib", "numpy"]
     assert r["looked_up"] is True and r["rows"] == []
 
 
@@ -1272,7 +1405,9 @@ demo = { workspace = true }
     )
     assert json.loads(driver.needs(str(tmp_path), "pyproject.toml", configs(tmp_path)))["lookups"] == []
     r = json.loads(driver.check(str(tmp_path), "pyproject.toml", options(), "{}", configs(tmp_path)))
-    assert (r["listed"], r["packages"], r["private_count"]) == (2, 0, 2)
+    # Since 0.15.0, a name required under different markers is one entry per line plus one for a target none of
+    # them answers (sources._marker_group): three entries, each private.
+    assert (r["listed"], r["packages"], r["private_count"]) == (3, 0, 3)
     assert r["private"] == r["skipped"] == ["numpy"]
 
 
@@ -1795,10 +1930,14 @@ def test_pytorch_pypi_fixes_dont_override_a_same_named_direct_reference(tmp_path
         TORCH_LINE + "pyyaml==6.0.3\npyyaml @ https://example.invalid/pyyaml-6.0.3-py3-none-any.whl\n",
         encoding="utf-8",
     )
+    # Since 0.15.0, the two lines are one requirement, as pip installs them: the direct reference, skipped as a URL.
+    # So nothing is looked up on PyPI and no row can be offered a PyPI release as its fix.
+    assert json.loads(driver.needs(str(tmp_path), "requirements.txt", NO_CONFIGS)) == {"lookups": [], "total": 0}
     result = json.loads(driver.check(
         str(tmp_path), "requirements.txt", options(),
         json.dumps({"pyyaml==6.0.3": {"urls": [{"filename": "pyyaml-6.0.3.tar.gz"}]}}), NO_CONFIGS,
     ))
-    assert result["rows"] and all(not row["lookup"] for row in result["rows"])
+    assert (result["listed"], result["skipped"], result["rows"]) == (1, ["pyyaml"], [])
+    assert all(not row["lookup"] for row in result["rows"])
     releases = {"pyyaml": {"6.0.4": [wheel("pyyaml-6.0.4-py3-none-any.whl")]}}
     assert json.loads(driver.fixes(json.dumps(releases), json.dumps(result["rows"]))) == {}

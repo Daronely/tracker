@@ -58,6 +58,11 @@ MAX_DOCKERFILES = 40
 # or conda environment file, but their readers read them too.)
 CONFIG_NAMES = ("uv.toml", "pyproject.toml", "pdm.toml")
 NEARBY_CONFIG_READERS = ("requirements", "pyproject", "pipfile", "script", "conda-env")
+# The readers that read the pyproject.toml beside the lockfile for the project's own dependencies. A Poetry 1.x
+# poetry.lock (lock-version before 2.1) records markers on dependency edges only, so wheelgap walks the graph from
+# the dependencies that pyproject.toml declares; without it, a package no dependency installs on a target, with no
+# wheel there, is `unknown` (sources.parse_poetry_lock, since 0.15.0). So the worker fetches it too (configs_for).
+SIBLING_PYPROJECT_READERS = ("poetry",)
 
 # Union of 56 public PyTorch channel indexes, retrieved 2026-11-25.
 # Regenerate with: python3 scripts/pytorch_projects.py (see README for scope and exclusions).
@@ -390,7 +395,7 @@ def plan(paths_json: str) -> str:
                 and not any(f.startswith(".") or f in ("node_modules", "site-packages", "__pycache__") for f in pp.parts[:-1])
             ),
             # Every installer settings file, and the sibling scripts of *.py.lock files: configs_for() picks the
-            # ones a check reads. The scripts' inline [tool.uv] settings can make wheelgap refuse their locks.
+            # ones a check reads. The scripts' inline [tool.uv] settings change what wheelgap reads from their locks.
             # Settings names in any case: on a case-insensitive disk (macOS, Windows) wheelgap reads Pyproject.toml too.
             "configs": sorted(p for p in paths if PurePosixPath(p).name.lower() in CONFIG_NAMES or p in scripts),
         }
@@ -452,11 +457,24 @@ def _configs_listing(configs_json: str | None) -> list[str] | None:
     return None
 
 
+def _reads_sibling_pyproject(path: str) -> bool:
+    """Whether wheelgap's reader for `path` reads the pyproject.toml beside it (SIBLING_PYPROJECT_READERS)."""
+    try:
+        return file_kind(Path(path)) in SIBLING_PYPROJECT_READERS
+    except SourceError:
+        return False
+
+
 def configs_for(path: str, configs_json: str | None) -> str:
     """The settings files the worker fetches before `path` is checked, from plan()'s `configs`. A *.py.lock also
-    needs its sibling script and the uv settings beside or above it: unlike the other offline locks, these can
-    make wheelgap refuse it. Empty for a reader that needs none, or when the repo's list isn't known."""
+    needs its sibling script and the uv settings beside or above it: unlike the other offline locks, these change
+    what wheelgap reads from it. A poetry.lock needs the pyproject.toml beside it for the project's dependencies
+    (SIBLING_PYPROJECT_READERS): it's asked for even when the repo's list isn't known, since one that isn't there
+    just fails to fetch. Empty for a reader that needs none, or when the repo's list isn't known."""
     configs = _configs_listing(configs_json)
+    if _reads_sibling_pyproject(path):
+        sibling = str(PurePosixPath(path).parent / "pyproject.toml").removeprefix("./")
+        return json.dumps([sibling] if configs is None or sibling in configs else [])
     if configs is None:
         return json.dumps([])
     if path.endswith(".py.lock"):
@@ -471,8 +489,8 @@ def configs_for(path: str, configs_json: str | None) -> str:
 def _require_script_configs(root: str, path: str, configs_json: str | None) -> None:
     """Don't accept a script lock if files the CLI might read were lost on the way to the browser. A valid uv.toml
     takes precedence over its pyproject.toml, and the nearest uv configuration stops the ancestor search, just as
-    sources._uv_config does. Failed fetches of files it shadows don't matter. load_file applies the settings and
-    reports wheelgap's refusal; this only checks that it has the files needed to do so."""
+    sources._uv_config does. Failed fetches of files it shadows don't matter. load_file applies the settings and raises
+    any error they cause; this only checks that it has the files needed to do so."""
     if not path.endswith(".py.lock"):
         return
     configs = _configs_listing(configs_json)
@@ -789,7 +807,7 @@ def check(
     configs: as for needs(). The result's `configs` are the settings files (or a script lock's sibling script) read;
     `configs_unread` are ones the repo has that couldn't be fetched, and `configs_unknown` says the repo's list
     wasn't known: either keeps every package of a lookups file off pypi.org. A script lock whose required settings
-    couldn't be fetched returns a source error instead, since they may make wheelgap refuse the entire check.
+    couldn't be fetched returns a source error instead, since they may change the entire answer.
 
     workflow_config_json: the sibling pyproject.toml's text as JSON, "" when it doesn't exist, or null when it
     couldn't be read. This only determines `config_index_url` for the workflow; it applies no installer settings.
@@ -841,7 +859,13 @@ def check(
         # lookups with urllib. A package no target installs (its marker rules it out everywhere) isn't a row.
         check_rows = [r for r in api.check([source], targets) if r.needed]
         results = [
-            api.Result(name=r.package.name, version=r.package.version, statuses=dict(r.results)) for r in check_rows
+            api.Result(
+                name=r.package.name,
+                version=r.package.version,
+                statuses=dict(r.results),
+                unknown_reasons=dict(r.unknown_reasons),
+            )
+            for r in check_rows
         ]
         outside: set[str] = set()
     else:
@@ -859,7 +883,7 @@ def check(
                 t.label(True): "the lock's environments don't say whether this target is covered"
                 for t in undecided if t.python not in outside
             }
-            # 0.14.0 refuses the entire check if any target is outside or undecided. Keep those targets in the
+            # 0.14.0 refused the entire check if any target is outside or undecided. Keep those targets in the
             # page's result, but pass only covered targets to the library so the remaining ones are checked.
             checked_targets = [t for t in targets if t not in excluded and t not in undecided]
             if checked_targets:
@@ -914,8 +938,14 @@ def check(
                 "keep": keep,
                 "lookup": lookup,
             }
+            # Why a cell is unknown when no lookup failed (Result.unknown_reasons, since 0.15.0): a Poetry 1.x lock read
+            # without the pyproject.toml beside it, or a pdm.lock locked for one machine. The page shows it in the fix
+            # column of a row with no gap.
+            why = [r.unknown_reasons[t] for t in counted if t.label(True) in unknown and t in r.unknown_reasons]
             if host := extra_pkg_hosts.get(canonicalize_name(r.name)):
                 row_entry["reason"] = f"may be installed from {host}, which this page doesn't read"
+            elif why:
+                row_entry["reason"] = why[0].replace(f"{root}/", "")
             rows.append(row_entry)
     return json.dumps(
         {

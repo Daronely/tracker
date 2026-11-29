@@ -65,7 +65,7 @@ const pickFields = (value, fields) => isObject(value)
   ? Object.fromEntries(fields.filter((key) => Object.hasOwn(value, key)).map((key) => [key, value[key]]))
   : value;
 
-// wheelgap 0.14.0: pypi._files/_supports_python/_fill_json_data and suggest._has_wheel read these file fields, and
+// wheelgap 0.15.0 (as 0.14.0): pypi._files/_supports_python/_fill_json_data and suggest._has_wheel read these file fields, and
 // two more for a requirement with --hash options (pypi._sha256: digests.sha256) and under a uv exclude-newer
 // (cutoff.before_cutoff: upload_time_iso_8601). Preserve malformed lists/entries and absent fields: normalising them to
 // [] could turn "unknown" into a gap. Only a digests object's sha256 is kept; anything else there stays as it is.
