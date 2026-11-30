@@ -148,6 +148,7 @@ REPO_OVERRIDES = {
     "pylance": ("lance-format/lance", "python"),  # python/pyproject.toml: name = "pylance"
     "osqp": ("osqp/osqp-python", "."),  # pyproject.toml: name = "osqp"
     "openai-harmony": ("openai/harmony", "."),  # pyproject.toml: name = "openai-harmony"
+    "sqlite-vec": ("asg017/sqlite-vec", "."),  # release.yaml: twine upload .sqlite-dist/pip/*
 }
 # Wheel indexes besides PyPI that the tracker already knows serve these projects (site/check/driver.py's snapshot).
 PYTORCH_INDEX = "https://download.pytorch.org/whl/cpu/"
@@ -679,7 +680,7 @@ def fetch_one(
     return bundle
 
 
-RELATED_TITLE = re.compile(r"(?i)\bwin(dows)?\b|win[_-]?arm|winarm")
+RELATED_TITLE = re.compile(r"(?i)\bwin(dows?)?\b|win[_-]?arm|winarm")  # "Window ARM64" too (dbt-extractor#142)
 ARM_TITLE = re.compile(r"(?i)arm64|aarch64|\barm\b|windows-11-arm")
 # Free-threading in a title or body: the words, nogil, 3.13t/3.14t, cp313t/cp314t, or Py_GIL_DISABLED.
 FT_TEXT = re.compile(

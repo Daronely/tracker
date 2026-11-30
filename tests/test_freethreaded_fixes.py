@@ -243,6 +243,17 @@ class RelatedTests(unittest.TestCase):
         self.assertTrue(any("#11 isn't counted: a bot's sync" in n for n in record["notes"]))
         self.assertTrue(any("about free-threading was closed without merging (#14)" in n for n in record["notes"]))
 
+    def test_windows_on_arm_titles_take_the_singular(self):
+        items = [
+            self.item(20, "Add CI support for building and releasing Window ARM64 wheels"),  # dbt-extractor#142
+            self.item(21, "Faster windowing on arm"),
+            self.item(22, "Windows ARM64 wheels"),
+        ]
+        fetcher = self.Fetcher(items, {})
+        fetcher.get = lambda url, accept="application/json": (200, json.dumps({"items": items}))  # the one ARM query
+        found = fixes.related(fetcher, "owner/repo")
+        self.assertEqual(sorted(r["number"] for r in found), [20, 22])
+
     def test_a_failed_search_fails_the_package(self):
         class Down:
             def get(self, url, accept="application/json"):
