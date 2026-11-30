@@ -250,7 +250,9 @@ class RelatedTests(unittest.TestCase):
             self.item(22, "Windows ARM64 wheels"),
         ]
         fetcher = self.Fetcher(items, {})
-        fetcher.get = lambda url, accept="application/json": (200, json.dumps({"items": items}))  # the one ARM query
+        fetcher.get = lambda url, accept="application/json": (  # the one ARM query, then each PR's files (none)
+            200, json.dumps({"items": items} if "/search/issues" in url else [])
+        )
         found = fixes.related(fetcher, "owner/repo")
         self.assertEqual(sorted(r["number"] for r in found), [20, 22])
 

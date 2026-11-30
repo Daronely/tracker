@@ -148,7 +148,6 @@ REPO_OVERRIDES = {
     "pylance": ("lance-format/lance", "python"),  # python/pyproject.toml: name = "pylance"
     "osqp": ("osqp/osqp-python", "."),  # pyproject.toml: name = "osqp"
     "openai-harmony": ("openai/harmony", "."),  # pyproject.toml: name = "openai-harmony"
-    "sqlite-vec": ("asg017/sqlite-vec", "."),  # release.yaml: twine upload .sqlite-dist/pip/*
 }
 # Wheel indexes besides PyPI that the tracker already knows serve these projects (site/check/driver.py's snapshot).
 PYTORCH_INDEX = "https://download.pytorch.org/whl/cpu/"
