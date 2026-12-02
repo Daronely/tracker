@@ -338,7 +338,8 @@ jobs:
             echo "::warning::build_windows_arm failed, so the Windows on ARM fixes page isn't published this time"
           fi
           # Extra page, from this scan's data/coverage.json: how many top packages build from source at install, per
-          # target. A malformed file warns and leaves it out.
+          # target. Before the platform pages, whose index links it only if it was built: a malformed file warns and
+          # leaves it out.
           if ! python3 scripts/build_install_builds.py data/coverage.json _site; then
             echo "::warning::build_install_builds failed, so the Install-time builds page isn't published this time"
           fi

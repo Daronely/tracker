@@ -31,17 +31,8 @@ TITLE = f"{NAME}: the top Python packages that run their own build code when you
 # The target the package list is for: the most common one people deploy to.
 MAIN = "3.14 linux-x86_64"
 MAIN_SHOWN = "Python 3.14 on Linux x86_64"
-# Rows and columns of the summary table, in the order the scan's own pages use.
-PLATFORM_NAMES = {
-    "linux-x86_64": "Linux x86_64",
-    "linux-aarch64": "Linux ARM64",
-    "musl-x86_64": "Alpine (musl) x86_64",
-    "musl-aarch64": "Alpine (musl) ARM64",
-    "macos-arm64": "macOS ARM64",
-    "macos-x86_64": "macOS x86_64",
-    "win-amd64": "Windows x64",
-    "win-arm64": "Windows on ARM",
-}
+# Rows of the summary table, named as the package pages name them; Pyodide can't build from source.
+PLATFORM_NAMES = {k: v for k, v in build_pages.PLATFORM_NAMES.items() if k != "pyodide"}
 LIMITS = 50  # packages listed for MAIN
 
 
@@ -52,8 +43,10 @@ def check(data: object) -> list[str]:
     problems = []
     targets = data.get("targets")
     packages = data.get("packages")
-    if not isinstance(targets, list) or not all(isinstance(t, dict) and isinstance(t.get("label"), str) for t in targets):
-        problems.append("targets isn't a list of targets with labels")
+    if not isinstance(targets, list) or not all(
+        isinstance(t, dict) and all(isinstance(t.get(k), str) for k in ("label", "python", "platform")) for t in targets
+    ):
+        problems.append("targets isn't a list of targets with labels, Pythons and platforms")
     if not isinstance(packages, list):
         problems.append("packages isn't a list")
     elif isinstance(targets, list):
@@ -157,10 +150,10 @@ def page(data: dict, page_names: set[str]) -> str:
     places = [
         f"{built[label]:,} {words}"
         for label, words in (
-            (MAIN, "still do that on Python 3.14 on ordinary Linux"),
-            ("3.14 musl-x86_64", "on Alpine"),
-            ("3.14 win-arm64", "on Windows on ARM"),
-            ("3.15t linux-x86_64", "on free-threaded Python 3.15"),
+            (MAIN, "do that on Python 3.14 on Linux x86_64"),
+            ("3.14 musl-x86_64", "on Python 3.14 on Alpine x86_64"),
+            ("3.14 win-arm64", "on Python 3.14 on Windows ARM64"),
+            ("3.15t linux-x86_64", "on free-threaded Python 3.15 on Linux x86_64"),
         )
         if label in built
     ]
@@ -189,7 +182,7 @@ def page(data: dict, page_names: set[str]) -> str:
         + f'<section aria-labelledby="packages"><h2 id="packages">On {e(MAIN_SHOWN)}</h2>'
         + f"<p>The {min(len(main), LIMITS):,} most downloaded of the {len(main):,} packages that build from source "
         "there, and on how many of the targets above each does.</p>"
-        + _list(main, page_names, data)
+        + build_platform_pages.rows_fold(_list(main, page_names, data), min(len(main), LIMITS))
         + "</section>"
         + '<section aria-labelledby="method"><h2 id="method">What this counts</h2>'
         "<p>Each package's latest release on PyPI, checked the way pip and uv pick files, for each Python and "

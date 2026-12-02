@@ -47,8 +47,8 @@ class InstallBuildsPage(unittest.TestCase):
     def test_page_says_the_numbers_and_escapes_names(self):
         out = page_mod.page(DATA, {"everywhere"})
         self.assertIn(
-            "Of PyPI&#x27;s 5 most downloaded packages, 2 still do that on Python 3.14 on ordinary Linux and 2 on "
-            "Alpine.</p>",
+            "Of PyPI&#x27;s 5 most downloaded packages, 2 do that on Python 3.14 on Linux x86_64 and 2 on Python "
+            "3.14 on Alpine x86_64.</p>",
             out,
         )
         self.assertIn('<a href="../../p/everywhere/">everywhere</a>', out)
@@ -73,6 +73,16 @@ class InstallBuildsPage(unittest.TestCase):
             self.assertEqual(path, site / "platforms" / "install-builds" / "index.html")
             self.assertIn(page_mod.URL, (site / "sitemap.xml").read_text(encoding="utf-8"))
             self.assertTrue(re.search(r"<title>Install-time builds", path.read_text(encoding="utf-8")))
+
+    def test_the_platforms_index_links_it_once_built(self):
+        from scripts import build_platform_pages
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertNotIn("install-builds/", build_platform_pages._history_link(out))
+            (out / "install-builds").mkdir()
+            (out / "install-builds" / "index.html").write_text("", encoding="utf-8")
+            self.assertIn('<a href="install-builds/">Install-time builds</a>', build_platform_pages._history_link(out))
 
     def test_check_refuses_other_shapes(self):
         self.assertEqual(page_mod.check([]), ["not a JSON object"])

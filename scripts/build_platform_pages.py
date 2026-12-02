@@ -328,7 +328,8 @@ def _index_table(rows: list) -> str:
 
 def _history_link(out: Path) -> str:
     """The index's links to the Platform history page (build_platform_history.py), the Windows on ARM fixes page
-    (build_windows_arm.py) and the free-threaded page (build_free_threaded.py), which the publish step runs first,
+    (build_windows_arm.py), the free-threaded page (build_free_threaded.py) and the Install-time builds page
+    (build_install_builds.py), which the publish step runs first,
     each only once it exists, so a failed build of one can't leave a dead link."""
     links = ""
     if (out / "history" / "index.html").is_file():
@@ -346,6 +347,11 @@ def _history_link(out: Path) -> str:
             '<p><a href="free-threaded/">Free-threaded Python: where the top packages stand</a>: top packages that ship '
             "CPython 3.14 wheels but not free-threaded 3.14t ones, how each builds them, the change that adds cp314t, "
             "and whether importing it keeps the GIL off.</p>"
+        )
+    if (out / "install-builds" / "index.html").is_file():
+        links += (
+            '<p><a href="install-builds/">Install-time builds</a>: how many top packages pip and uv build from source '
+            "when installing, running the package's own build code, on each platform and Python.</p>"
         )
     return links
 
