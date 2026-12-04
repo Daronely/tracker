@@ -34,7 +34,7 @@ ROOT = "../"
 TITLE = "Failed building wheel? Which PyPI packages build from source on your platform"
 # The native platforms, in the package pages' order. Pyodide is left out: nobody's pip builds there.
 PLATFORM_NAMES = {k: v for k, v in build_pages.PLATFORM_NAMES.items() if k != "pyodide"}
-COMMAND = "pip install -r requirements.txt 2>&1 | uvx wheelgap --from-log -"
+COMMAND = "pip install -r requirements.txt 2>&1 | uvx wheelgap --from-log - -p 3.14 -t linux-x86_64"
 
 
 def regular(target: dict) -> bool:
@@ -309,8 +309,9 @@ def page(data: dict, page_names: set[str]) -> str:
         "<p><strong>Which dependency failed?</strong> In a whole install the failing package is often one you never "
         "asked for. Pipe pip's output to wheelgap and it names the dependency and the release with a wheel:</p>"
         f"<p><code>{e(COMMAND)}</code></p>"
-        "<p>It reads the Python and platform from the log (on Linux, the platform of the machine it runs on); add "
-        "<code>-p</code> and <code>-t</code> to name them. "
+        "<p>Set <code>-p</code> and <code>-t</code> to the Python and platform the install ran on, such as "
+        "<code>-t linux-aarch64</code>, <code>musl-x86_64</code> for Alpine, <code>macos-arm64</code> or "
+        "<code>win-arm64</code>. "
         '<a href="/wheelgap/cli/">How it works <span aria-hidden="true">→</span></a></p>'
         "</aside></section>"
     )
