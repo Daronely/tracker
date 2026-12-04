@@ -187,6 +187,7 @@ curl -sfL --max-time 60 -o _site/data/gap-wheels.json https://wheelgap.github.io
 curl -sfL --max-time 60 -o _site/data/status.json https://wheelgap.github.io/wheels/data/status.json \
   || echo "::warning::couldn't download status.json from wheelgap.github.io/wheels"
 python3 scripts/build_pages.py data/coverage.json _site notes _site/data/gap-wheels.json _site/data/status.json
+python3 scripts/build_failed_building_wheel.py data/coverage.json _site
 python3 scripts/build_campaigns.py data/coverage.json data/history.json data/changes.json campaigns.toml _site
 python3 scripts/build_blockers.py data/coverage.json _site/data/blockers.json
 python3 scripts/build_free_threaded.py data/upstream-fixes-freethreaded.json data/builds.json data/coverage.json _site --proofs data/upstream-proofs.json

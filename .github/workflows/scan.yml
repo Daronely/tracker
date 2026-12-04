@@ -379,6 +379,11 @@ jobs:
           if ! python3 scripts/build_api.py _site; then
             echo "::warning::couldn't build the Data API page"
           fi
+          # The "Failed building wheel?" hub, from this scan's data/coverage.json (no network). Unguarded, like the
+          # campaign pages: every package page with a "Why the install fails" section links back to it, so if it
+          # can't be built the deploy stops rather than publish those links dead. Before the Install-time builds page,
+          # which links it only if it was built.
+          python3 scripts/build_failed_building_wheel.py data/coverage.json _site
           python3 scripts/build_campaigns.py data/coverage.json data/history.json data/changes.json campaigns.toml _site
           # Extra home-page card and platform-page section: if it fails, the card says the list isn't available and
           # the platform pages leave the section out (they warn about the missing file) rather than stopping the deploy.

@@ -305,13 +305,32 @@ def gap_platforms(package: dict, targets: list[dict], statuses: tuple[str, ...] 
     return [pl for pl in PLATFORM_NAMES if pl in found]
 
 
+# The "Failed building wheel?" hub (build_failed_building_wheel.py), from a package page. The publish step builds it
+# from the same coverage.json, right after these pages, and stops if it can't, so the link is never dead.
+HUB = "../../failed-building-wheel/"
+
+
+def hub_line(platforms: list[str], *, builds: bool) -> str:
+    """The answer's link back to the hub's list for each platform in `platforms` where the package has the page's error
+    (the hub's anchors: the platform for building from source, missing-<platform> for no distribution)."""
+    if not platforms:
+        return ""
+    e = html.escape
+    anchor = "" if builds else "missing-"
+    links = join_names([f'<a href="{HUB}#{anchor}{e(pl)}">{e(PLATFORM_NAMES[pl])}</a>' for pl in platforms])
+    what = "build from source" if builds else "have no matching distribution"
+    return f"      <p>All the top packages that {what} on {links}.</p>\n"
+
+
 def answer_html(
-    name: str, version: str, python: str, example: str, platforms: list[str], *, builds: bool
+    name: str, version: str, python: str, example: str, platforms: list[str], *, builds: bool,
+    hub: list[str] | None = None,
 ) -> tuple[str, str]:
     """The short answer for someone who arrived with the install's error ("Failed building wheel for NAME", or pip's
     "No matching distribution found" where there's no sdist to build): why it happens, where it does for this package
     (`platforms`, on a regular Python), the ways out, and a command for `python` on `example`, a platform where that
-    Python has the error."""
+    Python has the error. hub: the platforms whose list on the "Failed building wheel?" hub the answer links (those
+    where a regular Python has the page's error)."""
     e = html.escape
     where = ", ".join(PLATFORM_NAMES[pl] for pl in platforms)
     if builds:
@@ -351,6 +370,7 @@ def answer_html(
         f"      <p>{ways}</p>\n"
         f"      <p>{e(tool_intro)}</p>\n"
         f"      <pre><code>{e(command)}</code></pre>\n"
+        f"{hub_line(hub or [], builds=builds)}"
         "    </section>\n"
     )
     error = "Failed building wheel for" if builds else "No matching distribution found for"
@@ -754,7 +774,8 @@ def page(
         example_python = preferred if preferred in pythons else max(pythons, key=install_results.python_key)
         example_platform = next(pl for pl in PLATFORM_NAMES if (example_python, pl) in kind)
         where = [pl for pl in PLATFORM_NAMES if any(p == pl for _, p, _ in cells)]
-        answer, faq = answer_html(name, version, example_python, example_platform, where, builds=builds)
+        hub = [pl for pl in PLATFORM_NAMES if any(p == pl for _, p in kind)]
+        answer, faq = answer_html(name, version, example_python, example_platform, where, builds=builds, hub=hub)
     campaign_links = []
     for status, campaign in campaigns or []:
         link = f'<a href="../../campaigns/{e(campaign["id"])}/">{e(campaign["title"])}</a>'

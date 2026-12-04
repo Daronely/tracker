@@ -5,7 +5,8 @@ platform, and which ones on the most common target.
     python3 scripts/build_install_builds.py data/coverage.json _site
 
 Writes <site>/platforms/install-builds/index.html and adds it to <site>/sitemap.xml, so run it after build_pages.py, which
-writes the sitemap, and after build_lockdown_page.py, whose page it links once it's built. Plain HTML, no JavaScript, under the site's usual CSP; every value from the file is escaped. A
+writes the sitemap, and after build_lockdown_page.py and build_failed_building_wheel.py, whose pages it links once
+they're built. Plain HTML, no JavaScript, under the site's usual CSP; every value from the file is escaped. A
 file of another shape stops with an error, so the publish step can warn and leave the page out.
 """
 
@@ -141,8 +142,9 @@ def _floors(data: dict) -> str:
     return f"glibc {t.get('glibc')}, musl {t.get('musl')}, macOS {t.get('macos')}"
 
 
-def page(data: dict, page_names: set[str], lockdown: bool = False) -> str:
-    """lockdown: whether the Lockdown page (build_lockdown_page.py) is in the site, so the page links it."""
+def page(data: dict, page_names: set[str], lockdown: bool = False, hub: bool = False) -> str:
+    """lockdown: whether the Lockdown page (build_lockdown_page.py) is in the site, so the page links it. hub: the same
+    for the "Failed building wheel?" hub (build_failed_building_wheel.py)."""
     e = html.escape
     built = counts(data)
     total = len(data["packages"])
@@ -190,6 +192,12 @@ def page(data: dict, page_names: set[str], lockdown: bool = False) -> str:
         + f"<p>The {min(len(main), LIMITS):,} most downloaded of the {len(main):,} packages that build from source "
         "there, and on how many of the targets above each does.</p>"
         + build_platform_pages.rows_fold(_list(main, page_names, data), min(len(main), LIMITS))
+        + (
+            f'<p>Every package that builds from source, on each platform, with the release that has a wheel: '
+            f'<a href="{ROOT}failed-building-wheel/">Failed building wheel?</a></p>'
+            if hub
+            else ""
+        )
         + "</section>"
         + '<section aria-labelledby="method"><h2 id="method">What this counts</h2>'
         "<p>Each package's latest release on PyPI, checked the way pip and uv pick files, for each Python and "
@@ -220,7 +228,8 @@ def build(coverage_path: Path, site: Path) -> Path:
     path = out / "index.html"
     # The Lockdown page is built first (scan.yml); linked only once it's there, so a failed build leaves no dead link.
     lockdown = (site / "lockdown" / "index.html").is_file()
-    path.write_text(page(data, page_names, lockdown), encoding="utf-8")
+    hub = (site / "failed-building-wheel" / "index.html").is_file()
+    path.write_text(page(data, page_names, lockdown, hub), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 
