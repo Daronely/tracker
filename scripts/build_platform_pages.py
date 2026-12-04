@@ -6,6 +6,8 @@
 Runs after the package and campaign pages so all platform URLs can be added to the same sitemap.
 With --history, each platform page also says how its share has moved over time (#169).
 With --blockers (build_blockers.py's output), each also lists the packages blocking the most installs (#183).
+Each native platform's page links its section of the "Failed building wheel?" hub once build_failed_building_wheel.py
+has built it.
 """
 
 from __future__ import annotations
@@ -433,8 +435,17 @@ def build(
             extras += '<p><a href="../../#lab-section">See build lab results</a> for this platform.</p>'
 
         title = f"Python {python} packages without {friendly} wheels"
+        # The "Failed building wheel?" hub's section for this platform (build_failed_building_wheel.py, which the
+        # publish step runs first), once it's built. Pyodide has none: nobody's pip builds there.
+        hub = (
+            f"<p>Failed building wheel on {e(friendly)}? "
+            f'<a href="../../failed-building-wheel/#{e(platform)}">Every top package that builds from source here, '
+            "and the fix</a></p>"
+            if platform != "pyodide" and (site / "failed-building-wheel" / "index.html").is_file()
+            else ""
+        )
         content = (
-            f"<section><h2>Most-wanted wheels for Python {e(python)}</h2>{table}{extras}"
+            f"{hub}<section><h2>Most-wanted wheels for Python {e(python)}</h2>{table}{extras}"
             '<p><a href="../../">Search every package</a></p></section>'
         )
         # Whole-tree installs are only checked for some Pythons: the newest one with an entry for this platform.

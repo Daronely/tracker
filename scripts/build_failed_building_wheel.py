@@ -1,7 +1,9 @@
 """Publish the "Failed building wheel?" hub from the nightly scan (data/coverage.json): for each platform, the top
 packages pip builds from source there on a regular Python (the ones whose package page is titled "Failed building
 wheel for NAME?"), and those with no wheel and no source (titled "No matching distribution found for NAME?"), each
-linking its package page, with the release that has a wheel where the scan found one.
+linking its package page, with the release that has a wheel where the scan found one. The lists lead with the newest
+Python the scan checks whole installs on (headline_python()); gaps only on a newer Python, or only on an older one,
+are folded apart.
 
     python3 scripts/build_failed_building_wheel.py data/coverage.json _site
 
@@ -19,10 +21,11 @@ import sys
 from pathlib import Path
 
 if __package__:  # imported as scripts.build_failed_building_wheel (the tests)
-    from . import build_campaigns, build_pages
+    from . import build_campaigns, build_pages, install_results
 else:
     import build_campaigns
     import build_pages
+    import install_results
 
 BASE = build_pages.BASE_URL
 PATH = "failed-building-wheel/"
@@ -79,27 +82,55 @@ def newest_python(targets: list[dict]) -> str:
     return max({t["python"] for t in targets if regular(t)}, key=build_pages.python_key)
 
 
-def _hint(package: dict, labels: dict[str, str], pythons: list[str], newest: str) -> str:
-    """The way out the package page's cell shows (scan_way_out.py's hint), for the newest of `pythons` that has one,
-    naming that Python when it isn't the newest in the scan."""
+def headline_python(data: dict) -> str:
+    """The Python the per-platform lists lead with: the newest regular Python with a checked whole-install result
+    (install_results.install_python() across the scan), which the package pages' install summaries and example
+    commands prefer; the newest regular Python in the scan if none was checked. A newer Python's gaps are mostly wheels
+    its packages haven't uploaded yet, so they're listed apart."""
+    targets = data["targets"]
+    checked = {
+        t["python"]
+        for p in data["packages"]
+        if not p.get("error")
+        for t, result in install_results.native_install(p, targets)
+        if result.get("status") in install_results.CHECKED and regular(t)
+    }
+    return max(checked, key=build_pages.python_key) if checked else newest_python(targets)
+
+
+def _hint(package: dict, labels: dict[str, str], headline: str) -> str:
+    """The way out the package page's cell shows (scan_way_out.py's hint): the headline Python's when it has one,
+    else the newest of the package's other Pythons there that has one, naming that Python."""
     way_out, _ = build_pages.clean_way_out(package.get("way_out", {}))
-    for py in sorted(pythons, key=build_pages.python_key, reverse=True):
+    order = sorted(labels, key=lambda py: (py == headline, build_pages.python_key(py)), reverse=True)
+    for py in order:
         if hint := way_out.get(labels[py]):
             text = (
                 f"{hint['release']} is the last release with a wheel here"
                 if hint["kind"] == "older"
                 else f"Upgrade to {hint['release']} for a wheel here"
             )
-            return text if py == newest else f"{text} (Python {py})"
+            return text if py == headline else f"{text} (Python {py})"
     return ""
+
+
+def _where(pythons: list[str], headline: str) -> str:
+    """Which list an entry goes in: `headline` when that Python has the gap, `newer` when only Pythons newer than it
+    do (mostly wheels not uploaded yet), `older` otherwise."""
+    if headline in pythons:
+        return "headline"
+    if all(build_pages.python_key(py) > build_pages.python_key(headline) for py in pythons):
+        return "newer"
+    return "older"
 
 
 def groups(data: dict) -> dict[str, dict[str, list[dict]]]:
     """Per platform, the packages that build from source (`source`) and those with no wheel and no source
-    (`missing`) on a regular Python there, by rank. Each entry: the package, the regular Pythons with that status
-    there (oldest first), whether the newest regular Python in the scan is one of them, and the way-out hint."""
+    (`missing`) on a regular Python there, by rank: exactly the package pages whose answer section links that
+    platform. Each entry: the package, the regular Pythons with that status there (oldest first), which list it
+    goes in (_where(), against headline_python()) and the way-out hint."""
     targets = data["targets"]
-    newest = newest_python(targets)
+    headline = headline_python(data)
     platforms = [pl for pl in PLATFORM_NAMES if any(t["platform"] == pl and regular(t) for t in targets)]
     out: dict[str, dict[str, list[dict]]] = {pl: {"source": [], "missing": []} for pl in platforms}
     for p in sorted(data["packages"], key=lambda p: p["rank"]):
@@ -117,13 +148,13 @@ def groups(data: dict) -> dict[str, dict[str, list[dict]]]:
                 out[pl][status].append({
                     "package": p,
                     "pythons": pythons,
-                    "newest": newest in found,
-                    "hint": _hint(p, found, pythons, newest),
+                    "where": _where(pythons, headline),
+                    "hint": _hint(p, found, headline),
                 })  # fmt: skip
     return out
 
 
-def _entry(item: dict, page_names: set[str], newest: str) -> str:
+def _entry(item: dict, page_names: set[str], headline: str) -> str:
     """One package on one line: its name (linking its page when it has one), version, rank, the Pythons and the hint."""
     e = html.escape
     p = item["package"]
@@ -134,79 +165,117 @@ def _entry(item: dict, page_names: set[str], newest: str) -> str:
         else e(p["name"])
     )
     version = f" {e(str(p['version']))}" if p.get("version") else ""
-    others = [py for py in item["pythons"] if py != newest]
-    if not item["newest"]:
-        pythons = f"Python {', '.join(others)} only"
+    others = [py for py in item["pythons"] if py != headline]
+    if item["where"] != "headline":
+        pythons = f"Python {', '.join(item['pythons'])} only"
     elif others:
         pythons = f"also Python {', '.join(others)}"
     else:
-        pythons = f"Python {newest} only"
+        pythons = f"Python {headline} only"
     parts = [f"#{p['rank']:,}", e(pythons)] + ([e(item["hint"])] if item["hint"] else [])
     return f"<li>{name}{version} · {' · '.join(parts)}</li>"
 
 
-def _list(items: list[dict], page_names: set[str], newest: str) -> str:
-    return "<ul>" + "".join(_entry(item, page_names, newest) for item in items) + "</ul>"
+def _list(items: list[dict], page_names: set[str], headline: str) -> str:
+    return "<ul>" + "".join(_entry(item, page_names, headline) for item in items) + "</ul>"
 
 
-def _fold(summary: str, items: list[dict], page_names: set[str], newest: str, fold_id: str = "") -> str:
+def _fold(summary: str, body: str, fold_id: str = "") -> str:
     attr = f' id="{html.escape(fold_id, quote=True)}"' if fold_id else ""
-    return (
-        f'<details class="fold"{attr}><summary><h3>{html.escape(summary)}</h3></summary>'
-        + _list(items, page_names, newest)
-        + "</details>"
-    )
+    return f'<details class="fold"{attr}><summary><h3>{html.escape(summary)}</h3></summary>{body}</details>'
 
 
-def _summary_table(grouped: dict, newest: str) -> str:
+def _split(items: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """The headline, newer-only and older-only entries."""
+    return tuple([item for item in items if item["where"] == where] for where in ("headline", "newer", "older"))
+
+
+def _newer(pythons: list[str], headline: str) -> str:
+    """The Pythons newer than the headline one, for "only on Python 3.15"."""
+    return ", ".join(py for py in pythons if build_pages.python_key(py) > build_pages.python_key(headline))
+
+
+def _summary_table(grouped: dict, headline: str, newer: str) -> str:
     e = html.escape
     rows = []
     for pl, g in grouped.items():
-        on_newest = sum(item["newest"] for item in g["source"])
+        current, later, _ = _split(g["source"])
         missing = len(g["missing"])
         missing_cell = f'<a href="#{e(missing_id(pl))}">{missing:,}</a>' if missing else "0"
+        newer_cell = f"<td>{len(later):,}</td>" if newer else ""
         rows.append(
             f'<tr><th scope="row"><a href="#{e(pl)}">{e(PLATFORM_NAMES[pl])}</a></th>'
-            f"<td>{on_newest:,}</td><td>{len(g['source']):,}</td><td>{missing_cell}</td></tr>"
+            f"<td>{len(current):,}</td>{newer_cell}<td>{len(g['source']):,}</td><td>{missing_cell}</td></tr>"
         )
+    newer_head = f'<th scope="col">Only on Python {e(newer)}</th>' if newer else ""
     return (
         build_campaigns.table_open("Top packages that fail to install from a wheel, per platform", "caption-summary")
         + '<thead><tr><th scope="col">Platform</th>'
-        f'<th scope="col">Build from source on Python {e(newest)}</th>'
+        f'<th scope="col">Build from source on Python {e(headline)}</th>{newer_head}'
         '<th scope="col">On any regular Python</th>'
         '<th scope="col">No matching distribution</th></tr></thead>'
         "<tbody>" + "".join(rows) + "</tbody></table></div>"
     )
 
 
-def _platform_section(pl: str, items: list[dict], page_names: set[str], newest: str, pythons: list[str]) -> str:
+def _platform_section(pl: str, items: list[dict], page_names: set[str], headline: str, pythons: list[str]) -> str:
     e = html.escape
     name = PLATFORM_NAMES[pl]
-    current = [item for item in items if item["newest"]]
-    older = [item for item in items if not item["newest"]]
+    current, later, older = _split(items)
+    newer = _newer(pythons, headline)
     everywhere = sum(len(item["pythons"]) == len(pythons) for item in current)
     every = f"; {everywhere:,} of them on every regular Python the scan checks ({e(', '.join(pythons))})"
     text = (
-        f"<p>{len(current):,} of the top packages have no wheel for Python {e(newest)} on {e(name)}, so pip builds "
+        f"<p>{len(current):,} of the top packages have no wheel for Python {e(headline)} on {e(name)}, so pip builds "
         f"them from source"
         + (every if len(pythons) > 1 else "")
         + "."
-        + (f" {len(older):,} more build from source here only on an older Python." if older else "")
+        + (
+            f" {len(later):,} more build from source here only on Python {e(newer)}, mostly because their wheels "
+            "for it aren't uploaded yet."
+            if later
+            else ""
+        )
+        + (f" {len(older):,} more not on Python {e(headline)} but on an older one." if older else "")
         + "</p>"
     )
     lists = ""
     if current:
-        lists += _fold(f"The {len(current):,} on Python {newest}, most downloaded first", current, page_names, newest)
+        lists += _fold(
+            f"The {len(current):,} on Python {headline}, most downloaded first", _list(current, page_names, headline)
+        )
+    if later:
+        lists += _fold(
+            f"Only on Python {newer} (wheels not uploaded yet): {len(later):,}", _list(later, page_names, headline)
+        )
     if older:
-        lists += _fold(f"The {len(older):,} only on an older Python", older, page_names, newest)
+        lists += _fold(
+            f"Not on Python {headline} but on an older one: {len(older):,}", _list(older, page_names, headline)
+        )
     return f'<section aria-labelledby="{e(pl)}"><h2 id="{e(pl)}">{e(name)}</h2>{text}{lists}</section>'
 
 
-def description(grouped: dict, total: int) -> str:
-    building = len({item["package"]["name"] for g in grouped.values() for item in g["source"]})
+def _missing_fold(pl: str, items: list[dict], page_names: set[str], headline: str, newer: str) -> str:
+    """A platform's "No matching distribution found" fold: the headline Python's first, then the rest."""
+    current, later, older = _split(items)
+    body = _list(current, page_names, headline) if current else ""
+    for rest, words in ((later, f"Only on Python {newer}"), (older, f"Not on Python {headline} but on an older one")):
+        if rest:
+            body += f"<p>{html.escape(words)}:</p>{_list(rest, page_names, headline)}"
+    summary = f"{PLATFORM_NAMES[pl]}: {len(current):,} on Python {headline}" + (
+        f", {len(items) - len(current):,} more on other Pythons" if len(items) > len(current) else ""
+    )
+    return _fold(summary, body, missing_id(pl))
+
+
+def description(grouped: dict, total: int, headline: str) -> str:
+    items = [item for g in grouped.values() for item in g["source"]]
+    building = {item["package"]["name"] for item in items}
+    on_headline = {item["package"]["name"] for item in items if item["where"] == "headline"}
     return (
-        f"pip's \"Failed building wheel\" means no wheel fits your platform and Python. The {building:,} of PyPI's top "
-        f"{total:,} packages that build from source, per platform, and the fix."
+        f"pip's \"Failed building wheel\" means no wheel fits your platform and Python. The {len(on_headline):,} of "
+        f"PyPI's top {total:,} packages that build from source on Python {headline} ({len(building):,} on any Python), "
+        "per platform, and the fix."
     )
 
 
@@ -214,10 +283,11 @@ def page(data: dict, page_names: set[str]) -> str:
     """page_names: the canonical names that have a package page (build_pages.py writes one per safe, unique name)."""
     e = html.escape
     grouped = groups(data)
-    newest = newest_python(data["targets"])
+    headline = headline_python(data)
     pythons = sorted({t["python"] for t in data["targets"] if regular(t)}, key=build_pages.python_key)
+    newer = _newer(pythons, headline)
     total = len(data["packages"])
-    summary = description(grouped, total)
+    summary = description(grouped, total, headline)
     lede = (
         "pip and uv install a prebuilt wheel when one fits your platform and Python. When none does, they download "
         "the package's source and build it on your machine, which needs a compiler and the libraries the package "
@@ -245,19 +315,24 @@ def page(data: dict, page_names: set[str]) -> str:
         "</aside></section>"
     )
     sections = "".join(
-        _platform_section(pl, g["source"], page_names, newest, pythons) for pl, g in grouped.items()
+        _platform_section(pl, g["source"], page_names, headline, pythons) for pl, g in grouped.items()
     )
     missing = "".join(
-        _fold(f"{PLATFORM_NAMES[pl]}: {len(g['missing']):,}", g["missing"], page_names, newest, missing_id(pl))
-        for pl, g in grouped.items()
-        if g["missing"]
+        _missing_fold(pl, g["missing"], page_names, headline, newer) for pl, g in grouped.items() if g["missing"]
+    )
+    newer_note = (
+        f" Packages that build from source only on Python {e(newer)} are listed apart: that's mostly wheels not "
+        "uploaded for it yet."
+        if newer
+        else ""
     )
     content = (
         ways
         + '<section aria-labelledby="by-platform"><h2 id="by-platform">By platform</h2>'
-        "<p>How many of the top packages have no wheel that fits, per platform. <strong>Regular</strong> Pythons are "
-        f"{e(', '.join(pythons))}: free-threaded builds and Pyodide aren't counted.</p>"
-        + _summary_table(grouped, newest)
+        f"<p>How many of the top packages have no wheel that fits, per platform. The lists lead with Python "
+        f"{e(headline)}, the newest Python the scan checks whole installs on.{newer_note} <strong>Regular</strong> "
+        f"Pythons are {e(', '.join(pythons))}: free-threaded builds and Pyodide aren't counted.</p>"
+        + _summary_table(grouped, headline, newer)
         + "</section>"
         + sections
         + '<section aria-labelledby="no-distribution"><h2 id="no-distribution">No matching distribution found</h2>'

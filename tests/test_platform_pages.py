@@ -161,6 +161,19 @@ class PlatformPageTests(unittest.TestCase):
         # Each platform page still has just its own feed.
         self.assertEqual(self.read("win-arm64").count('rel="alternate"'), 1)
 
+    def test_links_the_failed_building_wheel_hub_once_built(self):
+        self.run_build()
+        self.assertNotIn("failed-building-wheel/", self.read("win-arm64"))
+        (self.site / "failed-building-wheel").mkdir()
+        (self.site / "failed-building-wheel" / "index.html").write_text("", encoding="utf-8")
+        self.run_build()
+        self.assertIn(
+            '<p>Failed building wheel on Windows ARM64? <a href="../../failed-building-wheel/#win-arm64">',
+            self.read("win-arm64"),
+        )
+        self.assertIn('href="../../failed-building-wheel/#linux-x86_64"', self.read("linux-x86_64"))
+        self.assertNotIn("failed-building-wheel/", self.read("pyodide"))  # nobody's pip builds there
+
     def test_escaping(self):
         self.run_build()
         win = self.read("win-arm64")
