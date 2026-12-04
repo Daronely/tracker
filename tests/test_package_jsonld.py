@@ -140,3 +140,37 @@ def test_title_and_answer_follow_the_error_people_search_for():
     covered = page(["wheel", "wheel"], ["linux-x86_64", "win-arm64"])
     assert "<h1>numpy wheel coverage</h1>" in covered
     assert "why-it-fails" not in covered
+
+
+def _page(results, labels, name="numpy", version="2.3.1"):
+    data = scan(name, version)
+    data["targets"] = [{"label": label, "python": label.split()[0], "platform": label.split()[1]} for label in labels]
+    data["packages"][0]["results"] = results
+    return build(data)
+
+
+def test_the_example_command_names_a_python_and_platform_with_the_error():
+    # linux-x86_64's gap is free-threaded only; 3.13's own gap is on win-arm64, so that's the command.
+    built = _page(["source", "wheel", "source"], ["3.13t linux-x86_64", "3.13 linux-x86_64", "3.13 win-arm64"])
+    assert "--from-log - -p 3.13 -t win-arm64" in built
+    assert "Windows ARM64" in built and "Linux x86_64 (the table" not in built
+
+
+def test_gaps_only_on_free_threaded_or_pyodide_keep_the_coverage_title():
+    free_threaded = _page(["source", "wheel"], ["3.13t linux-x86_64", "3.13 linux-x86_64"])
+    assert "<h1>numpy wheel coverage</h1>" in free_threaded and "why-it-fails" not in free_threaded
+    pyodide = _page(["source", "wheel"], ["3.13 pyodide", "3.13 linux-x86_64"])
+    assert "<h1>numpy wheel coverage</h1>" in pyodide and "why-it-fails" not in pyodide
+
+
+def test_no_matching_distribution_mentions_the_fallback_to_an_older_release():
+    built = _page(["wheel", "missing"], ["3.13 linux-x86_64", "3.13 win-arm64"])
+    assert "falls back to an older release" in built
+    assert "numpy==2.3.1 pinned" in built
+
+
+def test_the_answer_escapes_the_package_name_once():
+    built = _page(["wheel", "source"], ["3.13 linux-x86_64", "3.13 win-arm64"], name="a&b<x>", version="1&2")
+    assert "<h1>Failed building wheel for a&amp;b&lt;x&gt;?</h1>" in built
+    assert "Failed building wheel for a&amp;b&lt;x&gt;&quot;" in built
+    assert "&amp;amp;" not in built and "<x>" not in built
