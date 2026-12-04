@@ -1,19 +1,23 @@
 """Run `wheelgap lockdown` on the committed uv.lock of each project in data/lockdown_projects.toml, for the Lockdown
-page (build_lockdown_page.py).
+page (build_lockdown_page.py). Two steps, so the GitHub token never reaches the Python that has wheelgap installed:
 
-    uv run --no-project --with "wheelgap==X.Y.Z" python scripts/lockdown_projects.py \
-        data/lockdown_projects.toml lockdown/lockdown.json --previous data/lockdown.json
+    GITHUB_TOKEN=... python3 scripts/lockdown_projects.py heads data/lockdown_projects.toml heads.json
+    uv run --no-project --with "wheelgap==X.Y.Z" python scripts/lockdown_projects.py check \
+        data/lockdown_projects.toml lockdown/lockdown.json --heads heads.json --previous data/lockdown.json
 
-For each project: the default branch's HEAD commit from the GitHub API (with $GITHUB_TOKEN if it's set; it works
-without one, at a lower rate limit), then the lockfile and the pyproject.toml beside it at that commit from
-raw.githubusercontent.com into an empty temporary folder, and `python -m wheelgap lockdown uv.lock -p PY -t TARGETS
---json` there, with the wheelgap this Python has installed (scan.yml installs the scan's pin). The files are only
-read: wheelgap lockdown reads the lockfile and never builds or installs anything, and no project's code runs.
+`heads` (standard library only) asks the GitHub API for each project's default branch and its HEAD commit, with
+$GITHUB_TOKEN if it's set (it works without one, at a lower rate limit), and writes them to a file. `check` downloads
+the lockfile and the pyproject.toml beside it at that commit from raw.githubusercontent.com into an empty temporary
+folder and runs `python -m wheelgap lockdown uv.lock -p PY -t TARGETS --json` there, with the wheelgap this Python
+has installed (scan.yml installs the scan's pin). Without --heads, `check` asks the API itself (for a local run). The
+files are only read: wheelgap lockdown reads the lockfile and never builds or installs anything, and no project's
+code runs.
 
 One project's failure (a fetch, a timeout, a wheelgap error) doesn't stop the others: it gets an `error`, and if the
-previous file (--previous) has a result for it with the same Python and targets, that result is kept, with its own
-date and commit, beside the error. If no project could be checked this time, nothing is written and it exits 1, so
-the previous file stays. The output is written whole or not at all; check_lockdown.py checks its shape.
+previous file (--previous) has a result for it from the last KEEP_DAYS days with the same Python and targets, that
+result is kept, with its own date and commit, beside the error. If no project could be checked this time, nothing is
+written and it exits 1, so the previous file stays. The output is written whole or not at all, and only if
+check_lockdown.py accepts it.
 """
 
 from __future__ import annotations
@@ -26,12 +30,11 @@ import subprocess
 import sys
 import tempfile
 import time
-import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 if __package__:  # imported as scripts.lockdown_projects (the tests)
@@ -47,6 +50,7 @@ RUN_TIMEOUT = 15 * 60  # seconds for the whole run: projects after it are left u
 LOCK_LIMIT = 30_000_000  # bytes
 PYPROJECT_LIMIT = 1_000_000
 USER_AGENT = "wheelgap-tracker-lockdown"
+KEEP_DAYS = 14  # a failed project's last good result is shown for this long, then only its error
 # Environment variables a wheelgap run doesn't get: it needs no credentials.
 SECRET_ENV = ("GITHUB_TOKEN", "GH_TOKEN", "ACTIONS_RUNTIME_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN")
 
@@ -62,29 +66,7 @@ def now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def load_config(path: Path) -> dict:
-    """The config, checked: {python, targets, projects: [{repo, lockfile}]}."""
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
-    python, targets, projects = data.get("python"), data.get("targets"), data.get("project")
-    if not check_lockdown._match(check_lockdown.PYTHON, python):
-        raise ValueError(f"{path}: python isn't a Python version")
-    if not (isinstance(targets, list) and targets and all(check_lockdown._match(check_lockdown.TARGET, t) for t in targets)):
-        raise ValueError(f"{path}: targets isn't a list of platforms")
-    if not isinstance(projects, list) or not 0 < len(projects) <= check_lockdown.MAX_PROJECTS:
-        raise ValueError(f"{path}: needs 1 to {check_lockdown.MAX_PROJECTS} [[project]] tables")
-    out = []
-    for p in projects:
-        if not (
-            isinstance(p, dict)
-            and set(p) == {"repo", "lockfile"}
-            and check_lockdown._match(check_lockdown.REPO, p["repo"])
-            and check_lockdown._match(check_lockdown.LOCKFILE, p["lockfile"])
-        ):
-            raise ValueError(f"{path}: each [[project]] needs only repo (owner/name) and lockfile (a uv.lock path)")
-        out.append({"repo": p["repo"], "lockfile": p["lockfile"]})
-    if len({p["repo"].lower() for p in out}) != len(out):
-        raise ValueError(f"{path}: a repo is listed twice")
-    return {"python": python, "targets": list(targets), "projects": out}
+load_config = check_lockdown.load_config
 
 
 def fetch(url: str, limit: int, headers: dict[str, str]) -> bytes:
@@ -109,17 +91,51 @@ def head(repo: str, get: Fetch, token: str | None) -> tuple[str, str]:
     if token:
         headers["Authorization"] = f"Bearer {token}"
     try:
-        info = json.loads(get(f"{API}/repos/{repo}", 1_000_000, headers))
-        branch = info["default_branch"]
-        if not check_lockdown._match(check_lockdown.BRANCH, branch):
-            raise ProjectError("the default branch's name isn't a plain branch name")
-        commit = json.loads(get(f"{API}/repos/{repo}/commits/{urllib.parse.quote(branch, safe='')}", 2_000_000, headers))
-        sha = commit["sha"]
+        branch = json.loads(get(f"{API}/repos/{repo}", 1_000_000, headers))["default_branch"]
     except (ValueError, KeyError, TypeError):
         raise ProjectError("the GitHub API's answer wasn't the expected JSON") from None
+    if not check_lockdown._match(check_lockdown.BRANCH, branch):
+        raise ProjectError("the default branch's name isn't a plain branch name")
+    # Just the commit's SHA, as text.
+    url = f"{API}/repos/{repo}/commits/{urllib.parse.quote(branch, safe='')}"
+    sha = get(url, 100, {**headers, "Accept": "application/vnd.github.sha"}).decode("ascii", "replace").strip()
     if not check_lockdown._match(check_lockdown.SHA, sha):
         raise ProjectError("the GitHub API's commit isn't a SHA")
     return branch, sha
+
+
+def heads(config: dict, get: Fetch | None = None, token: str | None = None) -> dict[str, dict]:
+    """Each project's {branch, sha}, or {error}, by repo."""
+    get = get or fetch
+    out: dict[str, dict] = {}
+    for project in config["projects"]:
+        try:
+            branch, sha = head(project["repo"], get, token)
+            out[project["repo"]] = {"branch": branch, "sha": sha}
+        except ProjectError as err:
+            out[project["repo"]] = {"error": _short(str(err))}
+        except Exception as err:  # noqa: BLE001 - one project's surprise mustn't stop the rest
+            out[project["repo"]] = {"error": _short(f"{type(err).__name__}: {err}")}
+    return out
+
+
+def read_heads(path: Path, config: dict) -> dict[str, dict]:
+    """A `heads` file, checked against the config: anything else is an error for that project."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        raise ValueError(f"{path}: {err}") from None
+    out: dict[str, dict] = {}
+    for project in config["projects"]:
+        h = data.get(project["repo"]) if isinstance(data, dict) else None
+        if isinstance(h, dict) and set(h) == {"branch", "sha"} and check_lockdown._match(check_lockdown.BRANCH, h["branch"]) \
+                and check_lockdown._match(check_lockdown.SHA, h["sha"]):  # fmt: skip
+            out[project["repo"]] = {"branch": h["branch"], "sha": h["sha"]}
+        elif isinstance(h, dict) and set(h) == {"error"} and check_lockdown._text(h["error"], 300):
+            out[project["repo"]] = {"error": h["error"]}
+        else:
+            out[project["repo"]] = {"error": "the default branch's commit wasn't looked up"}
+    return out
 
 
 def run_wheelgap(folder: Path, python: str, targets: list[str], timeout: float) -> dict:
@@ -197,8 +213,17 @@ def summarize(report: dict) -> dict:
         raise ProjectError("wheelgap's lockdown plan wasn't the expected shape") from None
 
 
+def _recent(previous: dict, when: str) -> bool:
+    """Whether a previous result is from the last KEEP_DAYS days before `when`."""
+    try:
+        then = datetime.fromisoformat(previous["generated"].replace("Z", "+00:00"))
+        return datetime.fromisoformat(when) - then <= timedelta(days=KEEP_DAYS)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _error_entry(project: dict, error: str, when: str, previous: dict | None) -> dict:
-    if previous is not None and previous.get("sha") is not None:
+    if previous is not None and previous.get("sha") is not None and _recent(previous, when):
         return {**previous, "error": error}  # the last good result, with its own date and commit
     return {
         "repo": project["repo"], "lockfile": project["lockfile"], "branch": None, "sha": None, "generated": when,
@@ -213,11 +238,13 @@ def _short(message: str) -> str:
 
 
 def check_project(
-    project: dict, config: dict, get: Fetch, run: Run, token: str | None, deadline: float
+    project: dict, config: dict, where: dict, get: Fetch, run: Run, deadline: float
 ) -> tuple[dict, str | None]:
-    """The project's entry (without `error`), and the wheelgap version that made it."""
+    """The project's entry (without `error`), and the wheelgap version that made it. where: its heads() entry."""
     repo, lockfile = project["repo"], project["lockfile"]
-    branch, sha = head(repo, get, token)
+    if "error" in where:
+        raise ProjectError(where["error"])
+    branch, sha = where["branch"], where["sha"]
     folder_path = lockfile.rpartition("/")[0]
     pyproject = f"{folder_path}/pyproject.toml" if folder_path else "pyproject.toml"
     with tempfile.TemporaryDirectory(prefix="lockdown-") as tmp:
@@ -243,11 +270,14 @@ def collect(
     run: Run | None = None,
     token: str | None = None,
     run_timeout: float = RUN_TIMEOUT,
+    found: dict[str, dict] | None = None,
 ) -> tuple[dict, int]:
-    """The whole file, and how many projects were checked this time. get and run default to fetch and run_wheelgap."""
+    """The whole file, and how many projects were checked this time. get and run default to fetch and run_wheelgap.
+    found: heads()'s answer, from the heads step; without it, the API is asked here (with `token`)."""
     get = get or fetch
     run = run or run_wheelgap
     started = now()
+    found = found if found is not None else heads(config, get, token)
     deadline = time.monotonic() + run_timeout
     same = (
         isinstance(previous, dict)
@@ -261,7 +291,8 @@ def collect(
         try:
             if time.monotonic() >= deadline:
                 raise ProjectError("not checked: the run's time limit passed")
-            entry, version = check_project(project, config, get, run, token, deadline)
+            where = found.get(project["repo"], {"error": "the default branch's commit wasn't looked up"})
+            entry, version = check_project(project, config, where, get, run, deadline)
             entry["error"] = None
             problems = check_lockdown._project(entry, set(config["targets"]))
             if problems:
@@ -300,22 +331,37 @@ def write(data: dict, path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("config", type=Path)
-    parser.add_argument("out", type=Path)
-    parser.add_argument("--previous", type=Path, help="the last published lockdown.json (default: OUT)")
+    steps = parser.add_subparsers(dest="step", required=True)
+    step = steps.add_parser("heads", help="look up each project's default branch and HEAD commit (standard library only)")
+    step.add_argument("config", type=Path)
+    step.add_argument("out", type=Path)
+    step = steps.add_parser("check", help="run wheelgap lockdown on each project's lockfile at that commit")
+    step.add_argument("config", type=Path)
+    step.add_argument("out", type=Path)
+    step.add_argument("--heads", type=Path, help="the heads step's file (default: ask the GitHub API here)")
+    step.add_argument("--previous", type=Path, help="the last published lockdown.json (default: OUT)")
     args = parser.parse_args(argv)
     config = load_config(args.config)
+    token = os.environ.get("GITHUB_TOKEN") or None
+    if args.step == "heads":
+        found = heads(config, token=token)
+        write(found, args.out)
+        failed = [repo for repo, h in found.items() if "error" in h]
+        for repo in failed:
+            print(f"lockdown: {repo}: {found[repo]['error']}", file=sys.stderr)
+        print(f"lockdown: looked up {len(found) - len(failed)} of {len(found)} projects, wrote {args.out}", file=sys.stderr)
+        return 1 if len(failed) == len(found) else 0
     previous = None
-    previous_path = args.previous or args.out
     try:
-        previous = json.loads(previous_path.read_text(encoding="utf-8"))
+        previous = json.loads((args.previous or args.out).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         pass
-    data, checked = collect(config, previous, token=os.environ.get("GITHUB_TOKEN") or None)
+    found = read_heads(args.heads, config) if args.heads else None
+    data, checked = collect(config, previous, token=None if found is not None else token, found=found)
     if checked == 0:
         print("lockdown: no project could be checked; leaving the previous file as it was", file=sys.stderr)
         return 1
-    if problems := check_lockdown.problems(data):
+    if problems := check_lockdown.problems(data, config):
         print("lockdown: not writing a file that fails check_lockdown: " + "; ".join(problems[:5]), file=sys.stderr)
         return 1
     write(data, args.out)

@@ -31,10 +31,10 @@ ROOT = "../"
 TITLE = "Refusing install-time builds on popular Python projects"
 FEW = 2  # "at most this many exceptions", in the lede
 OWN_PROJECT = "uvx wheelgap@latest lockdown uv.lock"
-# Static and dated: the nightly run doesn't ask uv again.
+# A dated, one-off check (by hand, on 3 Dec 2026): the nightly run doesn't ask uv again.
 UV_CHECK = (
-    "On 3 Dec 2026 each answer was also checked against uv itself (<code>uv pip install --dry-run --no-build</code> "
-    "on all four platforms): no disagreements."
+    "On 3 Dec 2026, that day's answers were checked against uv itself (<code>uv pip install --dry-run --no-build</code> "
+    "on {targets}): no disagreements. The nightly run doesn't repeat this check."
 )
 REASONS = {
     "no_newer_release": "no newer release has a wheel there",
@@ -182,14 +182,16 @@ def _settings(p: dict, index: int) -> str:
 
 
 def lede(data: dict) -> str:
-    checked = [p for p in data["projects"] if p["sha"] is not None]
-    few = sum(len(p["allowed"]) <= FEW for p in checked)
-    complete = sum(bool(p["complete"]) for p in checked)
+    """The page's summary, from the projects checked in the latest run: a result kept from an earlier night after a
+    failed check is in the table, marked with its date, but not counted here."""
+    fresh = [p for p in data["projects"] if p["sha"] is not None and p["error"] is None]
+    complete = [p for p in fresh if p["complete"]]
+    few = sum(len(p["allowed"]) <= FEW for p in complete)
     return (
         "A source build runs a package's own build code on your machine while it installs. uv's no-build and pip's "
         "--only-binary refuse it, but hardly anyone turns them on, because they can't tell what would break. Here is "
-        f"what it takes for {len(checked)} well-known projects, from their committed uv.lock: {few} need at most "
-        f"{FEW} packages allowed to build, and {complete} can refuse every other build today."
+        f"what it takes for {len(fresh)} well-known project{'' if len(fresh) == 1 else 's'}, from their committed uv.lock: {len(complete)} can "
+        f"refuse every other build today, {few} of them with at most {FEW} packages allowed to build."
     )
 
 
@@ -207,10 +209,10 @@ def page(data: dict) -> str:
         "<p><strong>Must build from source</strong> is the allowlist: packages with no wheel for a target, which "
         "uv builds there. <strong>Complete</strong> means <code>no-build = true</code> plus that list covers "
         "every package the lockfile installs. A <strong>split</strong> package has a wheel on some targets and "
-        "builds on others, so it can't be listed without building everywhere; wheelgap's way out is usually an "
-        "upgrade.</p>"
+        "builds on others, so it can't be listed without building everywhere; the way out wheelgap gives is shown "
+        "for each.</p>"
         + _table(data)
-        + f"<p>{UV_CHECK}</p>"
+        + f"<p>{UV_CHECK.format(targets=e(targets))}</p>"
         + "</section>"
         + '<section aria-labelledby="settings"><h2 id="settings">Each project\'s settings</h2>'
         "<p>What <code>wheelgap lockdown</code> prints for each lockfile: the lines to add, naming only the "

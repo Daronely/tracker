@@ -1,11 +1,12 @@
 """Check a lockdown.json from scripts/lockdown_projects.py before the commit job adds it to data/.
 
-    python3 scripts/check_lockdown.py lockdown/lockdown.json
+    python3 scripts/check_lockdown.py lockdown/lockdown.json [--config data/lockdown_projects.toml]
 
 It comes from a job that ran third-party code (wheelgap from PyPI, on lockfiles downloaded from other projects), so
 it's committed and published only if it has exactly the shape lockdown_projects.py writes: the expected keys and no
-others, package names and versions that look like them, targets from the file's own list, short printable strings and
-a size cap. Prints the problems and exits 1 if there are any. Standard library only, so the commit job runs no
+others, only the repos, Python and targets the config lists, package names and versions that look like them, settings
+that are exactly the `no-build` and `no-binary-package` lines for the listed packages, short printable strings and a
+size cap. Prints the problems and exits 1 if there are any. Standard library only, so the commit job runs no
 third-party code. build_lockdown_page.py runs the same check before it builds the page.
 """
 
@@ -14,11 +15,15 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
+
+CONFIG = Path(__file__).resolve().parent.parent / "data" / "lockdown_projects.toml"
 
 MAX_BYTES = 2_000_000
 MAX_PROJECTS = 50
 MAX_ROWS = 2_000  # allowed, split, unknown or missing entries in one project
+HOW_LIMIT = 600  # characters in a way out's `how`: one line of printable text
 KEYS = {"schema", "generated", "wheelgap", "python", "targets", "projects"}
 PROJECT_KEYS = {
     *("repo", "lockfile", "branch", "sha", "generated", "packages", "file", "table"),
@@ -32,18 +37,18 @@ KINDS = {"upgrade", "gap_wheel", "none"}
 # The data fields a project has when it was checked (now, or on an earlier night it's carried over from).
 CHECKED = ("branch", "sha", "packages", "file", "table", "complete", "settings")
 
-REPO = re.compile(r"^[A-Za-z0-9-]{1,39}/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$")
-LOCKFILE = re.compile(r"^(?:(?!\.\.?/)[A-Za-z0-9._-]+/){0,5}uv\.lock$")  # no . or .. folders
-SHA = re.compile(r"^[0-9a-f]{40}$")
-BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
-NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$")
-VERSION = re.compile(r"^[0-9A-Za-z.+!_-]{1,60}$")
-PYTHON = re.compile(r"^3\.[0-9]{1,2}t?$")
-TARGET = re.compile(r"^[a-z0-9_-]{1,40}$")
-TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
-SOURCE = re.compile(r"^[a-z_-]{1,20}$")
-REASON = re.compile(r"^[a-z_]{1,40}$")
-WHEEL = re.compile(r"^[A-Za-z0-9._+!-]{1,200}\.whl$")
+REPO = re.compile(r"[A-Za-z0-9-]{1,39}/(?!\.\.?\Z)[A-Za-z0-9._-]{1,100}")
+LOCKFILE = re.compile(r"(?:(?!\.\.?/)[A-Za-z0-9._-]+/){0,5}uv\.lock")  # no . or .. folders
+SHA = re.compile(r"[0-9a-f]{40}")
+BRANCH = re.compile(r"[A-Za-z0-9._/-]{1,100}")
+NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?")
+VERSION = re.compile(r"[0-9A-Za-z.+!_-]{1,60}")
+PYTHON = re.compile(r"3\.[0-9]{1,2}t?")
+TARGET = re.compile(r"[a-z0-9_-]{1,40}")
+TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})")
+SOURCE = re.compile(r"[a-z_-]{1,20}")
+REASON = re.compile(r"[a-z_]{1,40}")
+WHEEL = re.compile(r"[A-Za-z0-9._+!-]{1,200}\.whl")
 
 
 def _count(value: object) -> bool:
@@ -58,11 +63,47 @@ def _text(value: object, limit: int, lines: bool = False) -> bool:
 
 
 def _match(pattern: re.Pattern, value: object) -> bool:
-    return isinstance(value, str) and pattern.match(value) is not None
+    return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
 def _optional(pattern: re.Pattern, value: object) -> bool:
     return value is None or _match(pattern, value)
+
+
+def settings_for(names: list[object]) -> str | None:
+    """The [tool.uv] lines wheelgap lockdown prints for these allowed packages (lockdown.Plan.settings(): the names
+    once each, sorted ignoring case), or None if a name isn't a package name. Anything else in a settings block, an
+    extra index say, is refused."""
+    if not all(_match(NAME, n) for n in names):
+        return None
+    unique = sorted(set(names), key=str.lower)  # type: ignore[arg-type]
+    listed = f"no-binary-package = [{', '.join(json.dumps(n) for n in unique)}]\n" if unique else ""
+    return "no-build = true\n" + listed
+
+
+def load_config(path: Path) -> dict:
+    """data/lockdown_projects.toml, checked: {python, targets, projects: [{repo, lockfile}]}."""
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    python, targets, projects = data.get("python"), data.get("targets"), data.get("project")
+    if not _match(PYTHON, python):
+        raise ValueError(f"{path}: python isn't a Python version")
+    if not (isinstance(targets, list) and 0 < len(targets) <= 20 and all(_match(TARGET, t) for t in targets)):
+        raise ValueError(f"{path}: targets isn't a list of platforms")
+    if not isinstance(projects, list) or not 0 < len(projects) <= MAX_PROJECTS:
+        raise ValueError(f"{path}: needs 1 to {MAX_PROJECTS} [[project]] tables")
+    out = []
+    for p in projects:
+        if not (
+            isinstance(p, dict)
+            and set(p) == {"repo", "lockfile"}
+            and _match(REPO, p["repo"])
+            and _match(LOCKFILE, p["lockfile"])
+        ):
+            raise ValueError(f"{path}: each [[project]] needs only repo (owner/name) and lockfile (a uv.lock path)")
+        out.append({"repo": p["repo"], "lockfile": p["lockfile"]})
+    if len({p["repo"].lower() for p in out}) != len(out):
+        raise ValueError(f"{path}: a repo is listed twice")
+    return {"python": python, "targets": list(targets), "projects": out}
 
 
 def _targets(value: object, known: set[str]) -> bool:
@@ -102,8 +143,10 @@ def _project(p: object, known: set[str]) -> list[str]:
         out.append(f"{repo}: file or table isn't a short string")
     if not isinstance(p["complete"], bool):
         out.append(f"{repo}: complete isn't true or false")
-    if not _text(p["settings"], 50_000, lines=True):
-        out.append(f"{repo}: settings isn't text")
+    if not isinstance(p["allowed"], list) or not all(isinstance(a, dict) for a in p["allowed"]):
+        pass  # the list checks below say so
+    elif p["settings"] != settings_for([a.get("name") for a in p["allowed"]]):
+        out.append(f"{repo}: settings aren't exactly no-build = true and the allowed packages' no-binary-package line")
     lists = {k: p[k] for k in ("allowed", "split", "unknown", "missing")}
     if not all(isinstance(v, list) and len(v) <= MAX_ROWS for v in lists.values()):
         return out + [f"{repo}: allowed, split, unknown or missing isn't a list"]
@@ -140,7 +183,7 @@ def _project(p: object, known: set[str]) -> list[str]:
                 and _optional(VERSION, w["version"])
                 and _optional(WHEEL, w["wheel"])
                 and _optional(REASON, w["reason"])
-                and (w["how"] is None or _text(w["how"], 1_000))
+                and (w["how"] is None or _text(w["how"], HOW_LIMIT))
             ):
                 out.append(f"{repo}: {s['name']}'s way out isn't {{target, kind, version, wheel, reason, how}}")
                 break
@@ -161,7 +204,9 @@ def _project(p: object, known: set[str]) -> list[str]:
     return out
 
 
-def problems(data: object) -> list[str]:
+def problems(data: object, config: dict | None = None) -> list[str]:
+    """What's wrong with a lockdown.json, or []. With `config` (load_config()), also that its Python and targets are
+    the config's and every project is one it lists, at the lockfile it names."""
     if not isinstance(data, dict):
         return ["not a JSON object"]
     if set(data) != KEYS:
@@ -183,6 +228,13 @@ def problems(data: object) -> list[str]:
         return out + ["projects isn't a list of 1 to 50 projects"]
     for p in projects:
         out += _project(p, set(targets))
+    if config is not None:
+        if data["python"] != config["python"] or targets != config["targets"]:
+            out.append("python or targets aren't the config's")
+        listed = {(c["repo"], c["lockfile"]) for c in config["projects"]}
+        for p in projects:
+            if isinstance(p, dict) and (p.get("repo"), p.get("lockfile")) not in listed:
+                out.append(f"{p.get('repo')!r} at {p.get('lockfile')!r} isn't a project the config lists")
     repos = [p["repo"] for p in projects if isinstance(p, dict) and isinstance(p.get("repo"), str)]
     if len(set(r.lower() for r in repos)) != len(repos):
         out.append("a repo is listed twice")
@@ -191,21 +243,30 @@ def problems(data: object) -> list[str]:
     return out
 
 
-def check_file(path: Path) -> list[str]:
+def check_file(path: Path, config: dict | None = None) -> list[str]:
     try:
         if path.stat().st_size > MAX_BYTES:
             return [f"bigger than {MAX_BYTES:,} bytes"]
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as err:
         return [str(err)]
-    return problems(data)
+    return problems(data, config)
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print("usage: check_lockdown.py LOCKDOWN_JSON", file=sys.stderr)
+    if len(argv) == 3 and argv[1] == "--config":
+        config_path = Path(argv[2])
+    elif len(argv) == 1:
+        config_path = CONFIG
+    else:
+        print("usage: check_lockdown.py LOCKDOWN_JSON [--config PROJECTS_TOML]", file=sys.stderr)
         return 2
-    found = check_file(Path(argv[0]))
+    try:
+        config = load_config(config_path)
+    except (OSError, ValueError) as err:
+        print(f"check_lockdown: {err}", file=sys.stderr)
+        return 1
+    found = check_file(Path(argv[0]), config)
     for problem in found[:20]:
         print(f"check_lockdown: {problem}", file=sys.stderr)
     return 1 if found else 0

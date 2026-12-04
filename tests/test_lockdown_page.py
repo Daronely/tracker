@@ -3,6 +3,7 @@ no network), scripts/check_lockdown.py (the commit job's shape check) and script
 
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -93,7 +94,8 @@ class Fake:
         if m := re.fullmatch(r"https://api\.github\.com/repos/([^/]+/[^/]+)", url):
             return json.dumps({"default_branch": "main", "full_name": m.group(1)}).encode()
         if re.fullmatch(r"https://api\.github\.com/repos/[^/]+/[^/]+/commits/main", url):
-            return json.dumps({"sha": SHA}).encode()
+            assert headers["Accept"] == "application/vnd.github.sha"  # just the SHA, as text
+            return (SHA + "\n").encode()
         if url.startswith(f"https://raw.githubusercontent.com/") and f"/{SHA}/" in url:
             return url.encode()  # the file's contents: here, where it came from
         raise lockdown_projects.ProjectError(f"unexpected URL {url}")
@@ -105,6 +107,10 @@ class Fake:
         if repo not in self.reports:
             raise lockdown_projects.ProjectError("wheelgap exited 2: couldn't read uv.lock")
         return self.reports[repo]
+
+
+def days_ago(days):
+    return (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat()
 
 
 def collect(previous=None, fake=None):
@@ -182,13 +188,19 @@ def test_a_fetch_failure_or_a_surprise_is_an_error_too():
 
 def test_a_failing_project_keeps_its_last_good_result():
     previous, _, _ = collect()
-    previous["projects"][0]["generated"] = "2026-12-03T03:00:00+00:00"
+    previous["projects"][0]["generated"] = when = days_ago(13)
     data, checked, _ = collect(previous, Fake({"owner/split": REPORTS["owner/split"]}))
     assert checked == 1
     kept = data["projects"][0]
     assert kept["error"] == "wheelgap exited 2: couldn't read uv.lock"
-    assert kept["generated"] == "2026-12-03T03:00:00+00:00" and kept["packages"] == 166 and kept["sha"] == SHA
+    assert kept["generated"] == when and kept["packages"] == 166 and kept["sha"] == SHA
     assert check_lockdown.problems(data) == []
+    # Not once it's more than 14 days old: then only the error shows.
+    previous["projects"][0]["generated"] = days_ago(15)
+    data, _, _ = collect(previous, Fake({"owner/split": REPORTS["owner/split"]}))
+    assert data["projects"][0]["sha"] is None and data["projects"][0]["error"].startswith("wheelgap exited 2")
+    assert "Couldn't check: wheelgap exited 2" in build_lockdown_page.page(data)
+    previous["projects"][0]["generated"] = days_ago(1)
     # Not across a change of Python or targets: those results would answer another question.
     data, _, _ = collect(dict(previous, python="3.14"), Fake({"owner/split": REPORTS["owner/split"]}))
     assert data["projects"][0]["sha"] is None
@@ -204,8 +216,37 @@ def test_nothing_is_written_when_no_project_could_be_checked(tmp_path, monkeypat
         raise lockdown_projects.ProjectError("couldn't reach api.github.com: offline")
 
     monkeypatch.setattr(lockdown_projects, "fetch", fail)
-    assert lockdown_projects.main([str(config), str(out)]) == 1
+    assert lockdown_projects.main(["check", str(config), str(out)]) == 1
     assert out.read_text(encoding="utf-8") == "previous"
+
+
+def test_the_heads_step_writes_what_the_check_step_reads(tmp_path, monkeypatch):
+    fake = Fake()
+    found = lockdown_projects.heads(CONFIG, fake.get, "token")
+    assert found["owner/complete"] == {"branch": "main", "sha": SHA}
+    path = tmp_path / "heads.json"
+    lockdown_projects.write({**found, "owner/broken": {"error": "api.github.com answered HTTP 404"}}, path)
+    read = lockdown_projects.read_heads(path, CONFIG)
+    assert read["owner/broken"] == {"error": "api.github.com answered HTTP 404"}
+    # The check step asks the API nothing: only raw files.
+    fake = Fake()
+    data, checked = lockdown_projects.collect(CONFIG, None, get=fake.get, run=fake.run, found=read)
+    assert checked == 2 and not any("api.github.com" in url for url in fake.urls)
+    assert data["projects"][2]["error"] == "api.github.com answered HTTP 404"
+    # Anything else in the file is an error for that project, not a commit to fetch.
+    path.write_text(json.dumps({"owner/complete": {"branch": "main", "sha": "../../x"}}), encoding="utf-8")
+    assert lockdown_projects.read_heads(path, CONFIG)["owner/complete"] == {
+        "error": "the default branch's commit wasn't looked up"
+    }
+    # The heads subcommand, with the token, writes the file.
+    config = tmp_path / "projects.toml"
+    config.write_text('python = "3.13"\ntargets = ["linux-x86_64"]\n[[project]]\nrepo = "a/b"\nlockfile = "uv.lock"\n')
+    seen = []
+    monkeypatch.setenv("GITHUB_TOKEN", "secret")
+    monkeypatch.setattr(lockdown_projects, "fetch", lambda url, limit, headers: seen.append(headers) or Fake().get(url, limit, headers))
+    assert lockdown_projects.main(["heads", str(config), str(path)]) == 0
+    assert json.loads(path.read_text(encoding="utf-8")) == {"a/b": {"branch": "main", "sha": SHA}}
+    assert all(h["Authorization"] == "Bearer secret" for h in seen)
 
 
 def test_wheelgap_runs_without_the_token(tmp_path, monkeypatch):
@@ -271,14 +312,58 @@ def test_check_lockdown_refuses_other_shapes():
     assert "no project was checked" in check_lockdown.problems(bad)
 
 
+def test_check_lockdown_accepts_only_the_allowlist_settings():
+    data, _, _ = collect()
+    assert check_lockdown.problems(data) == []
+    for settings in (
+        'no-build = true\nno-binary-package = ["evdev", "jieba", "pydantic-docs"]\nextra-index-url = ["https://evil.example/simple"]\n',
+        'no-build = true\nindex-url = "https://evil.example/simple"\n',
+        'no-build = true\nno-binary-package = ["jieba"]\n',  # not the allowed names
+        'no-build = true\nno-binary-package = ["evdev", "jieba", "pydantic-docs"]',  # no final newline
+        'no-build = false\nno-binary-package = ["evdev", "jieba", "pydantic-docs"]\n',
+    ):
+        bad = json.loads(json.dumps(data))
+        bad["projects"][0]["settings"] = settings
+        assert any("settings aren't exactly" in p for p in check_lockdown.problems(bad)), settings
+    bad = json.loads(json.dumps(data))
+    bad["projects"][1]["split"][0]["way_out"][0]["how"] = "run this\x1b[2J"
+    assert any("way out" in p for p in check_lockdown.problems(bad))
+    bad["projects"][1]["split"][0]["way_out"][0]["how"] = "x" * 601
+    assert any("way out" in p for p in check_lockdown.problems(bad))
+    # fullmatch: a value can't sneak a trailing newline past a pattern.
+    bad = json.loads(json.dumps(data))
+    bad["projects"][0]["sha"] = SHA + "\n"
+    assert "owner/complete: sha isn't a commit" in check_lockdown.problems(bad)
+
+
+def config_file(tmp_path, repos):
+    path = tmp_path / "projects.toml"
+    path.write_text(
+        'python = "3.13"\ntargets = ' + json.dumps(TARGETS) + "\n"
+        + "".join(f'[[project]]\nrepo = "{r}"\nlockfile = "uv.lock"\n' for r in repos),
+        encoding="utf-8",
+    )
+    return path
+
+
 def test_check_lockdown_cli(tmp_path):
     data, _, _ = collect()
     good = tmp_path / "good.json"
     good.write_text(json.dumps(data), encoding="utf-8")
-    assert check_lockdown.main([str(good)]) == 0
+    config = config_file(tmp_path, ["owner/complete", "owner/split", "owner/broken"])
+    assert check_lockdown.main([str(good), "--config", str(config)]) == 0
+    # A repo the config doesn't list is refused (here, against the committed config).
+    assert check_lockdown.main([str(good)]) == 1
+    assert any(
+        "'owner/split' at 'uv.lock' isn't a project the config lists" in p
+        for p in check_lockdown.problems(data, check_lockdown.load_config(config_file(tmp_path, ["owner/complete", "owner/broken"])))
+    )
+    other = json.loads(json.dumps(data), object_hook=dict)
+    other["python"] = "3.14"
+    assert "python or targets aren't the config's" in check_lockdown.problems(other, check_lockdown.load_config(config))
     bad = tmp_path / "bad.json"
     bad.write_text("{}", encoding="utf-8")
-    assert check_lockdown.main([str(bad)]) == 1
+    assert check_lockdown.main([str(bad), "--config", str(config)]) == 1
 
 
 # The page
@@ -300,9 +385,16 @@ def test_page_shows_complete_split_and_failed_projects():
     assert out.count('<details class="fold"') == 2
     assert "<pre><code>no-build = true\nno-binary-package = [&quot;evdev&quot;, &quot;jieba&quot;" in out
     assert "uv lock --upgrade-package snowflake-connector-python" in out
-    assert build_lockdown_page.UV_CHECK in out and "On 3 Dec 2026" in out
+    assert (
+        "On 3 Dec 2026, that day&#x27;s answers" not in out
+        and "On 3 Dec 2026, that day's answers were checked against uv itself (<code>uv pip install --dry-run "
+        "--no-build</code> on Linux x86_64, Linux ARM64, macOS Apple silicon and Windows x86_64): no disagreements. "
+        "The nightly run doesn't repeat this check." in out
+    )
+    assert "the way out wheelgap gives is shown for each" in out
     assert "<pre><code>uvx wheelgap@latest lockdown uv.lock</code></pre>" in out
-    assert "2 well-known projects" in out and "1 can refuse every other build today" in out
+    assert "for 2 well-known projects" in out
+    assert "1 can refuse every other build today, 0 of them with at most 2 packages allowed to build." in out
     assert build_campaigns.FOOTER in out and "<script" not in out
     assert f'<link rel="canonical" href="{build_lockdown_page.URL}">' in out
 
@@ -311,8 +403,11 @@ def test_page_marks_a_result_kept_from_an_earlier_night():
     data, _, _ = collect()
     data["projects"][0]["error"] = "api.github.com answered HTTP 502"
     data["projects"][0]["generated"] = "2026-12-03T03:00:00+00:00"
+    data["projects"][0]["allowed"] = data["projects"][0]["allowed"][:1]
     out = build_lockdown_page.page(data)
     assert "Complete (as of 2026-12-03; the latest check failed: api.github.com answered HTTP 502)" in out
+    # Shown in the table, but the summary counts only what the latest run checked.
+    assert "for 1 well-known project," in out and "0 can refuse every other build today" in out
 
 
 def test_page_escapes_everything_from_the_data():
@@ -367,6 +462,12 @@ def test_the_workflow_refreshes_commits_and_publishes_it():
     assert "contents: read" in job and "contents: write" not in job and "continue-on-error: true" in job
     assert 'uv run --no-project --with "$WHEELGAP" python scripts/lockdown_projects.py' in job
     assert "--previous data/lockdown.json" in job
+    # The token goes only to the stdlib step that looks up the commits, before uv is even installed.
+    steps = job.split("\n      - ")
+    with_token = [step for step in steps if "GITHUB_TOKEN" in step]
+    assert len(with_token) == 1 and "run: python3 scripts/lockdown_projects.py heads " in with_token[0]
+    assert job.index("lockdown_projects.py heads") < job.index("astral-sh/setup-uv") < job.index("lockdown_projects.py check")
+    assert '--heads "$RUNNER_TEMP/heads.json"' in job
     commit = workflow.split("\n  commit:\n", 1)[1].split("\n  cards:\n", 1)[0]
     assert "needs: [scan, pip-check, lockdown]" in commit
     assert "if python3 scripts/check_lockdown.py lockdown/lockdown.json; then" in commit

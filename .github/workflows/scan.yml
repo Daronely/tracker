@@ -171,7 +171,8 @@ jobs:
     # data/lockdown_projects.toml (scripts/lockdown_projects.py). A job of its own, beside the scan, so it can't use up
     # the scan's time or fail it: whatever happens here, the scan is committed and published, and the previous
     # lockdown.json stays. It runs third-party code (wheelgap) on lockfiles downloaded from other projects, so like the
-    # scan it has a read-only token, which the script uses for the GitHub API and leaves out of wheelgap's environment.
+    # scan it has a read-only token, and only the first step, which runs no third-party code (the system Python, standard
+    # library only), gets it: it looks up each project's HEAD commit and writes them to a file the wheelgap step reads.
     # wheelgap lockdown only reads the lockfiles: no project's code runs. If no project could be checked, the script
     # writes nothing.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scan)
@@ -184,18 +185,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Look up the projects' HEAD commits
+        # Before uv is installed, with the runner's own Python: the token goes to this step only.
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/lockdown_projects.py heads data/lockdown_projects.toml "$RUNNER_TEMP/heads.json"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           # No cache: the build lab runs package code on main and could write entries this restores.
           enable-cache: false
       - name: Run wheelgap lockdown on the projects' lockfiles
-        # The same wheelgap as the scan. One project's failure doesn't stop the others; its last good result is kept.
+        # The same wheelgap as the scan, with no token. One project's failure doesn't stop the others; its last good
+        # result from the past 14 days is kept.
         continue-on-error: true
         timeout-minutes: 20
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          uv run --no-project --with "$WHEELGAP" python scripts/lockdown_projects.py data/lockdown_projects.toml lockdown/lockdown.json --previous data/lockdown.json \
+          uv run --no-project --with "$WHEELGAP" python scripts/lockdown_projects.py check data/lockdown_projects.toml lockdown/lockdown.json \
+            --heads "$RUNNER_TEMP/heads.json" --previous data/lockdown.json \
             || echo "::warning::Couldn't check the projects' lockfiles; keeping the previous lockdown.json."
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -248,7 +255,8 @@ jobs:
             fi
           fi
           # The lockdown check's file comes from a job that ran third-party code too: commit it only if it has exactly the
-          # shape lockdown_projects.py writes (stdlib check, size cap). Otherwise the previous one stays.
+          # shape lockdown_projects.py writes, for the projects data/lockdown_projects.toml lists (stdlib check, size cap).
+          # Otherwise the previous one stays.
           if [ -f lockdown/lockdown.json ] && [ ! -L lockdown/lockdown.json ]; then
             if python3 scripts/check_lockdown.py lockdown/lockdown.json; then
               cp lockdown/lockdown.json data/lockdown.json
