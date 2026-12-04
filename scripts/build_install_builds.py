@@ -193,7 +193,7 @@ def page(data: dict, page_names: set[str], lockdown: bool = False, hub: bool = F
         "there, and on how many of the targets above each does.</p>"
         + build_platform_pages.rows_fold(_list(main, page_names, data), min(len(main), LIMITS))
         + (
-            f'<p>Every package that builds from source, on each platform, with the release that has a wheel: '
+            f'<p>Every top package that builds from source, on each platform, with the release that has a wheel where there is one: '
             f'<a href="{ROOT}failed-building-wheel/">Failed building wheel?</a></p>'
             if hub
             else ""
