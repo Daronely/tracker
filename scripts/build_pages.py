@@ -292,12 +292,58 @@ def note_text(text: str) -> str:
     )
 
 
-def gap_platforms(package: dict, targets: list[dict]) -> list[str]:
-    """Platforms where some target builds from source or can't install, in PLATFORM_NAMES order."""
+def gap_platforms(package: dict, targets: list[dict], statuses: tuple[str, ...] = GAP) -> list[str]:
+    """Platforms where some target builds from source or can't install (or has one of `statuses`), in PLATFORM_NAMES
+    order."""
     if package.get("error"):
         return []
-    found = {t["platform"] for t, r in zip(targets, package["results"]) if r in GAP}
+    found = {t["platform"] for t, r in zip(targets, package["results"]) if r in statuses}
     return [pl for pl in PLATFORM_NAMES if pl in found]
+
+
+def answer_html(name: str, version: str, python: str, platforms: list[str], *, builds: bool) -> str:
+    """The short answer for someone who arrived with the install's error ("Failed building wheel for NAME", or pip's
+    "No matching distribution found" where there's no sdist to build): why it happens, where it does for this package,
+    the ways out, and the one command that finds which dependency failed in their own install."""
+    e = html.escape
+    where = ", ".join(PLATFORM_NAMES[pl] for pl in platforms)
+    example = platforms[0]
+    if builds:
+        why = (
+            f"pip and uv install a prebuilt wheel when one fits your platform and Python. Where none fits, they "
+            f"download {e(name)}'s source and build it on your machine, which needs a compiler and the libraries it "
+            f"links against, and stops with &quot;Failed building wheel for {e(name)}&quot; when they're missing. {e(name)} "
+            f"{e(version)} builds from source or can't install on: {e(where)} (the table shows which Python)."
+        )
+        ways = (
+            "The ways out, easiest first: use a Python and platform that has a wheel (the table); install a release "
+            "that has one (the table names it where there is one); or give the build what it needs."
+        )
+    else:
+        why = (
+            f"pip and uv install a prebuilt wheel when one fits your platform and Python, and build from source when "
+            f"none does. {e(name)} {e(version)} has no wheel that fits on {e(where)} and no source to build, so pip "
+            f"stops with &quot;No matching distribution found for {e(name)}&quot; (the table shows which Python)."
+        )
+        ways = (
+            "The ways out: use a Python and platform that has a wheel (the table), or a release that has one (the "
+            "table names it where there is one)."
+        )
+    if builds:
+        tool_intro = "When a whole install fails, this finds which dependency it was and the release with a wheel:"
+        command = f"pip install -r requirements.txt 2>&1 | uvx wheelgap --from-log - -p {python} -t {example}"
+    else:
+        tool_intro = "To find every dependency like this before you install, on the platforms you ship to:"
+        command = f"uvx wheelgap requirements.txt -p {python} -t {example}"
+    return (
+        '    <section class="notes" id="why-it-fails">\n'
+        "      <h2>Why the install fails, and the fix</h2>\n"
+        f"      <p>{why}</p>\n"
+        f"      <p>{ways}</p>\n"
+        f"      <p>{e(tool_intro)}</p>\n"
+        f"      <pre><code>{e(command)}</code></pre>\n"
+        "    </section>\n"
+    )
 
 
 def add_note_url(name: str, platforms: list[str], today: str, exists: bool) -> str:
@@ -652,9 +698,29 @@ def page(
         if any((gap_wheels or {}).get((canonical(name), version, target)) == "yanked" for target in gap_targets)
         else ""
     )
-    title = f"{name} wheel coverage: Linux, Alpine, macOS, Windows, ARM, Pyodide"
     url = f"{BASE_URL}p/{canonical(name)}/"
     summary = describe(package, columns, python, targets)
+    # A package that builds from source somewhere is searched for by its error, not by "wheel coverage": people (and
+    # their coding agents) paste "Failed building wheel for NAME" into a search box.
+    # Not Pyodide: nobody's pip builds there, and a browser gap isn't what someone searching an install error has.
+    builds_somewhere = [pl for pl in gap_platforms(package, targets, ("source",)) if pl != "pyodide"]
+    fails_somewhere = [pl for pl in gap_platforms(package, targets) if pl != "pyodide"]
+    if builds_somewhere:
+        title = f"Failed building wheel for {name}? Where pip builds it from source, and the fix"
+        heading = f"Failed building wheel for {name}?"
+    elif fails_somewhere:  # no sdist either: pip says it can't find one, it never builds
+        title = f"No matching distribution found for {name}? Where pip can't install it, and the fix"
+        heading = f"No matching distribution found for {name}?"
+    else:
+        title = f"{name} wheel coverage: Linux, Alpine, macOS, Windows, ARM, Pyodide"
+        heading = f"{name} wheel coverage"
+    # The example command's Python: the one the summary above it answers for (a released one), else the newest.
+    example_python = install_results.install_python(package, targets) or python
+    answer = (
+        answer_html(name, version, example_python, fails_somewhere, builds=bool(builds_somewhere))
+        if fails_somewhere
+        else ""
+    )
     campaign_links = []
     for status, campaign in campaigns or []:
         link = f'<a href="../../campaigns/{e(campaign["id"])}/">{e(campaign["title"])}</a>'
@@ -770,10 +836,10 @@ def page(
 <body>
 {build_campaigns.site_header("../../")}
   <header class="wrap" id="page_content">
-    <h1>{e(name)} wheel coverage</h1>
+    <h1>{e(heading)}</h1>
     <p>{e(summary)}</p>
     <p class="meta">From the wheelgap {e(str(scan["wheelgap"]))} scan of {e(str(scan["generated"])[:10])}.</p>
-  </header>
+{answer}  </header>
   <main class="wrap">
     <div class="card">
       <p class="sub"><strong class="card-release">{e(name)} <span class="ver">{e(version)}</span></strong> · {sub}</p>

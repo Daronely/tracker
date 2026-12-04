@@ -55,7 +55,8 @@ def test_open_graph_and_twitter_card_tags():
         return match.group(1)
 
     assert meta("property", "og:type") == "website"
-    assert meta("property", "og:title") == "numpy wheel coverage: Linux, Alpine, macOS, Windows, ARM, Pyodide"
+    # The fixture builds from source on one platform, so the title is the error people search for.
+    assert meta("property", "og:title") == "Failed building wheel for numpy? Where pip builds it from source, and the fix"
     assert meta("property", "og:url") == "https://wheelgap.github.io/tracker/p/numpy/"
     assert meta("property", "og:image") == "https://wheelgap.github.io/tracker/og.png"
     assert meta("property", "og:image:width") == "1280"
@@ -118,3 +119,24 @@ def test_one_heading_and_the_badge_folded():
     assert '<strong class="card-release">' in page
     assert '<details class="fold">\n      <summary><h2>Badge for your README</h2></summary>' in page
     assert 'class="eyebrow"' not in page
+
+
+def test_title_and_answer_follow_the_error_people_search_for():
+    def page(results, platforms):
+        data = scan()
+        data["targets"] = [{"label": f"3.13 {pl}", "python": "3.13", "platform": pl} for pl in platforms]
+        data["packages"][0]["results"] = results
+        return build(data)
+
+    built = page(["wheel", "source"], ["linux-x86_64", "win-arm64"])
+    assert "<h1>Failed building wheel for numpy?</h1>" in built
+    assert "--from-log - -p 3.13 -t win-arm64" in built
+
+    none_to_build = page(["wheel", "missing"], ["linux-x86_64", "win-arm64"])
+    assert "<h1>No matching distribution found for numpy?</h1>" in none_to_build
+    assert "uvx wheelgap requirements.txt -p 3.13 -t win-arm64" in none_to_build
+    assert "--from-log" not in none_to_build
+
+    covered = page(["wheel", "wheel"], ["linux-x86_64", "win-arm64"])
+    assert "<h1>numpy wheel coverage</h1>" in covered
+    assert "why-it-fails" not in covered
