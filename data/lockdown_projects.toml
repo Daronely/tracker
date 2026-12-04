@@ -1,0 +1,41 @@
+# The projects the Lockdown page (/tracker/lockdown/) checks: well-known open-source projects that commit a uv.lock.
+# Each night scripts/lockdown_projects.py reads `lockfile` (and the pyproject.toml beside it) at the default branch's
+# HEAD and runs `wheelgap lockdown` on it, for one Python and the targets below. The lockfiles are only read: no
+# project's code runs.
+#
+# repo: owner/name on GitHub. lockfile: the uv.lock's path in the repo.
+
+python = "3.13"
+targets = ["linux-x86_64", "linux-aarch64", "macos-arm64", "win-amd64"]
+
+[[project]]
+repo = "fastapi/fastapi"
+lockfile = "uv.lock"
+
+[[project]]
+repo = "browser-use/browser-use"
+lockfile = "uv.lock"
+
+[[project]]
+repo = "crewAIInc/crewAI"
+lockfile = "uv.lock"
+
+[[project]]
+repo = "openai/openai-agents-python"
+lockfile = "uv.lock"
+
+[[project]]
+repo = "pydantic/pydantic"
+lockfile = "uv.lock"
+
+[[project]]
+repo = "modelcontextprotocol/python-sdk"
+lockfile = "uv.lock"
+
+[[project]]
+repo = "prefecthq/prefect"
+lockfile = "uv.lock"
+
+[[project]]
+repo = "pydantic/pydantic-ai"
+lockfile = "uv.lock"

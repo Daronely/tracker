@@ -1,0 +1,431 @@
+{
+ "schema": 1,
+ "generated": "2026-12-04T20:35:28+00:00",
+ "wheelgap": "0.17.0",
+ "python": "3.13",
+ "targets": [
+  "linux-x86_64",
+  "linux-aarch64",
+  "macos-arm64",
+  "win-amd64"
+ ],
+ "projects": [
+  {
+   "repo": "fastapi/fastapi",
+   "lockfile": "uv.lock",
+   "branch": "master",
+   "sha": "8e36534d99c08c75ee1cbaa76c2e902235bfe402",
+   "generated": "2026-12-04T20:35:30+00:00",
+   "packages": 166,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [
+    {
+     "name": "jieba",
+     "version": "0.42.1",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    }
+   ],
+   "split": [],
+   "unknown": [],
+   "missing": [],
+   "complete": true,
+   "settings": "no-build = true\nno-binary-package = [\"jieba\"]\n",
+   "error": null
+  },
+  {
+   "repo": "browser-use/browser-use",
+   "lockfile": "uv.lock",
+   "branch": "main",
+   "sha": "f109c3840bbbc707277928d5ffc0b3d3626f261b",
+   "generated": "2026-12-04T20:35:31+00:00",
+   "packages": 85,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [],
+   "split": [],
+   "unknown": [],
+   "missing": [],
+   "complete": true,
+   "settings": "no-build = true\n",
+   "error": null
+  },
+  {
+   "repo": "crewAIInc/crewAI",
+   "lockfile": "uv.lock",
+   "branch": "main",
+   "sha": "048ed2d563ef4f70936c07bb06e341d17e9cbc1b",
+   "generated": "2026-12-04T20:35:36+00:00",
+   "packages": 492,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [
+    {
+     "name": "antlr4-python3-runtime",
+     "version": "4.9.3",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "ibm-cos-sdk",
+     "version": "2.14.3",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "ibm-cos-sdk-core",
+     "version": "2.14.3",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "ibm-cos-sdk-s3transfer",
+     "version": "2.14.3",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "langdetect",
+     "version": "1.0.9",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "openai-whisper",
+     "version": "20250625",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "pylatexenc",
+     "version": "2.10",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "pysher",
+     "version": "1.0.8",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    }
+   ],
+   "split": [
+    {
+     "name": "snowflake-connector-python",
+     "version": "4.8.0",
+     "builds_on": [
+      "macos-arm64"
+     ],
+     "wheel_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "win-amd64"
+     ],
+     "source": null,
+     "way_out": [
+      {
+       "target": "macos-arm64",
+       "kind": "upgrade",
+       "version": "4.8.1",
+       "wheel": null,
+       "reason": null,
+       "how": "In the project folder, run uv lock --upgrade-package snowflake-connector-python, then uv sync: uv moves each to the newest release your constraints allow, so check that it's at least snowflake-connector-python==4.8.1, then run wheelgap again."
+      }
+     ]
+    },
+    {
+     "name": "stagehand",
+     "version": "3.21.0",
+     "builds_on": [
+      "linux-aarch64"
+     ],
+     "wheel_on": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null,
+     "way_out": [
+      {
+       "target": "linux-aarch64",
+       "kind": "upgrade",
+       "version": "4.0.0",
+       "wheel": null,
+       "reason": null,
+       "how": "In the project folder, run uv lock --upgrade-package stagehand, then uv sync: uv moves each to the newest release your constraints allow, so check that it's at least stagehand==4.0.0, then run wheelgap again."
+      }
+     ]
+    }
+   ],
+   "unknown": [],
+   "missing": [],
+   "complete": false,
+   "settings": "no-build = true\nno-binary-package = [\"antlr4-python3-runtime\", \"ibm-cos-sdk\", \"ibm-cos-sdk-core\", \"ibm-cos-sdk-s3transfer\", \"langdetect\", \"openai-whisper\", \"pylatexenc\", \"pysher\"]\n",
+   "error": null
+  },
+  {
+   "repo": "openai/openai-agents-python",
+   "lockfile": "uv.lock",
+   "branch": "main",
+   "sha": "050b5b2a93da8cd3f320cc9c9fc6fc2eceae42a0",
+   "generated": "2026-12-04T20:35:37+00:00",
+   "packages": 204,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [
+    {
+     "name": "evdev",
+     "version": "1.9.2",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64"
+     ],
+     "source": null
+    }
+   ],
+   "split": [],
+   "unknown": [],
+   "missing": [],
+   "complete": true,
+   "settings": "no-build = true\nno-binary-package = [\"evdev\"]\n",
+   "error": null
+  },
+  {
+   "repo": "pydantic/pydantic",
+   "lockfile": "uv.lock",
+   "branch": "main",
+   "sha": "10737eebc71a7d079cbd8f8522315c912e89a029",
+   "generated": "2026-12-04T20:35:38+00:00",
+   "packages": 158,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [
+    {
+     "name": "mkdocs-exclude",
+     "version": "1.0.2",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "pydantic-docs",
+     "version": "0.0.1",
+     "builds_on": [],
+     "source": "git"
+    }
+   ],
+   "split": [],
+   "unknown": [],
+   "missing": [],
+   "complete": true,
+   "settings": "no-build = true\nno-binary-package = [\"mkdocs-exclude\", \"pydantic-docs\"]\n",
+   "error": null
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "lockfile": "uv.lock",
+   "branch": "main",
+   "sha": "77001c96f9507be0f4d009b83210a384a5e08bda",
+   "generated": "2026-12-04T20:35:40+00:00",
+   "packages": 115,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [
+    {
+     "name": "forbiddenfruit",
+     "version": "0.1.4",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "strict-no-cover",
+     "version": "0.1.1",
+     "builds_on": [],
+     "source": "git"
+    }
+   ],
+   "split": [],
+   "unknown": [],
+   "missing": [],
+   "complete": true,
+   "settings": "no-build = true\nno-binary-package = [\"forbiddenfruit\", \"strict-no-cover\"]\n",
+   "error": null
+  },
+  {
+   "repo": "prefecthq/prefect",
+   "lockfile": "uv.lock",
+   "branch": "main",
+   "sha": "42dc77457ad1f12b6bb55524c696ab8eda27be82",
+   "generated": "2026-12-04T20:35:43+00:00",
+   "packages": 352,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [
+    {
+     "name": "dbt-core-experimental-parser",
+     "version": "2.0.8",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "python-cli-bench",
+     "version": "0.1.0",
+     "builds_on": [],
+     "source": "git"
+    },
+    {
+     "name": "testslide",
+     "version": "2.7.1",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    }
+   ],
+   "split": [
+    {
+     "name": "pyre-check",
+     "version": "0.9.23",
+     "builds_on": [
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "wheel_on": [
+      "linux-x86_64"
+     ],
+     "source": null,
+     "way_out": [
+      {
+       "target": "linux-aarch64",
+       "kind": "none",
+       "version": null,
+       "wheel": null,
+       "reason": "no_newer_release",
+       "how": null
+      },
+      {
+       "target": "macos-arm64",
+       "kind": "upgrade",
+       "version": "0.10.0",
+       "wheel": null,
+       "reason": null,
+       "how": "In the project folder, run uv lock --upgrade-package pyre-check, then uv sync: uv moves each to the newest release your constraints allow, so check that it's at least pyre-check==0.10.0, then run wheelgap again."
+      },
+      {
+       "target": "win-amd64",
+       "kind": "none",
+       "version": null,
+       "wheel": null,
+       "reason": "no_newer_release",
+       "how": null
+      }
+     ]
+    }
+   ],
+   "unknown": [],
+   "missing": [],
+   "complete": false,
+   "settings": "no-build = true\nno-binary-package = [\"dbt-core-experimental-parser\", \"python-cli-bench\", \"testslide\"]\n",
+   "error": null
+  },
+  {
+   "repo": "pydantic/pydantic-ai",
+   "lockfile": "uv.lock",
+   "branch": "main",
+   "sha": "29fc1b43eeb3899ead7c22f5cd25ffc786cb1463",
+   "generated": "2026-12-04T20:35:47+00:00",
+   "packages": 438,
+   "file": "pyproject.toml",
+   "table": "[tool.uv]",
+   "allowed": [
+    {
+     "name": "forbiddenfruit",
+     "version": "0.1.4",
+     "builds_on": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "source": null
+    },
+    {
+     "name": "strict-no-cover",
+     "version": "0.1.1",
+     "builds_on": [],
+     "source": "git"
+    }
+   ],
+   "split": [],
+   "unknown": [],
+   "missing": [],
+   "complete": true,
+   "settings": "no-build = true\nno-binary-package = [\"forbiddenfruit\", \"strict-no-cover\"]\n",
+   "error": null
+  }
+ ]
+}

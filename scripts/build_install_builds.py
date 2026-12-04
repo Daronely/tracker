@@ -5,7 +5,7 @@ platform, and which ones on the most common target.
     python3 scripts/build_install_builds.py data/coverage.json _site
 
 Writes <site>/platforms/install-builds/index.html and adds it to <site>/sitemap.xml, so run it after build_pages.py, which
-writes the sitemap. Plain HTML, no JavaScript, under the site's usual CSP; every value from the file is escaped. A
+writes the sitemap, and after build_lockdown_page.py, whose page it links once it's built. Plain HTML, no JavaScript, under the site's usual CSP; every value from the file is escaped. A
 file of another shape stops with an error, so the publish step can warn and leave the page out.
 """
 
@@ -141,7 +141,8 @@ def _floors(data: dict) -> str:
     return f"glibc {t.get('glibc')}, musl {t.get('musl')}, macOS {t.get('macos')}"
 
 
-def page(data: dict, page_names: set[str]) -> str:
+def page(data: dict, page_names: set[str], lockdown: bool = False) -> str:
+    """lockdown: whether the Lockdown page (build_lockdown_page.py) is in the site, so the page links it."""
     e = html.escape
     built = counts(data)
     total = len(data["packages"])
@@ -174,7 +175,13 @@ def page(data: dict, page_names: set[str]) -> str:
         "has to build on a platform you ship to. <code>wheelgap lockdown</code> works out which those are and "
         "prints the settings that refuse every other build:</p>"
         "<p><code>uvx wheelgap@latest lockdown uv.lock -p 3.14 -t linux-x86_64,linux-aarch64</code></p>"
-        '<p><a href="/wheelgap/cli/#lockdown">How it works <span aria-hidden="true">→</span></a></p></aside>'
+        '<p><a href="/wheelgap/cli/#lockdown">How it works <span aria-hidden="true">→</span></a>'
+        + (
+            f' · <a href="{ROOT}lockdown/">What it takes on popular projects <span aria-hidden="true">→</span></a>'
+            if lockdown
+            else ""
+        )
+        + "</p></aside>"
         '<section aria-labelledby="by-platform"><h2 id="by-platform">By platform and Python</h2>'
         f"<p>How many of the top {total:,} packages build from source at install on each target.</p>"
         + _summary(data, built)
@@ -211,7 +218,9 @@ def build(coverage_path: Path, site: Path) -> Path:
     out = site / "platforms" / "install-builds"
     out.mkdir(parents=True, exist_ok=True)
     path = out / "index.html"
-    path.write_text(page(data, page_names), encoding="utf-8")
+    # The Lockdown page is built first (scan.yml); linked only once it's there, so a failed build leaves no dead link.
+    lockdown = (site / "lockdown" / "index.html").is_file()
+    path.write_text(page(data, page_names, lockdown), encoding="utf-8")
     build_campaigns.add_to_sitemap(site, [URL])
     return path
 
