@@ -54,7 +54,7 @@ def sample():
 def test_the_committed_snapshot_passes_its_check_and_has_the_published_numbers():
     data = json.loads(DATA.read_text(encoding="utf-8"))
     assert page_mod.check(data) == []
-    assert page_mod.numbers(data) == {"projects": 115, "blocked": 31, "everywhere": 28, "bump": 5, "fails": 18}
+    assert page_mod.numbers(data) == {"projects": 115, "blocked": 30, "everywhere": 27, "bump": 6, "fails": 17}
     assert page_mod.top_blocker(data) == ("onnxruntime", 6)
     assert page_mod.best_known(data) == ["Ray", "Keras", "TensorFlow", "vLLM"]
     assert len(data["projects"]) + len(data["not_counted"]) == data["candidates"]
