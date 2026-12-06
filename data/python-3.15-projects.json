@@ -797,14 +797,42 @@
    "repo": "docling-project/docling",
    "stars": 71528,
    "sha": "a0bd0155522ad8d058d78a642f65b7fb4335a652",
-   "install": "pip install docling-slim==2.156.0",
+   "install": "pip install docling==2.156.0",
    "py315": {
-    "linux-x86_64": true,
-    "macos-arm64": true,
-    "win-amd64": true
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
    },
-   "blockers": [],
-   "name": "docling"
+   "blockers": [
+    {
+     "package": "tree-sitter",
+     "version": "0.26.1",
+     "fixed_in": "0.27.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pyclipper",
+     "version": "1.4.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ],
+   "name": "Docling",
+   "resolved": true,
+   "with_gap_wheels": [
+    "linux-x86_64",
+    "win-amd64"
+   ]
   },
   {
    "repo": "scikit-learn/scikit-learn",
@@ -2339,7 +2367,11 @@
    ],
    "downloads_last_month": 2147027,
    "name": "EasyOCR",
-   "resolved": true
+   "resolved": true,
+   "with_gap_wheels": [
+    "linux-x86_64",
+    "win-amd64"
+   ]
   },
   {
    "repo": "pydantic/pydantic",
@@ -3319,5 +3351,6 @@
    "stars": 29407,
    "why": "no_input"
   }
- ]
+ ],
+ "gap_index": "https://wheelgap.github.io/wheels/simple/"
 }

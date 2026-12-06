@@ -54,7 +54,7 @@ def sample():
 def test_the_committed_snapshot_passes_its_check_and_has_the_published_numbers():
     data = json.loads(DATA.read_text(encoding="utf-8"))
     assert page_mod.check(data) == []
-    assert page_mod.numbers(data) == {"projects": 116, "blocked": 27, "everywhere": 24, "bump": 7, "fails": 13}
+    assert page_mod.numbers(data) == {"projects": 116, "blocked": 28, "everywhere": 25, "bump": 7, "fails": 13}
     assert page_mod.top_blocker(data) == ("onnxruntime", 7)
     assert page_mod.best_known(data) == ["Ray", "Keras", "TensorFlow", "vLLM"]
     assert len(data["projects"]) + len(data["not_counted"]) == data["candidates"]
@@ -204,3 +204,20 @@ def test_no_blocked_project_still_builds():
     data = sample()
     data["projects"] = [data["projects"][0]]
     assert page_mod.top_blocker(data) == ("", 0)
+
+
+def test_projects_that_install_with_gap_wheels_say_so():
+    data = sample()
+    data["projects"][3]["with_gap_wheels"] = ["linux-x86_64", "win-amd64"]
+    assert page_mod.check(data) == []
+    out = page_mod.page(data)
+    assert "<strong>pandas</strong> install from wheels today anyway" in out
+    row = out.split('id="caption-blocked"')[1].split(">pin/pandas<")[1].split("</tr>")[0]
+    assert "Installs today on Linux x86_64 and Windows x86_64" in row
+    data["projects"][4]["with_gap_wheels"] = ["linux-x86_64"]  # it doesn't fail there
+    assert any("with_gap_wheels" in p for p in page_mod.check(data))
+
+
+def test_the_committed_snapshot_names_the_projects_gap_wheels_fix():
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    assert [p["name"] for p in page_mod.with_gap_wheels(data)] == ["Docling", "EasyOCR"]

@@ -101,6 +101,9 @@ def check(data: object) -> list[str]:
         ):
             problems.append(f"{where}.py315 isn't a true, false or null per target, with at least one counted")
             continue
+        gap = p.get("with_gap_wheels")
+        if gap is not None and not (isinstance(gap, list) and gap and set(gap) <= {t for t, ok in py.items() if ok is False}):
+            problems.append(f"{where}.with_gap_wheels isn't a list of targets that fail")
         if "resolved" in p and not isinstance(p["resolved"], bool):
             problems.append(f"{where}.resolved isn't true or false")
         blockers = p.get("blockers")
@@ -306,6 +309,19 @@ def _shown(p: dict) -> tuple[list[dict], int]:
     return order[:SHOWN], max(0, len(order) - SHOWN)
 
 
+def with_gap_wheels(data: dict) -> list[dict]:
+    """The blocked projects that install from wheels on some failing targets once wheelgap's gap wheels are added."""
+    return [p for p in blocked(data) if p.get("with_gap_wheels")]
+
+
+def _gap_note(p: dict) -> str:
+    where = _join([html.escape(build_pages.PLATFORM_NAMES[t]) for t in p["with_gap_wheels"]])
+    return (
+        f'<br><strong>Installs today on {where}</strong> with <a href="/wheels/">wheelgap\'s gap wheels</a>: '
+        "<code>uvx wheelgap --fix</code> prints the line to add"
+    )
+
+
 def _blocked_table(data: dict) -> str:
     rows = []
     for p in sorted(blocked(data), key=lambda p: -p["stars"]):
@@ -315,7 +331,7 @@ def _blocked_table(data: dict) -> str:
         rows.append(
             f'<tr><th scope="row">{_repo(p)}</th><td>{p["stars"]:,}</td>'
             f"<td>{'<br>'.join(_blocker(b) for b in shown)}{extra}</td>{cells}"
-            f"<td>{'<br>'.join(_way_out(b) for b in shown)}</td></tr>"
+            f"<td>{'<br>'.join(_way_out(b) for b in shown)}{_gap_note(p) if p.get('with_gap_wheels') else ''}</td></tr>"
         )
     heads = "".join(f'<th scope="col">{html.escape(build_pages.PLATFORM_NAMES[t])}</th>' for t in TARGETS)
     return (
@@ -388,6 +404,19 @@ def _not_counted(data: dict) -> str:
     )
 
 
+def _gap_paragraph(data: dict) -> str:
+    fixed = with_gap_wheels(data)
+    if not fixed:
+        return ""
+    names = _join([f"<strong>{html.escape(p['name'])}</strong>" for p in sorted(fixed, key=lambda p: -p["stars"])])
+    return (
+        f"<p>{names} install from wheels today anyway with "
+        '<a href="/wheels/">wheelgap\'s gap wheels</a>: unofficial wheels of the exact releases in the way, built from '
+        "their PyPI sdists, where no official one exists. <code>uvx wheelgap --fix requirements.txt -p 3.15</code> "
+        "says which and prints the line to add.</p>"
+    )
+
+
 def page(data: dict, preview: dict | None = None) -> str:
     e = html.escape
     summary = lede(data)
@@ -409,6 +438,7 @@ def page(data: dict, preview: dict | None = None) -> str:
         "<code>pip download --only-binary=:all:</code>. <strong>✗ builds</strong>: pip has to build it from source "
         "there, which is slow and needs a compiler and headers. <strong>✗ fails</strong>: it has no source release "
         "either, so the install fails.</p>"
+        + _gap_paragraph(data)
         + _blocked_table(data)
         + "</section>"
         + '<section aria-labelledby="packages"><h2 id="packages">The packages behind them</h2>'
