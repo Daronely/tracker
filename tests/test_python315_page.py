@@ -54,8 +54,8 @@ def sample():
 def test_the_committed_snapshot_passes_its_check_and_has_the_published_numbers():
     data = json.loads(DATA.read_text(encoding="utf-8"))
     assert page_mod.check(data) == []
-    assert page_mod.numbers(data) == {"projects": 116, "blocked": 28, "everywhere": 25, "bump": 7, "fails": 13}
-    assert page_mod.top_blocker(data) == ("onnxruntime", 7)
+    assert page_mod.numbers(data) == {"projects": 115, "blocked": 31, "everywhere": 28, "bump": 5, "fails": 18}
+    assert page_mod.top_blocker(data) == ("onnxruntime", 6)
     assert page_mod.best_known(data) == ["Ray", "Keras", "TensorFlow", "vLLM"]
     assert len(data["projects"]) + len(data["not_counted"]) == data["candidates"]
 
@@ -65,7 +65,7 @@ def test_lede_and_card_say_the_same_numbers():
     lede = page_mod.lede(data)
     assert lede.startswith("Of GitHub's most-starred Python projects, 6 install from prebuilt wheels on Python 3.13 or 3.14.")
     assert "Eight weeks after Python 3.15 came out, 5 of them still can't on 3.15:" in lede
-    assert "for 3 of them a package has no source to build" in lede
+    assert "for 3 of them pip can't install a package in the way at all" in lede
     assert "For 1 of the 5, every package in the way already has a release with the wheel" in lede
     card = page_mod.card(data)
     assert card["page"] == "python-3.15"
@@ -221,3 +221,16 @@ def test_projects_that_install_with_gap_wheels_say_so():
 def test_the_committed_snapshot_names_the_projects_gap_wheels_fix():
     data = json.loads(DATA.read_text(encoding="utf-8"))
     assert [p["name"] for p in page_mod.with_gap_wheels(data)] == ["Docling", "EasyOCR"]
+
+
+def test_a_requires_python_that_leaves_315_out_shows_as_a_failed_install():
+    data = sample()
+    data["projects"][0]["py315"] = {"linux-x86_64": False, "macos-arm64": False, "win-amd64": False}
+    data["projects"][0]["blockers"] = [
+        {"package": "works", "version": "1.0", "fixed_in": None, "has_sdist": None, "requires_python": "!=3.15,>=3.11",
+         "targets": ["linux-x86_64", "macos-arm64", "win-amd64"]}
+    ]  # fmt: skip
+    assert page_mod.check(data) == []
+    row = page_mod.page(data).split('id="caption-blocked"')[1].split(">big/works<")[1].split("</tr>")[0]
+    assert row.count("✗ fails") == 3 and "Requires-Python !=3.15,&gt;=3.11" in row and "Waiting on works to allow Python 3.15" in row
+    assert page_mod.numbers(data)["fails"] == 4

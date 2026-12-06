@@ -119,6 +119,18 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "graphifyy",
+     "version": "0.9.127",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.15,>=3.11.5",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 2392857,
@@ -469,6 +481,16 @@
      "targets": [
       "linux-x86_64"
      ]
+    },
+    {
+     "package": "vllm",
+     "version": "0.34.0",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.15,>=3.11",
+     "targets": [
+      "linux-x86_64"
+     ]
     }
    ],
    "downloads_last_month": 2826432,
@@ -695,6 +717,18 @@
      "version": "2.14.1",
      "fixed_in": "2.15.0",
      "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "unsloth",
+     "version": "2026.12.3",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.15,>=3.9",
      "targets": [
       "linux-x86_64",
       "macos-arm64",
@@ -993,6 +1027,18 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "crewai",
+     "version": "1.15.50",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.14,>=3.10",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 2477900,
@@ -1188,11 +1234,24 @@
    "sha": "95d3c6f6c03bdc7935a805854a94f5e4e9535f5b",
    "install": "pip install -r requirements.txt",
    "py315": {
-    "linux-x86_64": true,
-    "macos-arm64": true,
-    "win-amd64": true
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
    },
-   "blockers": [],
+   "blockers": [
+    {
+     "package": "web-py",
+     "version": "0.76",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.15,>=3.10",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ],
    "name": "CowAgent"
   },
   {
@@ -1201,11 +1260,48 @@
    "sha": "b1c928867f0e448b94ac6b445cddcae97c570297",
    "install": "pip install apache-airflow==3.4.0",
    "py315": {
-    "linux-x86_64": true,
-    "macos-arm64": true,
-    "win-amd64": true
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
    },
-   "blockers": [],
+   "blockers": [
+    {
+     "package": "apache-airflow",
+     "version": "3.4.0",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "!=3.15,>=3.11",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "apache-airflow-core",
+     "version": "3.4.0",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "!=3.15,>=3.11",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "apache-airflow-task-sdk",
+     "version": "1.4.0",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "!=3.15,>=3.11",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ],
    "name": "airflow"
   },
   {
@@ -1266,11 +1362,60 @@
    "sha": "c6e231caf32b7fc97e6459817fff66458cf7e7c4",
    "install": "pip install vnpy==4.5.0",
    "py315": {
-    "linux-x86_64": true,
-    "macos-arm64": true,
-    "win-amd64": true
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
    },
-   "blockers": [],
+   "blockers": [
+    {
+     "package": "pyside6",
+     "version": "6.8.2.1",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.14,>=3.9",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pyside6-addons",
+     "version": "6.8.2.1",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.14,>=3.9",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pyside6-essentials",
+     "version": "6.8.2.1",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.14,>=3.9",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "shiboken6",
+     "version": "6.8.2.1",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.14,>=3.9",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ],
    "name": "vnpy"
   },
   {
@@ -1660,29 +1805,29 @@
    "sha": "bd8b22b29fddae1132198838da577115eac9cfbc",
    "install": "pip install copilotkit==0.1.97",
    "py315": {
-    "linux-x86_64": true,
-    "macos-arm64": true,
-    "win-amd64": true
-   },
-   "blockers": [],
-   "name": "CopilotKit"
-  },
-  {
-   "repo": "PDFMathTranslate/PDFMathTranslate",
-   "stars": 38872,
-   "sha": "22b687edbd0732e93daecbaa78187c99a644788e",
-   "install": "pip install . (pyproject.toml dependencies)",
-   "py315": {
     "linux-x86_64": false,
     "macos-arm64": false,
     "win-amd64": false
    },
    "blockers": [
     {
-     "package": "onnxruntime",
-     "version": "1.32.0",
+     "package": "ag-ui-langgraph",
+     "version": "0.1.0",
      "fixed_in": null,
-     "has_sdist": false,
+     "has_sdist": null,
+     "requires_python": "<3.15,>=3.10",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "copilotkit",
+     "version": "0.1.97",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.15,>=3.10",
      "targets": [
       "linux-x86_64",
       "macos-arm64",
@@ -1690,8 +1835,7 @@
      ]
     }
    ],
-   "name": "PDFMathTranslate",
-   "resolved": true
+   "name": "CopilotKit"
   },
   {
    "repo": "langfuse/langfuse",
@@ -1796,6 +1940,18 @@
      "version": "1.32.0",
      "fixed_in": null,
      "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "graphrag",
+     "version": "3.3.0",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": "<3.14,>=3.11",
      "targets": [
       "linux-x86_64",
       "macos-arm64",
@@ -2322,6 +2478,19 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "genesis-world",
+     "version": "0.4.6",
+     "fixed_in": null,
+     "has_sdist": null,
+     "requires_python": ">=3.12,<3.15",
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "note": "the project's own requires-python in pyproject.toml"
     }
    ],
    "name": "genesis-world",
@@ -3056,6 +3225,11 @@
    "repo": "gto76/python-cheatsheet",
    "stars": 39064,
    "why": "no_input"
+  },
+  {
+   "repo": "PDFMathTranslate/PDFMathTranslate",
+   "stars": 38872,
+   "why": "not_wheels_before"
   },
   {
    "repo": "httpie/cli",

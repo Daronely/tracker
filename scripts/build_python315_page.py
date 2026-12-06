@@ -131,6 +131,8 @@ def check(data: object) -> list[str]:
             targets = b.get("targets")
             if not (isinstance(targets, list) and targets and set(targets) <= failing):
                 problems.append(f"{at}.targets isn't a list of the targets that fail")
+            if "requires_python" in b and not (isinstance(b["requires_python"], str) and 0 < len(b["requires_python"]) <= 100):
+                problems.append(f"{at}.requires_python isn't a short string")
             if "note" in b and not (isinstance(b["note"], str) and len(b["note"]) <= 300):
                 problems.append(f"{at}.note isn't a short string")
         named = {t for b in blockers if isinstance(b, dict) and isinstance(b.get("targets"), list) for t in b["targets"]}
@@ -192,6 +194,11 @@ def _plural(n: int, one: str, many: str) -> str:
     return f"{n:,} {one if n == 1 else many}"
 
 
+def _refused(b: dict) -> bool:
+    """pip can't install this release at all on 3.15: no source to build, or its Requires-Python leaves 3.15 out."""
+    return b["has_sdist"] is False or bool(b.get("requires_python"))
+
+
 def blocked(data: dict) -> list[dict]:
     return [p for p in data["projects"] if False in p["py315"].values()]
 
@@ -206,7 +213,7 @@ def numbers(data: dict) -> dict[str, int]:
         # Every package in the way has a release with the wheel, and with those allowed it resolved (resolved: the
         # search for every blocker reached a working set; false when a pin conflict stopped it first).
         "bump": sum(p.get("resolved", True) and all(b["fixed_in"] for b in p["blockers"]) for p in out),
-        "fails": sum(any(b["has_sdist"] is False for b in p["blockers"]) for p in out),
+        "fails": sum(any(_refused(b) for b in p["blockers"]) for p in out),
     }
 
 
@@ -241,8 +248,8 @@ def lede(data: dict) -> str:
         f"Of GitHub's most-starred Python projects, {n['projects']:,} install from prebuilt wheels on Python "
         f"{_earlier(data)}. {_words(weeks)} weeks after Python {data['python']} came out, {n['blocked']:,} of them "
         f"still can't on {data['python']}" + (f", {_join(names)} among them" if names else "") + ": pip has to build "
-        f"packages from source first, and for {n['fails']:,} of them a package has no source to build, so the install "
-        f"fails. For {n['bump']:,} of the {n['blocked']:,}, every package in the way already has a release with the "
+        f"packages from source first, and for {n['fails']:,} of them pip can't install a package in the way at all (no source to "
+        f"build, or a Requires-Python that leaves 3.15 out), so the install fails. For {n['bump']:,} of the {n['blocked']:,}, every package in the way already has a release with the "
         "wheel, and version pins keep it out."
     )
 
@@ -278,13 +285,17 @@ def _cell(p: dict, target: str) -> str:
         return '<td><span class="status s-none" title="Not counted: no wheels-only install here on earlier Pythons">–</span></td>'
     if p["py315"][target]:
         return '<td><span class="status s-wheel">✓ wheels</span></td>'
-    if any(b["has_sdist"] is False and target in b["targets"] for b in p["blockers"]):
+    if any(_refused(b) and target in b["targets"] for b in p["blockers"]):
         return '<td><span class="status s-missing">✗ fails</span></td>'
     return '<td><span class="status s-source">✗ builds</span></td>'
 
 
 def _way_out(b: dict) -> str:
     e = html.escape
+    if b.get("requires_python"):
+        if b["fixed_in"]:
+            return f"{e(b['package'])} {e(b['fixed_in'])} allows Python 3.15"
+        return f"Waiting on {e(b['package'])} to allow Python 3.15"
     if b["fixed_in"]:
         return f"{e(b['package'])} {e(b['fixed_in'])} has the wheel"
     return f"Waiting on {e(b['package'])}: no Python 3.15 wheel yet"
@@ -293,7 +304,9 @@ def _way_out(b: dict) -> str:
 def _blocker(b: dict) -> str:
     e = html.escape
     text = f"<code>{e(b['package'])}</code> {e(b['version'])}"
-    if b["has_sdist"] is False:
+    if b.get("requires_python"):
+        text += f" <small>(Requires-Python {e(b['requires_python'])}: pip won't install it on 3.15)</small>"
+    elif b["has_sdist"] is False:
         text += " <small>(no source release)</small>"
     if b.get("note"):
         text += f"<br><small>{e(b['note'])}</small>"
@@ -305,7 +318,7 @@ SHOWN = 4  # blockers listed per project in the table; the data file has them al
 
 def _shown(p: dict) -> tuple[list[dict], int]:
     """A project's blockers to list, those with no source release first (they decide ✗ fails), and how many more."""
-    order = sorted(p["blockers"], key=lambda b: (b["has_sdist"] is not False, b["fixed_in"] is not None))
+    order = sorted(p["blockers"], key=lambda b: (not _refused(b), b["fixed_in"] is not None))
     return order[:SHOWN], max(0, len(order) - SHOWN)
 
 
@@ -442,8 +455,8 @@ def page(data: dict, preview: dict | None = None) -> str:
         f"<p>{n['blocked']:,} projects, {n['everywhere']:,} of them on all three platforms. <strong>Blocked by</strong> "
         "lists every package uv found no wheel for, each named in uv's own error and checked again with "
         "<code>pip download --only-binary=:all:</code>. <strong>✗ builds</strong>: pip has to build it from source "
-        "there, which is slow and needs a compiler and headers. <strong>✗ fails</strong>: it has no source release "
-        "either, so the install fails.</p>"
+        "there, which is slow and needs a compiler and headers. <strong>✗ fails</strong>: pip can't install it at "
+        "all, because a package has no source release either, or its Requires-Python leaves 3.15 out.</p>"
         + _gap_paragraph(data)
         + _blocked_table(data)
         + "</section>"
@@ -481,7 +494,10 @@ def page(data: dict, preview: dict | None = None) -> str:
         f"Python but not on {e(data['python'])}. A ✓ can mean uv stepped back to an older release with a wheel "
         "(ComfyUI gets an older kornia, since the newest needs kornia-rs, which has no Python 3.15 wheel). Where uv "
         "took a pre-release that pip wouldn't (pip takes a final release when one fits, even if it has to build it), "
-        "the final release is what was checked: that's how scikit-image 0.26.0 shows up for EasyOCR.</p>"
+        "the final release is what was checked: that's how scikit-image 0.26.0 shows up for EasyOCR. uv also ignores the "
+        "upper bound of a release's Requires-Python, which pip doesn't, so every result was checked against each "
+        "picked release's Requires-Python and resolved again skipping the ones that leave the Python out, as pip "
+        "does: that's how Apache Airflow (<code>!=3.15</code>) shows up.</p>"
         "<p>That rule leaves out more than it should, never less: a pure-Python package with no wheel builds without a "
         "compiler, but <code>--no-build</code> refuses it too, so a project that needs one isn't counted. A project "
         "installed from its committed lockfile isn't counted either, since its answer depends on when the lock was "
