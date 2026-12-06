@@ -405,15 +405,21 @@ def _not_counted(data: dict) -> str:
 
 
 def _gap_paragraph(data: dict) -> str:
-    fixed = with_gap_wheels(data)
+    fixed = sorted(with_gap_wheels(data), key=lambda p: -p["stars"])
     if not fixed:
         return ""
-    names = _join([f"<strong>{html.escape(p['name'])}</strong>" for p in sorted(fixed, key=lambda p: -p["stars"])])
+    each = _join(
+        [
+            f"<strong>{html.escape(p['name'])}</strong> on "
+            + _join([html.escape(build_pages.PLATFORM_NAMES[t]) for t in p["with_gap_wheels"]])
+            for p in fixed
+        ]
+    )
     return (
-        f"<p>{names} install from wheels today anyway with "
-        '<a href="/wheels/">wheelgap\'s gap wheels</a>: unofficial wheels of the exact releases in the way, built from '
-        "their PyPI sdists, where no official one exists. <code>uvx wheelgap --fix requirements.txt -p 3.15</code> "
-        "says which and prints the line to add.</p>"
+        f"<p>Some install from wheels today anyway with <a href=\"/wheels/\">wheelgap's gap wheels</a> (unofficial "
+        f"wheels of the exact releases in the way, built from their PyPI sdists, where no official one exists): {each}. "
+        "<code>uvx wheelgap PACKAGE --deps -p 3.15 --fix</code> (or your requirements file or lockfile in place of "
+        "<code>PACKAGE --deps</code>) names them and prints the line to add.</p>"
     )
 
 
@@ -473,7 +479,9 @@ def page(data: dict, preview: dict | None = None) -> str:
         "resolved. A platform counts for a project only if it resolves from wheels there on Python "
         f"{e(_earlier(data))} (a dash in the tables otherwise): a blocked project installs from wheels on an earlier "
         f"Python but not on {e(data['python'])}. A ✓ can mean uv stepped back to an older release with a wheel "
-        "(ComfyUI gets an older kornia, since the newest needs kornia-rs, which has no Python 3.15 wheel).</p>"
+        "(ComfyUI gets an older kornia, since the newest needs kornia-rs, which has no Python 3.15 wheel). Where uv "
+        "took a pre-release that pip wouldn't (pip takes a final release when one fits, even if it has to build it), "
+        "the final release is what was checked: that's how scikit-image 0.26.0 shows up for EasyOCR.</p>"
         "<p>That rule leaves out more than it should, never less: a pure-Python package with no wheel builds without a "
         "compiler, but <code>--no-build</code> refuses it too, so a project that needs one isn't counted. A project "
         "installed from its committed lockfile isn't counted either, since its answer depends on when the lock was "

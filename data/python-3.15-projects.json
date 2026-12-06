@@ -2311,6 +2311,17 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "scikit-image",
+     "version": "0.26.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "name": "genesis-world",
@@ -2363,14 +2374,24 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "scikit-image",
+     "version": "0.26.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 2147027,
    "name": "EasyOCR",
    "resolved": true,
    "with_gap_wheels": [
-    "linux-x86_64",
-    "win-amd64"
+    "linux-x86_64"
    ]
   },
   {

@@ -211,7 +211,7 @@ def test_projects_that_install_with_gap_wheels_say_so():
     data["projects"][3]["with_gap_wheels"] = ["linux-x86_64", "win-amd64"]
     assert page_mod.check(data) == []
     out = page_mod.page(data)
-    assert "<strong>pandas</strong> install from wheels today anyway" in out
+    assert "<strong>pandas</strong> on Linux x86_64 and Windows x86_64." in out
     row = out.split('id="caption-blocked"')[1].split(">pin/pandas<")[1].split("</tr>")[0]
     assert "Installs today on Linux x86_64 and Windows x86_64" in row
     data["projects"][4]["with_gap_wheels"] = ["linux-x86_64"]  # it doesn't fail there
