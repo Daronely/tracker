@@ -67,6 +67,18 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "h5py",
+     "version": "3.14.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "note": "tensorflow requires h5py<3.15, and no h5py release has a Python 3.15 wheel yet: still in the way once tensorflow itself has one"
     }
    ],
    "downloads_last_month": 10017672,
