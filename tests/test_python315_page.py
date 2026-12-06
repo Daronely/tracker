@@ -1,0 +1,169 @@
+"""The Python 3.15 projects page: scripts/build_python315_page.py (the page, its shape check and its share card), from
+the committed snapshot data/python-3.15-projects.json and from small hand-made files. Offline."""
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from scripts import build_python315_page as page_mod
+from scripts import share_cards
+from table_checks import check_tables
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data" / "python-3.15-projects.json"
+SHA = "b" * 40
+FINE = {"linux-x86_64": True, "macos-arm64": True, "win-amd64": True}
+
+
+def project(repo, stars, py315=None, blockers=()):
+    return {
+        "repo": repo, "stars": stars, "sha": SHA, "install": f"pip install {repo.split('/')[1]}==1.0",
+        "py315": py315 or dict(FINE), "blockers": list(blockers),
+    }  # fmt: skip
+
+
+def blocker(package, version, fixed_in=None, has_sdist=True, targets=("linux-x86_64", "macos-arm64", "win-amd64")):
+    return {"package": package, "version": version, "fixed_in": fixed_in, "has_sdist": has_sdist, "targets": list(targets)}
+
+
+ALL_FAIL = {"linux-x86_64": False, "macos-arm64": False, "win-amd64": False}
+
+
+def sample():
+    return {
+        "schema": 1, "generated": "2026-12-06", "python": "3.15", "python_released": "2026-10-09", "baseline": "3.13",
+        "uv": "0.13.1", "wheelgap": "0.19.0", "targets": ["linux-x86_64", "macos-arm64", "win-amd64"], "glibc": "2.39",
+        "macos": "14.0", "candidates": 10,
+        "projects": [
+            project("big/works", 900),
+            project("onnx/user-a", 800, dict(ALL_FAIL), [blocker("onnxruntime", "1.32.0", has_sdist=False)]),
+            project("onnx/user-b", 700, dict(ALL_FAIL), [blocker("onnxruntime", "1.32.0", has_sdist=False)]),
+            project("pin/pandas", 600, dict(ALL_FAIL), [blocker("pandas", "2.3.3", fixed_in="3.1.2")]),
+            project("win/only", 500, {**FINE, "win-amd64": False},
+                    [blocker("windows-curses", "2.4.2", has_sdist=False, targets=["win-amd64"])]),
+        ],
+        "not_counted": [{"repo": "a/list", "stars": 1000, "why": "not_software"},
+                        {"repo": "old/pins", "stars": 50, "why": "not_wheels_on_313"}],
+    }  # fmt: skip
+
+
+def test_the_committed_snapshot_passes_its_check_and_has_the_published_numbers():
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    assert page_mod.check(data) == []
+    assert page_mod.numbers(data) == {"projects": 98, "blocked": 25, "everywhere": 23, "bump": 13, "fails": 9}
+    assert page_mod.top_blocker(data) == ("onnxruntime", 5)
+    assert len(data["projects"]) + len(data["not_counted"]) == data["candidates"]
+
+
+def test_lede_and_card_say_the_same_numbers():
+    data = sample()
+    lede = page_mod.lede(data)
+    assert "Python 3.15 came out on 9 October 2026. Eight weeks later, 4 of the 5 most-starred" in lede
+    assert "for 3 of them there's no source to build" in lede
+    assert "In 1 of the 4, a release with the wheel is already out" in lede
+    card = page_mod.card(data)
+    assert card["page"] == "python-3.15"
+    assert card["headline"] == "4 of 5 popular Python projects still can't install from wheels"
+    assert card["emphasis"] == "4 of 5"
+    assert card["lines"] == ["8 weeks after Python 3.15 came out", "1 is one version bump away · onnxruntime alone blocks 2"]
+
+
+def test_page_shows_builds_fails_and_wheels_per_platform():
+    out = page_mod.page(sample())
+    assert check_tables(out) == [
+        "Projects that can't install from wheels on Python 3.15",
+        "The packages that block them",
+        "Projects that install from wheels on Python 3.15",
+    ]
+    blocked = out.split('id="caption-blocked"')[1].split("</table>")[0]
+    row = blocked.split(">pin/pandas<")[1].split("</tr>")[0]
+    assert row.count("✗ builds") == 3 and "Allow pandas 3.1.2, which has the wheel" in row
+    row = blocked.split(">onnx/user-a<")[1].split("</tr>")[0]
+    assert row.count("✗ fails") == 3 and "no source release" in row and "Waiting on onnxruntime" in row
+    row = blocked.split(">win/only<")[1].split("</tr>")[0]
+    assert row.count("✓ wheels") == 2 and row.count("✗ fails") == 1
+    assert "big/works" not in blocked
+    working = out.split('id="caption-working"')[1].split("</table>")[0]
+    assert "big/works" in working and "pin/pandas" not in working
+    assert "Yes, from 3.1.2" in out and "No: waiting on its maintainers" in out
+    assert "?py=3.15" in out  # the box that checks your own repo on 3.15
+    assert "a list, book, course or data" in out and "a/list" in out  # the folded list of what isn't counted
+
+
+def test_page_escapes_everything_from_the_data():
+    data = sample()
+    data["projects"][3]["install"] = "<script>alert(1)</script>"
+    data["projects"][3]["blockers"][0]["note"] = '<img src=x onerror="x">'
+    assert page_mod.check(data) == []
+    out = page_mod.page(data)
+    assert "<script>alert" not in out and "<img src=x" not in out
+    assert "&lt;img src=x onerror=&quot;x&quot;&gt;" in out
+
+
+@pytest.mark.parametrize(
+    "change, problem",
+    [
+        (lambda d: d["projects"][0].update(repo="no-slash"), "projects[0].repo isn't OWNER/NAME"),
+        (lambda d: d["projects"][0].update(repo='a/"x'), "projects[0].repo isn't OWNER/NAME"),
+        (lambda d: d["projects"][0].update(sha="nope"), "projects[0].sha isn't a commit"),
+        (lambda d: d["projects"][0]["py315"].update({"linux-x86_64": False}), "projects[0] has blockers exactly when a target fails"),
+        (lambda d: d["projects"][1].update(blockers=[]), "projects[1] has blockers exactly when a target fails"),
+        (lambda d: d["projects"][4]["blockers"][0].update(targets=["linux-x86_64"]), "targets isn't a list of the targets that fail"),
+        (lambda d: d["projects"][3]["blockers"][0].update(package="bad name"), "package isn't a package name"),
+        (lambda d: d["projects"][3]["blockers"][0].update(fixed_in="<b>"), "fixed_in isn't a version or null"),
+        (lambda d: d.update(targets=["linux-x86_64"]), "targets isn't"),
+        (lambda d: d["not_counted"].append({"repo": "x/y", "stars": 1, "why": "because"}), "not_counted[2]"),
+        (lambda d: d["projects"].append(copy.deepcopy(d["projects"][0])), "a project is listed twice"),
+    ],
+)  # fmt: skip
+def test_check_refuses_other_shapes(change, problem):
+    data = sample()
+    change(data)
+    assert any(problem in p for p in page_mod.check(data)), page_mod.check(data)
+
+
+def test_build_writes_the_page_and_the_sitemap_and_names_its_card_only_once_installed(tmp_path):
+    path = tmp_path / "data.json"
+    path.write_text(json.dumps(sample()), encoding="utf-8")
+    site = tmp_path / "site"
+    written = page_mod.build(path, site)
+    assert written == site / "python-3.15" / "index.html"
+    out = written.read_text(encoding="utf-8")
+    assert f"{page_mod.BASE}og.png" in out  # the site's own image until a card is installed
+    assert (site / "sitemap.xml").read_text(encoding="utf-8").count(f"<loc>{page_mod.URL}</loc>") == 1
+    (site / "python-3.15" / "og.png").write_bytes(b"png")
+    out = page_mod.build(path, site).read_text(encoding="utf-8")
+    assert f"{page_mod.URL}og.png" in out
+    assert (site / "sitemap.xml").read_text(encoding="utf-8").count(f"<loc>{page_mod.URL}</loc>") == 1
+
+
+def test_a_bad_file_stops_the_build(tmp_path):
+    path = tmp_path / "data.json"
+    data = sample()
+    data["projects"][0]["sha"] = "x"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(SystemExit, match="sha isn't a commit"):
+        page_mod.build(path, tmp_path / "site")
+
+
+def test_share_cards_makes_its_card_only_when_given_the_file(tmp_path):
+    fixed = [ROOT / "data" / n for n in ("upstream-fixes.json", "upstream-fixes-freethreaded.json", "builds.json",
+                                          "upstream-proofs.json", "timeline.json")]  # fmt: skip
+    assert "python-3.15" not in share_cards.cards(*fixed)
+    found = share_cards.cards(*fixed, DATA)
+    assert found["python-3.15"] == page_mod.card(page_mod.load(DATA))
+    bad = tmp_path / "bad.json"
+    bad.write_text("{}", encoding="utf-8")
+    assert isinstance(share_cards.cards(*fixed, bad)["python-3.15"], str)  # that page only, with the reason
+
+
+def test_the_workflow_draws_its_card_and_builds_it_after_the_cards_are_installed():
+    scan = (ROOT / ".github/workflows/scan.yml").read_text(encoding="utf-8")
+    cards = scan.split("\n  cards:\n")[1].split("\n  publish:\n")[0]
+    assert "data/timeline.json \\\n            data/python-3.15-projects.json \\" in cards
+    step = scan.split("\n  publish:\n")[1].split("- name: Assemble the site")[1]
+    install = step.index("scripts/share_cards.py install")
+    assert "data/timeline.json \\\n            data/python-3.15-projects.json \\" in step[install:]
+    assert install < step.index("python3 scripts/build_python315_page.py data/python-3.15-projects.json _site")

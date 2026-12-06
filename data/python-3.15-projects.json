@@ -1,0 +1,2459 @@
+{
+ "schema": 1,
+ "generated": "2026-12-06",
+ "python": "3.15",
+ "python_released": "2026-10-09",
+ "baseline": "3.13",
+ "uv": "0.13.1",
+ "wheelgap": "0.19.0",
+ "targets": [
+  "linux-x86_64",
+  "macos-arm64",
+  "win-amd64"
+ ],
+ "glibc": "2.39",
+ "macos": "14.0",
+ "candidates": 291,
+ "projects": [
+  {
+   "repo": "yt-dlp/yt-dlp",
+   "stars": 213379,
+   "sha": "2dac3f3f757706cf711f5dd8cef4ef8a8d845575",
+   "install": "pip install yt-dlp==2026.12.6",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "huggingface/transformers",
+   "stars": 169689,
+   "sha": "fbdb715c41eba47b8e507e3688f55a375be27b0e",
+   "install": "pip install transformers==5.26.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Graphify-Labs/graphify",
+   "stars": 157712,
+   "sha": "da1245e367935c31d41d6ec99d9d9b6f6f213134",
+   "install": "pip install graphifyy==0.9.127",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "tree-sitter",
+     "version": "0.25.2",
+     "fixed_in": "0.27.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "github/spec-kit",
+   "stars": 154114,
+   "sha": "be0c8d65066b576ddf734ea7a58db0b45c0e0b0f",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Comfy-Org/ComfyUI",
+   "stars": 150219,
+   "sha": "237920dcce5b5c100e91789f9058c486ceeb60cc",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "harry0703/MoneyPrinterTurbo",
+   "stars": 147925,
+   "sha": "0be66770674d811ae742798444a69544a29512fb",
+   "install": "pip install mpt==1.3.11",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "PyYAML",
+     "version": "6.0.3",
+     "fixed_in": "6.0.4",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "ytdl-org/youtube-dl",
+   "stars": 141733,
+   "sha": "41b8560994f9c9a6d1591cd48e0b5d768634b100",
+   "install": "pip install youtube_dl==2021.12.17",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "browser-use/browser-use",
+   "stars": 122886,
+   "sha": "30dffbb9285e7bd8d2c81698d8a4712d5953ada5",
+   "install": "pip install browser-use==1.0.9",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Panniantong/Agent-Reach",
+   "stars": 117582,
+   "sha": "8d9ecc1f5521fe7d223cde782aaa4005695e2671",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "D4Vinci/Scrapling",
+   "stars": 108270,
+   "sha": "6c61f60fc4bed0e3c673cc425bb5cd29671f39a1",
+   "install": "pip install scrapling==0.5.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "pytorch/pytorch",
+   "stars": 106016,
+   "sha": "4f8e8059e7f12c689ccad49d00b77f9286539c86",
+   "install": "pip install torch==2.15.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "fastapi/fastapi",
+   "stars": 105293,
+   "sha": "0124309edd2a59c8413716739e267c4f4e6e2d14",
+   "install": "pip install fastapi==0.165.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "odysseus-dev/odysseus",
+   "stars": 96168,
+   "sha": "e3d13f40dadc60c6f717389b26ab9a6de9914919",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "onnxruntime",
+     "version": "1.32.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "PaddlePaddle/PaddleOCR",
+   "stars": 93869,
+   "sha": "5cf92330404ea5860077b488557bdce2268e980e",
+   "install": "pip install paddleocr==3.8.0",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "PyYAML",
+     "version": "6.0.2",
+     "fixed_in": "6.0.4",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "django/django",
+   "stars": 91292,
+   "sha": "6627fe5101667a292bc47f62f37edc49eb593207",
+   "install": "pip install Django==6.1.4",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "unclecode/crawl4ai",
+   "stars": 88567,
+   "sha": "4e4bab5d44a7557eb403f137ec589833368a3e38",
+   "install": "pip install Crawl4AI==0.9.6",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "fastuuid",
+     "version": "0.14.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "OpenMontageInc/OpenMontage",
+   "stars": 85885,
+   "sha": "ba0f204eabf9e9e7ecbc7ad2f14a0c4988e39745",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Z4nzu/hackingtool",
+   "stars": 82387,
+   "sha": "c3a858990f1f772e5c59f10c51f1a7aeb888ef23",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "headroomlabs-ai/headroom",
+   "stars": 81619,
+   "sha": "d72e56fbbc58373058f89fd8476604e6f1baaefa",
+   "install": "pip install headroom-ai==0.45.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "unslothai/unsloth",
+   "stars": 81535,
+   "sha": "32badb7f5c14399726967eb3f0e235b73ba96b34",
+   "install": "pip install unsloth==2026.12.3",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "torch",
+     "version": "2.14.1",
+     "fixed_in": "2.15.0",
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "hiyouga/LlamaFactory",
+   "stars": 76418,
+   "sha": "c43870d3a1d9f84ee57b0855ea4b74aaf9ccf8db",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "pandas",
+     "version": "2.3.3",
+     "fixed_in": "3.1.2",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "pallets/flask",
+   "stars": 74757,
+   "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+   "install": "pip install Flask==3.1.3",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "ansible/ansible",
+   "stars": 71811,
+   "sha": "439ded179564fd24b76b811545d57002da06a64e",
+   "install": "pip install ansible-core==2.22.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "docling-project/docling",
+   "stars": 71528,
+   "sha": "a0bd0155522ad8d058d78a642f65b7fb4335a652",
+   "install": "pip install docling-slim==2.156.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "scikit-learn/scikit-learn",
+   "stars": 68500,
+   "sha": "92040160de3c6ce20b53c6456dc5f42a771b5f14",
+   "install": "pip install scikit-learn==1.9.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "scrapy/scrapy",
+   "stars": 65801,
+   "sha": "d890731bd74d2da560df5d1e77e7004400fc1e82",
+   "install": "pip install Scrapy==2.20.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "BerriAI/litellm",
+   "stars": 64605,
+   "sha": "061cdc75fa9dfcb52b0aa0cc304297193543886e",
+   "install": "pip install litellm==1.112.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "keras-team/keras",
+   "stars": 64465,
+   "sha": "9cba8626ded4e04398e201e78972abb06056349c",
+   "install": "pip install keras==3.16.0",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "h5py",
+     "version": "3.16.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "ultralytics/ultralytics",
+   "stars": 64035,
+   "sha": "6f937351a27034d2aba5dc1f4b7c3c63fcaffaa9",
+   "install": "pip install ultralytics==8.4.228",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "jamiepine/voicebox",
+   "stars": 61890,
+   "sha": "593f3b45c98d9bcb12c290c32672d4d5f3d6cd35",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "crewAIInc/crewAI",
+   "stars": 61575,
+   "sha": "4a8b2e56c9d81348f1cfc2eea899eb3e6c079946",
+   "install": "pip install crewai==1.15.50",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "pydantic-core",
+     "version": "2.41.5",
+     "fixed_in": "2.50.5",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ],
+     "note": "crewai 1.15.50 requires pydantic<2.13, whose 2.12.x releases pin pydantic-core 2.41.x"
+    }
+   ]
+  },
+  {
+   "repo": "MemPalace/mempalace",
+   "stars": 60847,
+   "sha": "91093eb5bdea7a2a9a4f25a866850b6b7e5c56f2",
+   "install": "pip install mempalace==3.12.0",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "onnxruntime",
+     "version": "1.32.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "ultralytics/yolov5",
+   "stars": 58358,
+   "sha": "748c52df5487d634347421de50517bd199d2d3ab",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Textualize/rich",
+   "stars": 58055,
+   "sha": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b",
+   "install": "pip install rich==15.0.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "microsoft/VibeVoice",
+   "stars": 57715,
+   "sha": "16fb2cb1217c9934a886e1948ffb06120caa2df5",
+   "install": "pip install vibevoice==0.0.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "soimort/you-get",
+   "stars": 56845,
+   "sha": "049548f3f3f35e67ba8d3181c71fdc71d11cf260",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "dukpy",
+     "version": "0.6.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "psf/requests",
+   "stars": 54878,
+   "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+   "install": "pip install requests==2.34.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "run-llama/llama_index",
+   "stars": 53163,
+   "sha": "abf5e30743f8c2c46fce69c9a935091e10423fb9",
+   "install": "pip install llama-index==0.14.26",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "roboflow/supervision",
+   "stars": 51951,
+   "sha": "0b069214df2f68e79c0abced209f5650da466e05",
+   "install": "pip install supervision==0.33.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "pandas-dev/pandas",
+   "stars": 50770,
+   "sha": "2bc7fa0b6e96cdce46896f36b4a48e55aa403cbd",
+   "install": "pip install pandas==3.1.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "HKUDS/nanobot",
+   "stars": 50585,
+   "sha": "0c027ece563d632128b524cecdbda62b8c3783a9",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "zhayujie/CowAgent",
+   "stars": 48255,
+   "sha": "95d3c6f6c03bdc7935a805854a94f5e4e9535f5b",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "apache/airflow",
+   "stars": 47853,
+   "sha": "b1c928867f0e448b94ac6b445cddcae97c570297",
+   "install": "pip install apache-airflow==3.4.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "9001/copyparty",
+   "stars": 47563,
+   "sha": "c61965396b3f61c284fc90c49bd22672e2b91a00",
+   "install": "pip install copyparty==1.20.29",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "ifixai-ai/iFixAi",
+   "stars": 47554,
+   "sha": "61e1778d1d153cc224d5cee6aeb9963d1d8e1363",
+   "install": "pip install ifixai==4.4.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "mitmproxy/mitmproxy",
+   "stars": 47361,
+   "sha": "96f268eeb1845a5d269a2081bcfb3bef34b438ac",
+   "install": "pip install mitmproxy==12.3.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "streamlit/streamlit",
+   "stars": 46654,
+   "sha": "641129d0806dc49b3d16796a3ad618dcf264a8ff",
+   "install": "pip install streamlit==1.68.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "vnpy/vnpy",
+   "stars": 46643,
+   "sha": "c6e231caf32b7fc97e6459817fff66458cf7e7c4",
+   "install": "pip install vnpy==4.5.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "ccxt/ccxt",
+   "stars": 45103,
+   "sha": "c8ac0b4547f98559a626166f50b9fe24c0e18ad9",
+   "install": "pip install ccxt==4.5.96",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "zlib-ng",
+     "version": "1.0.0",
+     "fixed_in": "1.1.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "ray-project/ray",
+   "stars": 44466,
+   "sha": "85a0b259cea3e7b14a1596f6c0781b0bc28154f1",
+   "install": "pip install ray==2.61.0",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "ray",
+     "version": "2.61.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "gradio-app/gradio",
+   "stars": 44254,
+   "sha": "e68854a38114e6cc3b02ac8729258fddc0506681",
+   "install": "pip install gradio==6.33.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "volcengine/OpenViking",
+   "stars": 43267,
+   "sha": "1ba89eaff71753cd426191c6e81bc3c2e20fd0b2",
+   "install": "pip install openviking==0.5.7",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "tree-sitter",
+     "version": "0.25.2",
+     "fixed_in": "0.27.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "mingrammer/diagrams",
+   "stars": 42843,
+   "sha": "5a9e8af2d4e48ae2bbd002a4c0ca714d5b9219e1",
+   "install": "pip install diagrams==0.25.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "psf/black",
+   "stars": 42261,
+   "sha": "0981652bfc6a7cba4bd1a07c2e4e0dfe674444e7",
+   "install": "pip install black==26.12.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "soxoj/maigret",
+   "stars": 41643,
+   "sha": "4ed975e5db7d7f5ef2cad3930280a44df956f48f",
+   "install": "pip install maigret==0.6.7",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "PostHog/posthog",
+   "stars": 41401,
+   "sha": "633451e09c1799b23bd9eea3b09019f0190a4a8d",
+   "install": "pip install posthog==8.13.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "datalab-to/marker",
+   "stars": 41194,
+   "sha": "c4423cee5e8c94f804845dff6669d90dc302de36",
+   "install": "pip install marker-pdf==2.2.1",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "onnxruntime",
+     "version": "1.32.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "HKUDS/LightRAG",
+   "stars": 41049,
+   "sha": "3ebcec58a28b98c5ece54f281cb701f3651c64bb",
+   "install": "pip install lightrag-hku==1.5.8",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "VectifyAI/PageIndex",
+   "stars": 40886,
+   "sha": "ea518ef329bb827d3dfa14aa2be3617e10164145",
+   "install": "pip install pageindex==0.8.5",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "searxng/searxng",
+   "stars": 40245,
+   "sha": "41017942909eb759cf3f0ed820d7b8001582ef0a",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "HKUDS/Vibe-Trading",
+   "stars": 39744,
+   "sha": "bd7b97d2cfba43e4675c153cef7ecc3479b5a79e",
+   "install": "pip install vibe-trading-ai==0.1.20",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "pandas",
+     "version": "2.3.3",
+     "fixed_in": "3.1.2",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "lm-sys/FastChat",
+   "stars": 39550,
+   "sha": "587d5cfa1609a43d192cedb8441cac3c17db105d",
+   "install": "pip install fschat==0.2.36",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "google/langextract",
+   "stars": 39495,
+   "sha": "e086340b154a7f377946f6ca1679b518a588b15a",
+   "install": "pip install langextract==1.7.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "stanfordnlp/dspy",
+   "stars": 39389,
+   "sha": "a2adec574ed812c7b4308ce21383c4f1557f1897",
+   "install": "pip install dspy==3.5.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "PDFMathTranslate/PDFMathTranslate",
+   "stars": 38872,
+   "sha": "22b687edbd0732e93daecbaa78187c99a644788e",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "onnxruntime",
+     "version": "1.32.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "Textualize/textual",
+   "stars": 37879,
+   "sha": "5e5b7ef58b8c5572c13a3ff9027d756623661495",
+   "install": "pip install textual==8.2.8",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "huggingface/pytorch-image-models",
+   "stars": 37324,
+   "sha": "1fe0e65de3e52ecf83cd4bcc997d2c3abd9232cc",
+   "install": "pip install timm==1.0.31",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "agentscope-ai/agentscope",
+   "stars": 37247,
+   "sha": "f5a5fb096b4122a00ab524ca80c0efe127d8f5c6",
+   "install": "pip install agentscope==2.0.12",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "satwikkansal/wtfpython",
+   "stars": 37163,
+   "sha": "9323b863218670404405e0a0b9f54d2841a7452e",
+   "install": "pip install wtfpython==0.2.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "microsoft/graphrag",
+   "stars": 36881,
+   "sha": "ad2c4f33cbb2c4b981bab7c0be23613c339b7d13",
+   "install": "pip install graphrag==3.3.0",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "pyarrow",
+     "version": "25.0.1",
+     "fixed_in": "26.0.1",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "jax-ml/jax",
+   "stars": 36729,
+   "sha": "02af431acab82c64f9834c39b7b3d74bd5e04dbc",
+   "install": "pip install jax==0.12.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "MetaCubeX/mihomo",
+   "stars": 36388,
+   "sha": "008b91bfe8c0e2daca0ab69061efd9ea1ad71bd2",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "NandhaKishorM/laya",
+   "stars": 36212,
+   "sha": "a105ae3e720666d8b75907ce2e77576344829718",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "google-research/timesfm",
+   "stars": 36044,
+   "sha": "918df02c9d366b2145bc5876135fa2131d3ed2a6",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "numpy",
+     "version": "2.2.6",
+     "fixed_in": "2.5.5",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "elementalsouls/Claude-BugHunter",
+   "stars": 35790,
+   "sha": "3174adf992df1b790f3551b8a530888e38609a7b",
+   "install": "pip install claude-bughunter==2.1.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "CloakHQ/CloakBrowser",
+   "stars": 35525,
+   "sha": "2dc8fbfd07b1302686dd664a7192cfcc511c9a65",
+   "install": "pip install cloakbrowser==0.8.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "huggingface/diffusers",
+   "stars": 35045,
+   "sha": "f982295e2833b737f19b48de06cf1311aafb7462",
+   "install": "pip install diffusers==0.43.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "python-poetry/poetry",
+   "stars": 34311,
+   "sha": "3cc663a738522c90dc2b50fcadc74e39ada4b73a",
+   "install": "pip install poetry==2.5.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "explosion/spaCy",
+   "stars": 34124,
+   "sha": "a83cdd39f99fc405838029e3311890c24c5cd095",
+   "install": "pip install spacy==3.8.18",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "nicolargo/glances",
+   "stars": 34063,
+   "sha": "53cd6d62466f99d9c178d2cab886ae51da0dd627",
+   "install": "pip install Glances==5.0.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "windows-curses",
+     "version": "2.4.2",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "numpy/numpy",
+   "stars": 33654,
+   "sha": "c7ec8415ddf60962cea8a183baaaa25fca4aea35",
+   "install": "pip install numpy==2.5.5",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Pythagora-io/gpt-pilot",
+   "stars": 33628,
+   "sha": "9b763fdaf0020c7d8abacc7b58b2b09e57494623",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "greenlet",
+     "version": "3.1.1",
+     "fixed_in": "3.5.6",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "getzep/graphiti",
+   "stars": 33344,
+   "sha": "736cc2a1bf96a375242c94d2642b5ecb1b1fe1e2",
+   "install": "pip install graphiti-core==0.32.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "tirth8205/code-review-graph",
+   "stars": 33058,
+   "sha": "bbdda4b9e4b4818a9f04d7ef96ac0e50da13f208",
+   "install": "pip install code-review-graph==2.4.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": false,
+    "win-amd64": true
+   },
+   "blockers": [
+    {
+     "package": "watchdog",
+     "version": "6.0.0",
+     "fixed_in": "7.1.1",
+     "has_sdist": true,
+     "targets": [
+      "macos-arm64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "feder-cr/Jobs_Applier_AI_Agent",
+   "stars": 32756,
+   "sha": "2e7599c35bde81936ceb70ee4c2a1a18675d2006",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "openai/openai-python",
+   "stars": 32318,
+   "sha": "1dc6f02f737e442ba0351fe71f1bb3a5c5c1b82a",
+   "install": "pip install openai==3.65.0",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "browser-use/video-use",
+   "stars": 31977,
+   "sha": "43cfc566833548093455c9d4a46bd69913b7e552",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Lightning-AI/pytorch-lightning",
+   "stars": 31493,
+   "sha": "45d4dcc62346c83f8184cfc11e5c83001447fc99",
+   "install": "pip install pytorch-lightning==2.6.6",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "tqdm/tqdm",
+   "stars": 31404,
+   "sha": "9cf5a12b1f955468a17f0ba3c59092b23e4258ac",
+   "install": "pip install tqdm==4.70.1",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "openai/openai-agents-python",
+   "stars": 31073,
+   "sha": "a63c6112882b1c6d9bee9a74b057208d6dd10d92",
+   "install": "pip install openai-agents==0.26.2",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "facefusion/facefusion",
+   "stars": 30971,
+   "sha": "decc6c9d8f8e014878624452c6e8fe208726b4ec",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "onnxruntime",
+     "version": "1.31.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "huggingface/smolagents",
+   "stars": 30690,
+   "sha": "d70f95ee6f03f670b05db903504b5d4c31d388c2",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "Genesis-Embodied-AI/genesis-world",
+   "stars": 30366,
+   "sha": "4099d24b3ca63d36dbec6f2ec5ae39f98b368132",
+   "install": "pip install . (pyproject.toml dependencies)",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "quadrants",
+     "version": "1.5.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "encode/django-rest-framework",
+   "stars": 30339,
+   "sha": "6db939ac420fa35ef67c8ce321687351b9d994d6",
+   "install": "pip install djangorestframework==3.18.3",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "tatsu-lab/stanford_alpaca",
+   "stars": 30212,
+   "sha": "761dc5bfbdeeffa89b8bff5d038781a4055f796a",
+   "install": "pip install -r requirements.txt",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "JaidedAI/EasyOCR",
+   "stars": 30199,
+   "sha": "2f77e2e8125d666af859a57d49014731ecbf40c6",
+   "install": "pip install easyocr==1.7.2",
+   "py315": {
+    "linux-x86_64": false,
+    "macos-arm64": false,
+    "win-amd64": false
+   },
+   "blockers": [
+    {
+     "package": "pyclipper",
+     "version": "1.4.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "pydantic/pydantic",
+   "stars": 29876,
+   "sha": "10737eebc71a7d079cbd8f8522315c912e89a029",
+   "install": "pip install pydantic==2.14.4",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  },
+  {
+   "repo": "python-telegram-bot/python-telegram-bot",
+   "stars": 29630,
+   "sha": "b7d2f8061fc2cb1d726dc767b3512b592eb4ef0d",
+   "install": "pip install python-telegram-bot==22.8",
+   "py315": {
+    "linux-x86_64": true,
+    "macos-arm64": true,
+    "win-amd64": true
+   },
+   "blockers": []
+  }
+ ],
+ "not_counted": [
+  {
+   "repo": "public-apis/public-apis",
+   "stars": 503273,
+   "why": "no_input"
+  },
+  {
+   "repo": "EbookFoundation/free-programming-books",
+   "stars": 403322,
+   "why": "no_input"
+  },
+  {
+   "repo": "donnemartin/system-design-primer",
+   "stars": 379487,
+   "why": "no_input"
+  },
+  {
+   "repo": "vinta/awesome-python",
+   "stars": 338313,
+   "why": "lockfile"
+  },
+  {
+   "repo": "practical-tutorials/project-based-learning",
+   "stars": 291098,
+   "why": "no_input"
+  },
+  {
+   "repo": "NousResearch/hermes-agent",
+   "stars": 268720,
+   "why": "lockfile"
+  },
+  {
+   "repo": "TheAlgorithms/Python",
+   "stars": 226672,
+   "why": "lockfile"
+  },
+  {
+   "repo": "anthropics/skills",
+   "stars": 205043,
+   "why": "no_input"
+  },
+  {
+   "repo": "microsoft/markitdown",
+   "stars": 200063,
+   "why": "no_input"
+  },
+  {
+   "repo": "521xueweihan/HelloGitHub",
+   "stars": 193389,
+   "why": "no_input"
+  },
+  {
+   "repo": "Significant-Gravitas/AutoGPT",
+   "stars": 188306,
+   "why": "no_input"
+  },
+  {
+   "repo": "AUTOMATIC1111/stable-diffusion-webui",
+   "stars": 165417,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "langgenius/dify",
+   "stars": 162515,
+   "why": "no_input"
+  },
+  {
+   "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+   "stars": 159798,
+   "why": "no_input"
+  },
+  {
+   "repo": "langflow-ai/langflow",
+   "stars": 157125,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "langchain-ai/langchain",
+   "stars": 150447,
+   "why": "no_input"
+  },
+  {
+   "repo": "Shubhamsaboo/awesome-llm-apps",
+   "stars": 147062,
+   "why": "no_input"
+  },
+  {
+   "repo": "krahets/hello-algo",
+   "stars": 133126,
+   "why": "no_input"
+  },
+  {
+   "repo": "debpalash/VoiceStudio",
+   "stars": 124135,
+   "why": "lockfile"
+  },
+  {
+   "repo": "sherlock-project/sherlock",
+   "stars": 121557,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "openai/whisper",
+   "stars": 114320,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "deepseek-ai/DeepSeek-V3",
+   "stars": 104980,
+   "why": "no_input"
+  },
+  {
+   "repo": "karpathy/autoresearch",
+   "stars": 101491,
+   "why": "lockfile"
+  },
+  {
+   "repo": "hacksider/Deep-Live-Cam",
+   "stars": 99329,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "vllm-project/vllm",
+   "stars": 98321,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "nvbn/thefuck",
+   "stars": 98016,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "3b1b/manim",
+   "stars": 97383,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "home-assistant/core",
+   "stars": 92783,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "datawhalechina/hello-agents",
+   "stars": 88931,
+   "why": "no_input"
+  },
+  {
+   "repo": "666ghj/MiroFish",
+   "stars": 87724,
+   "why": "no_input"
+  },
+  {
+   "repo": "bregman-arie/devops-exercises",
+   "stars": 87086,
+   "why": "no_input"
+  },
+  {
+   "repo": "bytedance/deer-flow",
+   "stars": 86182,
+   "why": "no_input"
+  },
+  {
+   "repo": "fighting41love/funNLP",
+   "stars": 84922,
+   "why": "no_input"
+  },
+  {
+   "repo": "opendatalab/MinerU",
+   "stars": 84793,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "swisskyrepo/PayloadsAllTheThings",
+   "stars": 83254,
+   "why": "no_input"
+  },
+  {
+   "repo": "d2l-ai/d2l-zh",
+   "stars": 82926,
+   "why": "no_input"
+  },
+  {
+   "repo": "hugohe3/ppt-master",
+   "stars": 82747,
+   "why": "no_input"
+  },
+  {
+   "repo": "rohitg00/ai-engineering-from-scratch",
+   "stars": 81802,
+   "why": "not_software"
+  },
+  {
+   "repo": "abi/screenshot-to-code",
+   "stars": 81591,
+   "why": "no_input"
+  },
+  {
+   "repo": "shareAI-lab/learn-claude-code",
+   "stars": 81358,
+   "why": "not_software"
+  },
+  {
+   "repo": "mvanhorn/last30days-skill",
+   "stars": 81335,
+   "why": "lockfile"
+  },
+  {
+   "repo": "ComposioHQ/awesome-claude-skills",
+   "stars": 81117,
+   "why": "no_input"
+  },
+  {
+   "repo": "Asabeneh/30-Days-Of-Python",
+   "stars": 80240,
+   "why": "no_input"
+  },
+  {
+   "repo": "usestrix/strix",
+   "stars": 79358,
+   "why": "lockfile"
+  },
+  {
+   "repo": "python/cpython",
+   "stars": 78025,
+   "why": "no_input"
+  },
+  {
+   "repo": "Alishahryar1/free-claude-code",
+   "stars": 77722,
+   "why": "lockfile"
+  },
+  {
+   "repo": "tensorflow/models",
+   "stars": 77629,
+   "why": "no_input"
+  },
+  {
+   "repo": "blader/humanizer",
+   "stars": 77629,
+   "why": "no_input"
+  },
+  {
+   "repo": "ZhuLinsen/daily_stock_analysis",
+   "stars": 76365,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "openbq-org/OpenBB",
+   "stars": 76105,
+   "why": "no_input"
+  },
+  {
+   "repo": "apache/superset",
+   "stars": 75811,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "jingyaogong/minimind",
+   "stars": 75776,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "josephmisiti/awesome-machine-learning",
+   "stars": 74971,
+   "why": "no_input"
+  },
+  {
+   "repo": "ai-job-search-dev/ai-job-search",
+   "stars": 74757,
+   "why": "no_input"
+  },
+  {
+   "repo": "asgeirtj/system_prompts_leaks",
+   "stars": 74197,
+   "why": "no_input"
+  },
+  {
+   "repo": "binary-husky/gpt_academic",
+   "stars": 71762,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "FoundationAgents/MetaGPT",
+   "stars": 71577,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "HKUDS/CLI-Anything",
+   "stars": 71426,
+   "why": "no_input"
+  },
+  {
+   "repo": "mem0ai/mem0",
+   "stars": 70128,
+   "why": "lockfile"
+  },
+  {
+   "repo": "labmlai/annotated_deep_learning_paper_implementations",
+   "stars": 67833,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "xtekky/gpt4free",
+   "stars": 67154,
+   "why": "not_software"
+  },
+  {
+   "repo": "HKUDS/DeepTutor",
+   "stars": 65918,
+   "why": "no_input"
+  },
+  {
+   "repo": "karpathy/nanoGPT",
+   "stars": 65395,
+   "why": "no_input"
+  },
+  {
+   "repo": "hindsightai/hindsight",
+   "stars": 65221,
+   "why": "lockfile"
+  },
+  {
+   "repo": "virattt/ai-hedge-fund",
+   "stars": 65014,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "ayghri/i-have-adhd",
+   "stars": 64867,
+   "why": "no_input"
+  },
+  {
+   "repo": "bilibili/GPT-SoVITS",
+   "stars": 64438,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "commaai/openpilot",
+   "stars": 64330,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "Gathin23/cleanyourtv",
+   "stars": 63464,
+   "why": "no_input"
+  },
+  {
+   "repo": "pathwaycom/pathway",
+   "stars": 61909,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "karpathy/nanochat",
+   "stars": 61139,
+   "why": "lockfile"
+  },
+  {
+   "repo": "bojieli/ai-agent-book",
+   "stars": 60918,
+   "why": "lockfile"
+  },
+  {
+   "repo": "CorentinJ/Real-Time-Voice-Cloning",
+   "stars": 60260,
+   "why": "lockfile"
+  },
+  {
+   "repo": "Imbad0202/academic-research-skills",
+   "stars": 59811,
+   "why": "no_input"
+  },
+  {
+   "repo": "K-Dense-AI/scientific-agent-skills",
+   "stars": 59736,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "meta-llama/llama",
+   "stars": 59657,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "hesreallyhim/awesome-claude-code",
+   "stars": 59498,
+   "why": "not_software"
+  },
+  {
+   "repo": "FoundationAgents/OpenManus",
+   "stars": 59089,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "pathwaycom/serviette",
+   "stars": 58623,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "zylon-ai/private-gpt",
+   "stars": 57665,
+   "why": "lockfile"
+  },
+  {
+   "repo": "deepfakes/faceswap",
+   "stars": 57653,
+   "why": "no_input"
+  },
+  {
+   "repo": "freqtrade/freqtrade",
+   "stars": 57613,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "Zie619/n8n-workflows",
+   "stars": 57380,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "ageitgey/face_recognition",
+   "stars": 56927,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "odoo/odoo",
+   "stars": 56342,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "Yuan1z0825/nature-skills",
+   "stars": 56308,
+   "why": "no_input"
+  },
+  {
+   "repo": "bmad-code-org/BMAD-METHOD",
+   "stars": 56265,
+   "why": "lockfile"
+  },
+  {
+   "repo": "lllyasviel/Fooocus",
+   "stars": 54064,
+   "why": "no_input"
+  },
+  {
+   "repo": "xai-org/grok-1",
+   "stars": 52264,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "charlax/professional-programming",
+   "stars": 51722,
+   "why": "no_input"
+  },
+  {
+   "repo": "sickn33/agentic-awesome-skills",
+   "stars": 50930,
+   "why": "no_input"
+  },
+  {
+   "repo": "microsoft/qlib",
+   "stars": 50892,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "Aider-AI/aider",
+   "stars": 50382,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "anthropics/claude-plugins-official",
+   "stars": 49282,
+   "why": "no_input"
+  },
+  {
+   "repo": "hiroi-sora/Umi-OCR",
+   "stars": 49272,
+   "why": "no_input"
+  },
+  {
+   "repo": "paperless-ngx/paperless-ngx",
+   "stars": 49018,
+   "why": "lockfile"
+  },
+  {
+   "repo": "exo-explore/exo",
+   "stars": 48712,
+   "why": "lockfile"
+  },
+  {
+   "repo": "SimplifyJobs/Summer2027-Internships",
+   "stars": 48569,
+   "why": "lockfile"
+  },
+  {
+   "repo": "shiyu-coder/Kronos",
+   "stars": 48506,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "AstrBotDevs/AstrBot",
+   "stars": 48022,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "luongnv89/claude-howto",
+   "stars": 47867,
+   "why": "no_input"
+  },
+  {
+   "repo": "oobabooga/textgen",
+   "stars": 47756,
+   "why": "no_input"
+  },
+  {
+   "repo": "minimaxir/big-list-of-naughty-strings",
+   "stars": 47713,
+   "why": "no_input"
+  },
+  {
+   "repo": "coqui-ai/TTS",
+   "stars": 46320,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "ziishaned/learn-regex",
+   "stars": 46026,
+   "why": "no_input"
+  },
+  {
+   "repo": "getsentry/sentry",
+   "stars": 45945,
+   "why": "lockfile"
+  },
+  {
+   "repo": "langchain-ai/langgraph",
+   "stars": 45916,
+   "why": "no_input"
+  },
+  {
+   "repo": "OpenBMB/VoxCPM",
+   "stars": 43688,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "ManimCommunity/manim",
+   "stars": 43592,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "agno-agi/agno",
+   "stars": 43408,
+   "why": "no_input"
+  },
+  {
+   "repo": "deepspeedai/DeepSpeed",
+   "stars": 43390,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "wshobson/agents",
+   "stars": 43276,
+   "why": "no_input"
+  },
+  {
+   "repo": "faif/python-patterns",
+   "stars": 43132,
+   "why": "no_input"
+  },
+  {
+   "repo": "666ghj/BettaFish",
+   "stars": 42887,
+   "why": "no_input"
+  },
+  {
+   "repo": "apachecn/ailearning",
+   "stars": 42653,
+   "why": "no_input"
+  },
+  {
+   "repo": "frappe/erpnext",
+   "stars": 41918,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "chubin/cheat.sh",
+   "stars": 41903,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "anthropics/financial-services",
+   "stars": 41710,
+   "why": "no_input"
+  },
+  {
+   "repo": "hpcaitech/ColossalAI",
+   "stars": 41429,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "ashishpatel26/500-AI-Agents-Projects",
+   "stars": 41113,
+   "why": "no_input"
+  },
+  {
+   "repo": "zai-org/ChatGLM-6B",
+   "stars": 40813,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "2noise/ChatTTS",
+   "stars": 40061,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "alchaincyf/nuwa-skill",
+   "stars": 39869,
+   "why": "no_input"
+  },
+  {
+   "repo": "virgiliojr94/book-to-skill",
+   "stars": 39819,
+   "why": "no_input"
+  },
+  {
+   "repo": "floodsung/Deep-Learning-Papers-Reading-Roadmap",
+   "stars": 39603,
+   "why": "not_software"
+  },
+  {
+   "repo": "RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+   "stars": 39499,
+   "why": "no_input"
+  },
+  {
+   "repo": "sgl-project/sglang",
+   "stars": 39467,
+   "why": "no_input"
+  },
+  {
+   "repo": "sqlmapproject/sqlmap",
+   "stars": 39151,
+   "why": "no_input"
+  },
+  {
+   "repo": "gto76/python-cheatsheet",
+   "stars": 39064,
+   "why": "no_input"
+  },
+  {
+   "repo": "httpie/cli",
+   "stars": 38831,
+   "why": "no_input"
+  },
+  {
+   "repo": "chatchat-space/Langchain-Chatchat",
+   "stars": 38718,
+   "why": "no_input"
+  },
+  {
+   "repo": "agentscope-ai/QwenPaw",
+   "stars": 38536,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "myshell-ai/OpenVoice",
+   "stars": 38390,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "khoj-ai/khoj",
+   "stars": 38372,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "blakeblackshear/frigate",
+   "stars": 38272,
+   "why": "no_input"
+  },
+  {
+   "repo": "mouredev/Hello-Python",
+   "stars": 38206,
+   "why": "no_input"
+  },
+  {
+   "repo": "xinntao/Real-ESRGAN",
+   "stars": 37983,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "TencentARC/GFPGAN",
+   "stars": 37728,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "anthropics/knowledge-work-plugins",
+   "stars": 37672,
+   "why": "no_input"
+  },
+  {
+   "repo": "ahujasid/mcp-for-blender",
+   "stars": 37564,
+   "why": "lockfile"
+  },
+  {
+   "repo": "LAION-AI/Open-Assistant",
+   "stars": 37341,
+   "why": "no_input"
+  },
+  {
+   "repo": "0voice/interview_internal_reference",
+   "stars": 37237,
+   "why": "no_input"
+  },
+  {
+   "repo": "mukul975/Anthropic-Cybersecurity-Skills",
+   "stars": 37222,
+   "why": "no_input"
+  },
+  {
+   "repo": "babysor/MockingBird",
+   "stars": 36852,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "hankcs/HanLP",
+   "stars": 36559,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "dgtlmoon/changedetection.io",
+   "stars": 36254,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "kovidgoyal/kitty",
+   "stars": 36050,
+   "why": "no_input"
+  },
+  {
+   "repo": "XingangPan/DragGAN",
+   "stars": 35819,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "geekcomputers/Python",
+   "stars": 35534,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "ocrmypdf/OCRmyPDF",
+   "stars": 35474,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "fxsjy/jieba",
+   "stars": 35266,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "facebookresearch/detectron2",
+   "stars": 35017,
+   "why": "no_input"
+  },
+  {
+   "repo": "OpenBMB/ChatDev",
+   "stars": 34931,
+   "why": "lockfile"
+  },
+  {
+   "repo": "AgriciDaniel/claude-seo",
+   "stars": 34902,
+   "why": "lockfile"
+  },
+  {
+   "repo": "davila7/claude-code-templates",
+   "stars": 34851,
+   "why": "no_input"
+  },
+  {
+   "repo": "lllyasviel/ControlNet",
+   "stars": 34169,
+   "why": "no_input"
+  },
+  {
+   "repo": "tinygrad/tinygrad",
+   "stars": 34153,
+   "why": "no_input"
+  },
+  {
+   "repo": "fishaudio/fish-speech",
+   "stars": 34048,
+   "why": "lockfile"
+  },
+  {
+   "repo": "chenfei-wu/TaskMatrix",
+   "stars": 33865,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "topoteretes/cognee",
+   "stars": 33865,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "0xAX/linux-insides",
+   "stars": 33806,
+   "why": "no_input"
+  },
+  {
+   "repo": "onyx-dot-app/onyx",
+   "stars": 33689,
+   "why": "lockfile"
+  },
+  {
+   "repo": "eriklindernoren/ML-From-Scratch",
+   "stars": 33491,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "shadowsocks/shadowsocks",
+   "stars": 33486,
+   "why": "no_input"
+  },
+  {
+   "repo": "XX-net/XX-Net",
+   "stars": 33482,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "certbot/certbot",
+   "stars": 33363,
+   "why": "no_input"
+  },
+  {
+   "repo": "hsliuping/TradingAgents-CN",
+   "stars": 33220,
+   "why": "lockfile"
+  },
+  {
+   "repo": "baidu/Unlimited-OCR",
+   "stars": 33210,
+   "why": "no_input"
+  },
+  {
+   "repo": "ScrapeGraphAI/Scrapegraph-ai",
+   "stars": 33090,
+   "why": "lockfile"
+  },
+  {
+   "repo": "open-mmlab/mmdetection",
+   "stars": 33064,
+   "why": "no_input"
+  },
+  {
+   "repo": "FujiwaraChoki/MoneyPrinterV2",
+   "stars": 32670,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "yunjey/pytorch-tutorial",
+   "stars": 32533,
+   "why": "no_input"
+  },
+  {
+   "repo": "jumpserver/jumpserver",
+   "stars": 32091,
+   "why": "lockfile"
+  },
+  {
+   "repo": "stanford-oval/storm",
+   "stars": 32018,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "oraios/serena",
+   "stars": 32002,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "donnemartin/interactive-coding-challenges",
+   "stars": 31987,
+   "why": "not_software"
+  },
+  {
+   "repo": "langchain-ai/deepagents",
+   "stars": 31822,
+   "why": "no_input"
+  },
+  {
+   "repo": "StevenBlack/hosts",
+   "stars": 31557,
+   "why": "not_software"
+  },
+  {
+   "repo": "wilsonfreitas/awesome-quant",
+   "stars": 31107,
+   "why": "lockfile"
+  },
+  {
+   "repo": "assafelovic/gpt-researcher",
+   "stars": 31083,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "AtsushiSakai/PythonRobotics",
+   "stars": 31036,
+   "why": "no_input"
+  },
+  {
+   "repo": "alirezarezvani/claude-skills",
+   "stars": 30974,
+   "why": "no_input"
+  },
+  {
+   "repo": "ATH-MaaS/Pixelle-Video",
+   "stars": 30746,
+   "why": "lockfile"
+  },
+  {
+   "repo": "trailofbits/algo",
+   "stars": 30498,
+   "why": "lockfile"
+  },
+  {
+   "repo": "521xueweihan/GitHub520",
+   "stars": 30434,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "harvard-edge/cs249r_book",
+   "stars": 30400,
+   "why": "not_software"
+  },
+  {
+   "repo": "deepinsight/insightface",
+   "stars": 30376,
+   "why": "no_input"
+  },
+  {
+   "repo": "d2l-ai/d2l-en",
+   "stars": 30165,
+   "why": "no_input"
+  },
+  {
+   "repo": "subframe7536/maple-font",
+   "stars": 30118,
+   "why": "lockfile"
+  },
+  {
+   "repo": "hpcaitech/Open-Sora",
+   "stars": 29979,
+   "why": "not_wheels_on_313"
+  },
+  {
+   "repo": "guillaumemeyer/watermarks-remover",
+   "stars": 29790,
+   "why": "no_input"
+  },
+  {
+   "repo": "srbhr/Resume-Matcher",
+   "stars": 29523,
+   "why": "no_input"
+  },
+  {
+   "repo": "donnemartin/data-science-ipython-notebooks",
+   "stars": 29407,
+   "why": "no_input"
+  }
+ ]
+}

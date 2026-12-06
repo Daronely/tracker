@@ -4,14 +4,15 @@ the same data and the same functions as the pages (each page module's card()), s
     # The publish workflow's cards job: draw each card. Needs Pillow and the DejaVu fonts (the runner's
     # fonts-dejavu-core, or --fonts DIR with DejaVuSans.ttf, DejaVuSans-Bold.ttf, DejaVuSansMono.ttf and
     # DejaVuSansMono-Bold.ttf).
-    python scripts/share_cards.py draw OUT FIXES FT_FIXES BUILDS PROOFS TIMELINE [--fonts DIR]
+    python scripts/share_cards.py draw OUT FIXES FT_FIXES BUILDS PROOFS TIMELINE [PYTHON315] [--fonts DIR]
 
     # The publish job, standard library only, before the three pages are built: copy each card into the site, but
     # only if it was drawn from the card this data gives (OUT/<page>/card.json) and is a 1280x640 PNG.
-    python scripts/share_cards.py install OUT SITE FIXES FT_FIXES BUILDS PROOFS TIMELINE
+    python scripts/share_cards.py install OUT SITE FIXES FT_FIXES BUILDS PROOFS TIMELINE [PYTHON315]
 
 FIXES and FT_FIXES are data/upstream-fixes.json and data/upstream-fixes-freethreaded.json, BUILDS data/builds.json,
-PROOFS data/upstream-proofs.json and TIMELINE data/timeline.json. Each page links its own card only if its og.png is
+PROOFS data/upstream-proofs.json and TIMELINE data/timeline.json; PYTHON315, if given, is
+data/python-3.15-projects.json, for the Python 3.15 projects page's card (build_python315_page.py). Each page links its own card only if its og.png is
 in the site (build_windows_arm.py, build_free_threaded.py --timeline, build_platform_history.py); a card that wasn't
 drawn or installed warns, and that page keeps the site's og.png. The draw step runs third-party code (Pillow), so it
 is a job of its own with a read-only token, and install trusts nothing it uploaded beyond a PNG it checks.
@@ -27,10 +28,11 @@ import zlib
 from pathlib import Path
 
 if __package__:  # imported as scripts.share_cards (the tests)
-    from . import build_free_threaded, build_platform_history, build_windows_arm
+    from . import build_free_threaded, build_platform_history, build_python315_page, build_windows_arm
 else:
     import build_free_threaded
     import build_platform_history
+    import build_python315_page
     import build_windows_arm
 
 WIDTH, HEIGHT = 1280, 640
@@ -61,7 +63,7 @@ SCALE = 2  # drawn at twice the size and scaled down, so the lines and the logo'
 
 
 def cards(
-    fixes: Path, ft_fixes: Path, builds: Path, proofs: Path, timeline: Path
+    fixes: Path, ft_fixes: Path, builds: Path, proofs: Path, timeline: Path, python315: Path | None = None
 ) -> dict[str, dict | str]:
     """Each page's card (its path in the site: the card), or why there's none, from the files the pages are built
     from, read by the pages' own load()."""
@@ -72,6 +74,8 @@ def cards(
         ),
         "platforms/history": lambda: build_platform_history.card(build_platform_history.load(timeline)),
     }
+    if python315 is not None:  # the Python 3.15 projects page (build_python315_page.py), when its data is given
+        makers["python-3.15"] = lambda: build_python315_page.card(build_python315_page.load(python315))
     out: dict[str, dict | str] = {}
     for page, make in makers.items():
         try:
@@ -358,7 +362,7 @@ def main(argv: list[str]) -> int:
             sys.exit("share_cards: --fonts needs a directory")
         fonts_dir = Path(args[at + 1])
         del args[at : at + 2]
-    if len(args) == 7 and args[0] == "draw":
+    if len(args) in (7, 8) and args[0] == "draw":
         out, data = Path(args[1]), [Path(a) for a in args[2:]]
         found = cards(*data)
         try:
@@ -378,14 +382,14 @@ def main(argv: list[str]) -> int:
                 print(f"::warning::share_cards: couldn't draw the {page} card: {error}")
                 failed += 1
         return 1 if failed else 0
-    if len(args) == 8 and args[0] == "install":
+    if len(args) in (8, 9) and args[0] == "install":
         drawn, site, data = Path(args[1]), Path(args[2]), [Path(a) for a in args[3:]]
         for page in install(drawn, site, cards(*data)):
             print(f"share cards: installed {site / page / 'og.png'}")
         return 0
     sys.exit(
-        "usage: share_cards.py draw OUT FIXES FT_FIXES BUILDS PROOFS TIMELINE [--fonts DIR]\n"
-        "       share_cards.py install OUT SITE FIXES FT_FIXES BUILDS PROOFS TIMELINE"
+        "usage: share_cards.py draw OUT FIXES FT_FIXES BUILDS PROOFS TIMELINE [PYTHON315] [--fonts DIR]\n"
+        "       share_cards.py install OUT SITE FIXES FT_FIXES BUILDS PROOFS TIMELINE [PYTHON315]"
     )
 
 

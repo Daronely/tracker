@@ -313,6 +313,7 @@ jobs:
         run: |
           uv run --no-project --with "$PILLOW" python scripts/share_cards.py draw cards \
             data/upstream-fixes.json data/upstream-fixes-freethreaded.json data/builds.json data/upstream-proofs.json data/timeline.json \
+            data/python-3.15-projects.json \
             || echo "::warning::Couldn't draw every link preview card; the pages without one use the site's og.png."
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -362,6 +363,7 @@ jobs:
           # this data gives; otherwise it warns and that page keeps the site's og.png.
           python3 scripts/share_cards.py install "$RUNNER_TEMP/cards" _site \
             data/upstream-fixes.json data/upstream-fixes-freethreaded.json data/builds.json data/upstream-proofs.json data/timeline.json \
+            data/python-3.15-projects.json \
             || echo "::warning::share_cards install failed, so the pages use the site's og.png"
           python3 scripts/build_lookup.py data/coverage.json _site/data/packages
           python3 scripts/build_csv.py data/coverage.json _site/data/coverage.csv \
@@ -402,6 +404,12 @@ jobs:
           # built: a malformed file warns and leaves it out.
           if ! python3 scripts/build_windows_arm.py data/upstream-fixes.json data/builds.json data/coverage.json _site --proofs data/upstream-proofs.json; then
             echo "::warning::build_windows_arm failed, so the Windows on ARM fixes page isn't published this time"
+          fi
+          # Extra page, from the committed data/python-3.15-projects.json (a dated snapshot, checked by hand; this never
+          # fetches): whether the most-starred Python projects install from wheels on Python 3.15. After the share cards
+          # are installed, since it names its card only if it's in the site: a malformed file warns and leaves it out.
+          if ! python3 scripts/build_python315_page.py data/python-3.15-projects.json _site; then
+            echo "::warning::build_python315_page failed, so the Python 3.15 projects page isn't published this time"
           fi
           # Extra page, from the committed data/lockdown.json (the lockdown job refreshes it nightly; this never fetches):
           # what wheelgap lockdown finds in well-known projects' uv.lock. Before the Install-time builds and platform
