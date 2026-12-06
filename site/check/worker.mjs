@@ -10,7 +10,7 @@ import { rawUrl, trimProject, trimReleases, projectNameFromMetadata, metadataFil
 // When this changes, re-read what that release's pypi._fill_json_data, pypi._newest_matching, pypi._sha256,
 // cutoff.before_cutoff and suggest._has_wheel read from PyPI's JSON: trimProject/trimReleases in check-logic.mjs keep
 // only those fields.
-export const WHEELGAP = "wheelgap==0.17.0";
+export const WHEELGAP = "wheelgap==0.19.0";
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_FIX_LOOKUPS = 80;
 const MAX_GAP_WHEELS_BYTES = 4 * 1024 * 1024;
