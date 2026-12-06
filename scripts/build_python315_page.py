@@ -101,12 +101,14 @@ def check(data: object) -> list[str]:
         ):
             problems.append(f"{where}.py315 isn't a true, false or null per target, with at least one counted")
             continue
+        if "resolved" in p and not isinstance(p["resolved"], bool):
+            problems.append(f"{where}.resolved isn't true or false")
         blockers = p.get("blockers")
         if not isinstance(blockers, list):
             problems.append(f"{where}.blockers isn't a list")
             continue
         if (False in py.values()) != bool(blockers):
-            problems.append(f"{where} has blockers exactly when a target fails")
+            problems.append(f"{where} must have blockers if and only if a target fails")
         failing = {t for t, ok in py.items() if ok is False}
         for j, b in enumerate(blockers):
             at = f"{where}.blockers[{j}]"
@@ -128,6 +130,9 @@ def check(data: object) -> list[str]:
                 problems.append(f"{at}.targets isn't a list of the targets that fail")
             if "note" in b and not (isinstance(b["note"], str) and len(b["note"]) <= 300):
                 problems.append(f"{at}.note isn't a short string")
+        named = {t for b in blockers if isinstance(b, dict) and isinstance(b.get("targets"), list) for t in b["targets"]}
+        if failing - named:
+            problems.append(f"{where}: no blocker named for {', '.join(sorted(failing - named))}")
     if len({p.get("repo") for p in projects if isinstance(p, dict)}) != len(projects):
         problems.append("a project is listed twice")
     left = data.get("not_counted")
@@ -195,17 +200,21 @@ def numbers(data: dict) -> dict[str, int]:
         "projects": len(data["projects"]),
         "blocked": len(out),
         "everywhere": sum(all(v is False for v in p["py315"].values()) for p in out),
-        "bump": sum(all(b["fixed_in"] for b in p["blockers"]) for p in out),
+        # Every package in the way has a release with the wheel, and with those allowed it resolved (resolved: the
+        # search for every blocker reached a working set; false when a pin conflict stopped it first).
+        "bump": sum(p.get("resolved", True) and all(b["fixed_in"] for b in p["blockers"]) for p in out),
         "fails": sum(any(b["has_sdist"] is False for b in p["blockers"]) for p in out),
     }
 
 
 def top_blocker(data: dict) -> tuple[str, int]:
-    """The package that blocks the most projects (ties: the first in name order), and how many."""
+    """The package that blocks the most projects (ties: the first in name order), and how many; ("", 0) if none."""
     count: dict[str, int] = {}
     for p in blocked(data):
         for name in {b["package"] for b in p["blockers"]}:
             count[name] = count.get(name, 0) + 1
+    if not count:
+        return "", 0
     name = min(count, key=lambda n: (-count[n], n.lower()))
     return name, count[name]
 
@@ -224,14 +233,14 @@ def _earlier(data: dict) -> str:
 def lede(data: dict) -> str:
     n = numbers(data)
     weeks = _weeks(data["python_released"], data["generated"])
+    names = best_known(data)
     return (
-        f"Python {data['python']} came out on {_date(data['python_released'])}. {_words(weeks)} weeks later, "
-        f"{n['blocked']:,} of the {n['projects']:,} most-starred Python projects on GitHub that install from prebuilt "
-        f"wheels on Python {_earlier(data)} still can't on {data['python']}"
-        + (f", {_join(best_known(data))} among them" if best_known(data) else "")
-        + ": pip has to build a package from source "
-        f"first, and for {n['fails']:,} of them there's no source to build, so the install fails. In {n['bump']:,} of "
-        f"the {n['blocked']:,}, a release with the wheel is already out and a version pin keeps it away."
+        f"Of GitHub's most-starred Python projects, {n['projects']:,} install from prebuilt wheels on Python "
+        f"{_earlier(data)}. {_words(weeks)} weeks after Python {data['python']} came out, {n['blocked']:,} of them "
+        f"still can't on {data['python']}" + (f", {_join(names)} among them" if names else "") + ": pip has to build "
+        f"packages from source first, and for {n['fails']:,} of them a package has no source to build, so the install "
+        f"fails. For {n['bump']:,} of the {n['blocked']:,}, every package in the way already has a release with the "
+        "wheel, and version pins keep it out."
     )
 
 
@@ -243,7 +252,7 @@ def card(data: dict) -> dict:
     lines = [
         f"Including {_join(names)}" if names else
         f"{_weeks(data['python_released'], data['generated'])} weeks after Python {data['python']} came out",
-        f"{n['bump']:,} {'is' if n['bump'] == 1 else 'are'} one version bump away · {name} alone blocks {many:,}",
+        f"{n['bump']:,} just need newer pins · {name} alone blocks {many:,}",
     ]
     return build_platform_pages.share_card(
         URL, f"Python {data['python']}",
@@ -274,8 +283,8 @@ def _cell(p: dict, target: str) -> str:
 def _way_out(b: dict) -> str:
     e = html.escape
     if b["fixed_in"]:
-        return f"Allow {e(b['package'])} {e(b['fixed_in'])}, which has the wheel"
-    return f"Waiting on {e(b['package'])}: no release has a Python 3.15 wheel yet"
+        return f"{e(b['package'])} {e(b['fixed_in'])} has the wheel"
+    return f"Waiting on {e(b['package'])}: no Python 3.15 wheel yet"
 
 
 def _blocker(b: dict) -> str:
@@ -288,14 +297,25 @@ def _blocker(b: dict) -> str:
     return text
 
 
+SHOWN = 4  # blockers listed per project in the table; the data file has them all
+
+
+def _shown(p: dict) -> tuple[list[dict], int]:
+    """A project's blockers to list, those with no source release first (they decide ✗ fails), and how many more."""
+    order = sorted(p["blockers"], key=lambda b: (b["has_sdist"] is not False, b["fixed_in"] is not None))
+    return order[:SHOWN], max(0, len(order) - SHOWN)
+
+
 def _blocked_table(data: dict) -> str:
     rows = []
     for p in sorted(blocked(data), key=lambda p: -p["stars"]):
         cells = "".join(_cell(p, t) for t in TARGETS)
+        shown, more = _shown(p)
+        extra = f"<br><small>and {more:,} more</small>" if more else ""
         rows.append(
             f'<tr><th scope="row">{_repo(p)}</th><td>{p["stars"]:,}</td>'
-            f"<td>{'<br>'.join(_blocker(b) for b in p['blockers'])}</td>{cells}"
-            f"<td>{'<br>'.join(_way_out(b) for b in p['blockers'])}</td></tr>"
+            f"<td>{'<br>'.join(_blocker(b) for b in shown)}{extra}</td>{cells}"
+            f"<td>{'<br>'.join(_way_out(b) for b in shown)}</td></tr>"
         )
     heads = "".join(f'<th scope="col">{html.escape(build_pages.PLATFORM_NAMES[t])}</th>' for t in TARGETS)
     return (
@@ -315,12 +335,14 @@ def _packages_table(data: dict) -> str:
     for p in blocked(data):
         for b in p["blockers"]:
             by.setdefault(b["package"], []).append(p)
-            fixed[b["package"]] = b["fixed_in"] if b["fixed_in"] else fixed.get(b["package"])
+            if b["fixed_in"] and (b["package"] not in fixed or fixed[b["package"]] is None):
+                fixed[b["package"]] = b["fixed_in"]
+            fixed.setdefault(b["package"], b["fixed_in"])
     rows = []
     for name in sorted(by, key=lambda n: (-len(by[n]), n.lower())):
         projects = ", ".join(e(p["repo"]) for p in sorted(by[name], key=lambda p: -p["stars"]))
         status = (
-            f"Yes, from {e(fixed[name])}: a pin keeps the projects below it"
+            f"Yes, from {e(fixed[name])}: pins keep these projects on older releases"
             if fixed[name]
             else "No: waiting on its maintainers"
         )
@@ -372,7 +394,8 @@ def page(data: dict, preview: dict | None = None) -> str:
     n = numbers(data)
     name, many = top_blocker(data)
     targets = (
-        f"Linux x86_64 (glibc {e(data['glibc'])}: Ubuntu 24.04 and the official python:{e(data['python'])} images), "
+        f"Linux x86_64 with glibc {e(data['glibc'])} or newer (Ubuntu 24.04, Debian 13 and the official "
+        f"python:{e(data['python'])} images), "
         f"macOS {e(data['macos'])} on Apple silicon and Windows x86_64"
     )
     meta = (
@@ -382,7 +405,7 @@ def page(data: dict, preview: dict | None = None) -> str:
     content = (
         f'<section aria-labelledby="blocked"><h2 id="blocked">Still blocked on Python {e(data["python"])}</h2>'
         f"<p>{n['blocked']:,} projects, {n['everywhere']:,} of them on all three platforms. <strong>Blocked by</strong> "
-        "is the package uv found no wheel for; uv's own error names it, and each was checked again with "
+        "lists every package uv found no wheel for, each named in uv's own error and checked again with "
         "<code>pip download --only-binary=:all:</code>. <strong>✗ builds</strong>: pip has to build it from source "
         "there, which is slow and needs a compiler and headers. <strong>✗ fails</strong>: it has no source release "
         "either, so the install fails.</p>"
@@ -390,7 +413,7 @@ def page(data: dict, preview: dict | None = None) -> str:
         + "</section>"
         + '<section aria-labelledby="packages"><h2 id="packages">The packages behind them</h2>'
         f"<p><code>{e(name)}</code> alone blocks {_plural(many, 'project', 'projects')}. For the packages with a "
-        "Python 3.15 wheel already out, the fix is in the project: let the dependency move up.</p>"
+        "Python 3.15 wheel already out, the fix is a newer pin, in the project or in one of its dependencies.</p>"
         + _packages_table(data)
         + "</section>"
         + CHECK
@@ -415,15 +438,18 @@ def page(data: dict, preview: dict | None = None) -> str:
         f"{e(data['macos'])}</code>, and <code>x86_64-pc-windows-msvc</code>.) <code>--no-build</code> means wheels "
         "only: uv resolves from the wheels' own metadata, so no project's or package's code runs, and it may step back "
         "to an older release that has a wheel. A project counts as blocked only when no set of releases with wheels "
-        "satisfies it. A platform counts for a project only if it resolves from wheels there on Python "
-        f"{e(_earlier(data))} (a dash in the tables otherwise), so a blocked project is one Python {e(data['python'])} "
-        "broke.</p>"
+        "satisfies it. To find every package in the way, not only the first, it was resolved again each time with the "
+        "package uv named either allowed from its first release with the wheel or, with none, left out, until it "
+        "resolved. A platform counts for a project only if it resolves from wheels there on Python "
+        f"{e(_earlier(data))} (a dash in the tables otherwise): a blocked project installs from wheels on an earlier "
+        f"Python but not on {e(data['python'])}. A ✓ can mean uv stepped back to an older release with a wheel "
+        "(ComfyUI gets an older kornia, since the newest needs kornia-rs, which has no Python 3.15 wheel).</p>"
         "<p>That rule leaves out more than it should, never less: a pure-Python package with no wheel builds without a "
         "compiler, but <code>--no-build</code> refuses it too, so a project that needs one isn't counted. A project "
         "installed from its committed lockfile isn't counted either, since its answer depends on when the lock was "
         f"last refreshed. Each blocking package was then checked with pip itself (<code>pip download --no-deps "
         f"--only-binary=:all:</code> with the platform's tags, <code>--python-version {e(data['python'])}</code>), "
-        "for the release uv picked and for the first one with the wheel.</p>"
+        "for the release the project gets on Python 3.14 (or 3.13) and for the first newer one with the wheel.</p>"
         + "<p>The projects named first are the blocked ones downloaded most from PyPI in the month before the check, "
         'as <a href="https://pypistats.org/">pypistats.org</a> counts them.</p>'
         + _not_counted(data)

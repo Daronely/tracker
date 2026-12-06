@@ -70,7 +70,8 @@
     }
    ],
    "downloads_last_month": 10017672,
-   "name": "TensorFlow"
+   "name": "TensorFlow",
+   "resolved": true
   },
   {
    "repo": "huggingface/transformers",
@@ -109,7 +110,8 @@
     }
    ],
    "downloads_last_month": 2392857,
-   "name": "graphify"
+   "name": "graphify",
+   "resolved": true
   },
   {
    "repo": "github/spec-kit",
@@ -158,10 +160,44 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "onnxruntime",
+     "version": "1.32.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pillow",
+     "version": "11.3.0",
+     "fixed_in": "12.3.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "fastuuid",
+     "version": "0.14.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 10789,
-   "name": "MoneyPrinterTurbo"
+   "name": "MoneyPrinterTurbo",
+   "resolved": true
   },
   {
    "repo": "ytdl-org/youtube-dl",
@@ -286,10 +322,146 @@
      "targets": [
       "linux-x86_64"
      ]
+    },
+    {
+     "package": "xgrammar",
+     "version": "0.2.8",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "numba",
+     "version": "0.65.0",
+     "fixed_in": "0.68.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "torch",
+     "version": "2.14.0",
+     "fixed_in": "2.15.0",
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "torchaudio",
+     "version": "2.11.0",
+     "fixed_in": "2.11.1",
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "torchvision",
+     "version": "0.29.0",
+     "fixed_in": "0.29.2",
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "pynvvideocodec",
+     "version": "2.0.4",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "nvtx",
+     "version": "0.2.15",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "nvidia-cutlass-dsl-libs-base",
+     "version": "4.8.0",
+     "fixed_in": "4.9.0",
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "nvidia-cutlass-dsl-libs-cu12",
+     "version": "4.8.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "nvidia-cutlass-dsl-libs-cu13",
+     "version": "4.8.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "nvidia-cudnn-frontend",
+     "version": "1.34.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "instanttensor",
+     "version": "0.2.3",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "nccl-extensions",
+     "version": "0.3.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "nccl4py",
+     "version": "0.7.0",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "package": "torch-c-dlpack-ext",
+     "version": "0.1.5",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64"
+     ]
     }
    ],
    "downloads_last_month": 2826432,
-   "name": "vLLM"
+   "name": "vLLM",
+   "resolved": true
   },
   {
    "repo": "nvbn/thefuck",
@@ -338,9 +510,21 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "py-rust-stemmers",
+     "version": "0.1.8",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
-   "name": "odysseus"
+   "name": "odysseus",
+   "resolved": true
   },
   {
    "repo": "PaddlePaddle/PaddleOCR",
@@ -363,10 +547,33 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "numpy",
+     "version": "2.3.5",
+     "fixed_in": "2.5.2",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pyclipper",
+     "version": "1.4.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 1250427,
-   "name": "PaddleOCR"
+   "name": "PaddleOCR",
+   "resolved": true
   },
   {
    "repo": "astral-sh/uv",
@@ -418,7 +625,8 @@
     }
    ],
    "downloads_last_month": 1771664,
-   "name": "Crawl4AI"
+   "name": "Crawl4AI",
+   "resolved": true
   },
   {
    "repo": "OpenMontageInc/OpenMontage",
@@ -483,7 +691,8 @@
     }
    ],
    "downloads_last_month": 789911,
-   "name": "Unsloth"
+   "name": "Unsloth",
+   "resolved": true
   },
   {
    "repo": "nomic-ai/gpt4all",
@@ -512,7 +721,29 @@
     {
      "package": "pandas",
      "version": "2.3.3",
-     "fixed_in": "3.1.2",
+     "fixed_in": "3.0.6",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "av",
+     "version": "16.0.0",
+     "fixed_in": "17.0.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pillow",
+     "version": "11.3.0",
+     "fixed_in": "12.3.0",
      "has_sdist": true,
      "targets": [
       "linux-x86_64",
@@ -521,7 +752,8 @@
      ]
     }
    ],
-   "name": "LlamaFactory"
+   "name": "LlamaFactory",
+   "resolved": true
   },
   {
    "repo": "pallets/flask",
@@ -625,7 +857,8 @@
     }
    ],
    "downloads_last_month": 11198411,
-   "name": "Keras"
+   "name": "Keras",
+   "resolved": true
   },
   {
    "repo": "ultralytics/ultralytics",
@@ -678,20 +911,53 @@
    },
    "blockers": [
     {
-     "package": "pydantic-core",
+     "package": "pydantic_core",
      "version": "2.41.5",
-     "fixed_in": "2.50.5",
+     "fixed_in": "2.48.0",
      "has_sdist": true,
      "targets": [
       "linux-x86_64",
       "macos-arm64",
       "win-amd64"
-     ],
-     "note": "crewai 1.15.50 requires pydantic<2.13, whose 2.12.x releases pin pydantic-core 2.41.x"
+     ]
+    },
+    {
+     "package": "regex",
+     "version": "2026.1.15",
+     "fixed_in": "2026.9.3",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "google-re2",
+     "version": "1.1.20251105",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "jiter",
+     "version": "0.14.0",
+     "fixed_in": "0.17.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 2477900,
-   "name": "crewAI"
+   "name": "crewAI",
+   "resolved": true
   },
   {
    "repo": "MemPalace/mempalace",
@@ -717,7 +983,8 @@
     }
    ],
    "downloads_last_month": 73542,
-   "name": "mempalace"
+   "name": "mempalace",
+   "resolved": true
   },
   {
    "repo": "ultralytics/yolov5",
@@ -781,7 +1048,8 @@
      ]
     }
    ],
-   "name": "you-get"
+   "name": "you-get",
+   "resolved": true
   },
   {
    "repo": "psf/requests",
@@ -986,10 +1254,32 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "uvloop",
+     "version": "0.22.1",
+     "fixed_in": "0.23.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64"
+     ]
+    },
+    {
+     "package": "cffi",
+     "version": "2.0.0",
+     "fixed_in": "2.1.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 2586830,
-   "name": "CCXT"
+   "name": "CCXT",
+   "resolved": true
   },
   {
    "repo": "ray-project/ray",
@@ -1015,7 +1305,8 @@
     }
    ],
    "downloads_last_month": 16567062,
-   "name": "Ray"
+   "name": "Ray",
+   "resolved": true
   },
   {
    "repo": "gradio-app/gradio",
@@ -1064,10 +1355,22 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "fastuuid",
+     "version": "0.14.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
    "downloads_last_month": 422566,
-   "name": "OpenViking"
+   "name": "OpenViking",
+   "resolved": true
   },
   {
    "repo": "mingrammer/diagrams",
@@ -1145,7 +1448,8 @@
     }
    ],
    "downloads_last_month": 83080,
-   "name": "marker"
+   "name": "marker",
+   "resolved": true
   },
   {
    "repo": "HKUDS/LightRAG",
@@ -1213,7 +1517,39 @@
     {
      "package": "pandas",
      "version": "2.3.3",
-     "fixed_in": "3.1.2",
+     "fixed_in": "3.0.6",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "zlib-ng",
+     "version": "1.0.0",
+     "fixed_in": "1.1.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "uvloop",
+     "version": "0.22.1",
+     "fixed_in": "0.23.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64"
+     ]
+    },
+    {
+     "package": "cffi",
+     "version": "2.0.0",
+     "fixed_in": "2.1.0",
      "has_sdist": true,
      "targets": [
       "linux-x86_64",
@@ -1223,7 +1559,8 @@
     }
    ],
    "downloads_last_month": 10339,
-   "name": "Vibe-Trading"
+   "name": "Vibe-Trading",
+   "resolved": true
   },
   {
    "repo": "AlexsJones/llmfit",
@@ -1313,7 +1650,8 @@
      ]
     }
    ],
-   "name": "PDFMathTranslate"
+   "name": "PDFMathTranslate",
+   "resolved": true
   },
   {
    "repo": "langfuse/langfuse",
@@ -1394,8 +1732,30 @@
     {
      "package": "pyarrow",
      "version": "25.0.1",
-     "fixed_in": "26.0.1",
+     "fixed_in": "26.0.0",
      "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "fastuuid",
+     "version": "0.14.0",
+     "fixed_in": null,
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "onnxruntime",
+     "version": "1.32.0",
+     "fixed_in": null,
+     "has_sdist": false,
      "targets": [
       "linux-x86_64",
       "macos-arm64",
@@ -1404,7 +1764,8 @@
     }
    ],
    "downloads_last_month": 37616,
-   "name": "GraphRAG"
+   "name": "GraphRAG",
+   "resolved": true
   },
   {
    "repo": "jax-ml/jax",
@@ -1459,7 +1820,18 @@
     {
      "package": "numpy",
      "version": "2.2.6",
-     "fixed_in": "2.5.5",
+     "fixed_in": "2.5.2",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "PyYAML",
+     "version": "6.0.3",
+     "fixed_in": "6.0.4",
      "has_sdist": true,
      "targets": [
       "linux-x86_64",
@@ -1468,7 +1840,8 @@
      ]
     }
    ],
-   "name": "TimesFM"
+   "name": "TimesFM",
+   "resolved": true
   },
   {
    "repo": "elementalsouls/Claude-BugHunter",
@@ -1570,7 +1943,8 @@
     }
    ],
    "downloads_last_month": 74966,
-   "name": "glances"
+   "name": "glances",
+   "resolved": true
   },
   {
    "repo": "numpy/numpy",
@@ -1599,7 +1973,73 @@
     {
      "package": "greenlet",
      "version": "3.1.1",
-     "fixed_in": "3.5.6",
+     "fixed_in": "3.5.1",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "jiter",
+     "version": "0.8.0",
+     "fixed_in": "0.17.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "MarkupSafe",
+     "version": "3.0.2",
+     "fixed_in": "3.0.4",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pydantic_core",
+     "version": "2.20.1",
+     "fixed_in": "2.48.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "PyYAML",
+     "version": "6.0.2",
+     "fixed_in": "6.0.4",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "regex",
+     "version": "2024.11.6",
+     "fixed_in": "2026.9.3",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "tiktoken",
+     "version": "0.8.0",
+     "fixed_in": "0.14.0",
      "has_sdist": true,
      "targets": [
       "linux-x86_64",
@@ -1608,7 +2048,8 @@
      ]
     }
    ],
-   "name": "gpt-pilot"
+   "name": "gpt-pilot",
+   "resolved": false
   },
   {
    "repo": "getzep/graphiti",
@@ -1637,7 +2078,7 @@
     {
      "package": "watchdog",
      "version": "6.0.0",
-     "fixed_in": "7.1.1",
+     "fixed_in": "7.0.0",
      "has_sdist": true,
      "targets": [
       "macos-arm64"
@@ -1645,7 +2086,8 @@
     }
    ],
    "downloads_last_month": 343703,
-   "name": "code-review-graph"
+   "name": "code-review-graph",
+   "resolved": true
   },
   {
    "repo": "feder-cr/Jobs_Applier_AI_Agent",
@@ -1746,9 +2188,43 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "pandas",
+     "version": "2.3.3",
+     "fixed_in": "3.0.6",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pillow",
+     "version": "11.3.0",
+     "fixed_in": "12.3.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
+    },
+    {
+     "package": "pydantic_core",
+     "version": "2.41.4",
+     "fixed_in": "2.48.0",
+     "has_sdist": true,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
-   "name": "facefusion"
+   "name": "facefusion",
+   "resolved": true
   },
   {
    "repo": "huggingface/smolagents",
@@ -1784,9 +2260,21 @@
       "macos-arm64",
       "win-amd64"
      ]
+    },
+    {
+     "package": "pymeshlab",
+     "version": "2025.7.post1",
+     "fixed_in": null,
+     "has_sdist": false,
+     "targets": [
+      "linux-x86_64",
+      "macos-arm64",
+      "win-amd64"
+     ]
     }
    ],
-   "name": "genesis-world"
+   "name": "genesis-world",
+   "resolved": true
   },
   {
    "repo": "encode/django-rest-framework",
@@ -1838,7 +2326,8 @@
     }
    ],
    "downloads_last_month": 2147027,
-   "name": "EasyOCR"
+   "name": "EasyOCR",
+   "resolved": true
   },
   {
    "repo": "pydantic/pydantic",
