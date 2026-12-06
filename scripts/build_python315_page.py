@@ -36,7 +36,7 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}")
 VERSION = re.compile(r"[0-9][0-9A-Za-z.+!-]{0,60}")
 WHY = {
-    "not_wheels_on_313": "doesn't install from wheels alone on Python 3.13 either",
+    "not_wheels_before": "doesn't install from wheels alone on Python 3.13 or 3.14 either",
     "lockfile": "installs from a committed lockfile",
     "not_software": "a list, book, course or data, not software to install",
     "no_input": "no dependency file at the root that this check reads",
@@ -54,13 +54,20 @@ def check(data: object) -> list[str]:
     for key in ("generated", "python_released"):
         if not (isinstance(data.get(key), str) and DATE.fullmatch(data[key])):
             problems.append(f"{key} isn't a YYYY-MM-DD date")
-    for key in ("python", "baseline", "uv", "wheelgap", "glibc", "macos"):
+    if not (
+        isinstance(data.get("baselines"), list)
+        and data["baselines"]
+        and all(isinstance(v, str) and VERSION.fullmatch(v) for v in data["baselines"])
+    ):
+        problems.append("baselines isn't a list of versions")
+    for key in ("python", "uv", "wheelgap", "glibc", "macos"):
         if not (isinstance(data.get(key), str) and VERSION.fullmatch(data[key])):
             problems.append(f"{key} isn't a version")
     if data.get("targets") != list(TARGETS):
         problems.append(f"targets isn't {list(TARGETS)}")
-    if not (isinstance(data.get("candidates"), int) and data["candidates"] > 0):
-        problems.append("candidates isn't a positive number")
+    for key in ("candidates", "candidates_python", "candidates_other"):
+        if not (isinstance(data.get(key), int) and data[key] >= 0):
+            problems.append(f"{key} isn't a count")
     projects = data.get("projects")
     if not (isinstance(projects, list) and projects):
         return problems + ["projects isn't a non-empty list"]
@@ -75,19 +82,32 @@ def check(data: object) -> list[str]:
             problems.append(f"{where}.sha isn't a commit")
         if not (isinstance(p.get("stars"), int) and p["stars"] >= 0):
             problems.append(f"{where}.stars isn't a count")
+        if not (isinstance(p.get("name"), str) and 0 < len(p["name"]) <= 100):
+            problems.append(f"{where}.name isn't a short string")
+        if "downloads_last_month" in p and not (
+            isinstance(p["downloads_last_month"], int) and p["downloads_last_month"] >= 0
+        ):
+            problems.append(f"{where}.downloads_last_month isn't a count")
         if not (isinstance(p.get("install"), str) and 0 < len(p["install"]) <= 200):
             problems.append(f"{where}.install isn't a short string")
         py = p.get("py315")
-        if not (isinstance(py, dict) and set(py) == set(TARGETS) and all(isinstance(v, bool) for v in py.values())):
-            problems.append(f"{where}.py315 isn't a true/false per target")
+        # Per target: true (wheels on 3.15), false (wheels on an earlier Python, not on 3.15) or null (no wheels-only
+        # install there on the earlier Pythons either, so not counted on that target).
+        if not (
+            isinstance(py, dict)
+            and set(py) == set(TARGETS)
+            and all(v is None or isinstance(v, bool) for v in py.values())
+            and any(v is not None for v in py.values())
+        ):
+            problems.append(f"{where}.py315 isn't a true, false or null per target, with at least one counted")
             continue
         blockers = p.get("blockers")
         if not isinstance(blockers, list):
             problems.append(f"{where}.blockers isn't a list")
             continue
-        if all(py.values()) != (not blockers):
+        if (False in py.values()) != bool(blockers):
             problems.append(f"{where} has blockers exactly when a target fails")
-        failing = {t for t, ok in py.items() if not ok}
+        failing = {t for t, ok in py.items() if ok is False}
         for j, b in enumerate(blockers):
             at = f"{where}.blockers[{j}]"
             if not isinstance(b, dict):
@@ -165,7 +185,7 @@ def _plural(n: int, one: str, many: str) -> str:
 
 
 def blocked(data: dict) -> list[dict]:
-    return [p for p in data["projects"] if not all(p["py315"].values())]
+    return [p for p in data["projects"] if False in p["py315"].values()]
 
 
 def numbers(data: dict) -> dict[str, int]:
@@ -174,7 +194,7 @@ def numbers(data: dict) -> dict[str, int]:
     return {
         "projects": len(data["projects"]),
         "blocked": len(out),
-        "everywhere": sum(not any(p["py315"].values()) for p in out),
+        "everywhere": sum(all(v is False for v in p["py315"].values()) for p in out),
         "bump": sum(all(b["fixed_in"] for b in p["blockers"]) for p in out),
         "fails": sum(any(b["has_sdist"] is False for b in p["blockers"]) for p in out),
     }
@@ -190,13 +210,26 @@ def top_blocker(data: dict) -> tuple[str, int]:
     return name, count[name]
 
 
+def best_known(data: dict, most: int = 4) -> list[str]:
+    """The blocked projects most installed from PyPI last month (pypistats.org), by name: the ones to name first."""
+    known = [p for p in blocked(data) if p.get("downloads_last_month")]
+    known.sort(key=lambda p: (-p["downloads_last_month"], p["repo"].lower()))
+    return [p["name"] for p in known[:most]]
+
+
+def _earlier(data: dict) -> str:
+    return " or ".join(data["baselines"])
+
+
 def lede(data: dict) -> str:
     n = numbers(data)
     weeks = _weeks(data["python_released"], data["generated"])
     return (
         f"Python {data['python']} came out on {_date(data['python_released'])}. {_words(weeks)} weeks later, "
         f"{n['blocked']:,} of the {n['projects']:,} most-starred Python projects on GitHub that install from prebuilt "
-        f"wheels on Python {data['baseline']} still can't on {data['python']}: pip has to build a package from source "
+        f"wheels on Python {_earlier(data)} still can't on {data['python']}"
+        + (f", {_join(best_known(data))} among them" if best_known(data) else "")
+        + ": pip has to build a package from source "
         f"first, and for {n['fails']:,} of them there's no source to build, so the install fails. In {n['bump']:,} of "
         f"the {n['blocked']:,}, a release with the wheel is already out and a version pin keeps it away."
     )
@@ -206,7 +239,9 @@ def card(data: dict) -> dict:
     """The page's link preview card (build_platform_pages.share_card()): the lede's numbers."""
     n = numbers(data)
     name, many = top_blocker(data)
+    names = best_known(data)
     lines = [
+        f"Including {_join(names)}" if names else
         f"{_weeks(data['python_released'], data['generated'])} weeks after Python {data['python']} came out",
         f"{n['bump']:,} {'is' if n['bump'] == 1 else 'are'} one version bump away · {name} alone blocks {many:,}",
     ]
@@ -225,7 +260,10 @@ def _repo(p: dict) -> str:
 
 def _cell(p: dict, target: str) -> str:
     """The site's status pills (style.css's .status): wheels; a build from source; or, when a package blocking it on
-    this target has no source release either, a failed install."""
+    this target has no source release either, a failed install. A dash where it isn't counted: no wheels-only install
+    there on the earlier Pythons either."""
+    if p["py315"][target] is None:
+        return '<td><span class="status s-none" title="Not counted: no wheels-only install here on earlier Pythons">–</span></td>'
     if p["py315"][target]:
         return '<td><span class="status s-wheel">✓ wheels</span></td>'
     if any(b["has_sdist"] is False and target in b["targets"] for b in p["blockers"]):
@@ -301,7 +339,7 @@ def _working_table(data: dict) -> str:
     rows = [
         f'<tr><th scope="row">{_repo(p)}</th><td>{p["stars"]:,}</td><td><code>{e(p["install"])}</code></td></tr>'
         for p in sorted(data["projects"], key=lambda p: -p["stars"])
-        if all(p["py315"].values())
+        if False not in p["py315"].values()
     ]
     return (
         build_campaigns.table_open("Projects that install from wheels on Python 3.15", "caption-working")
@@ -358,31 +396,36 @@ def page(data: dict, preview: dict | None = None) -> str:
         + CHECK
         + f'<section aria-labelledby="working"><h2 id="working">Installing from wheels on Python {e(data["python"])}</h2>'
         f"<p>The other {n['projects'] - n['blocked']:,}: every package they need has a wheel for Python "
-        f"{e(data['python'])} on all three platforms.</p>"
+        f"{e(data['python'])} on each platform where they installed from wheels on Python {e(_earlier(data))}.</p>"
         + _working_table(data)
         + "</section>"
         + '<section aria-labelledby="method"><h2 id="method">How this was checked</h2>'
-        f"<p>The {data['candidates']:,} most-starred Python repositories on GitHub (not archived, not forks), each at "
-        "its default branch's commit on the day, linked in the tables. A project published on PyPI under the name in "
+        f"<p>The {data['candidates_python']:,} most-starred Python repositories on GitHub (not archived, not forks), "
+        f"and the {data['candidates_other']:,} repositories in other languages among GitHub's most-starred that publish "
+        "their own Python package (such as TensorFlow), each at its default branch's commit on the day, linked in the "
+        "tables. A project published on PyPI under the name in "
         "its <code>pyproject.toml</code> (or its repository's name), with a PyPI page that links back to the "
         "repository, was checked as its users install it: <code>pip install NAME==LATEST</code>. Any other was "
         "checked from its <code>requirements.txt</code> (plain requirement lines only) or its "
         "<code>pyproject.toml</code>'s dependencies.</p>"
-        "<p>For each, on each platform, and for Python 3.13 and 3.15:</p>"
+        f"<p>For each, on each platform, and for Python {e(', '.join(data['baselines']))} and {e(data['python'])}:</p>"
         f"<pre><code>uv pip compile in.txt --no-build --python-version {e(data['python'])} --python-platform "
         f"x86_64-manylinux_2_{e(data['glibc'].split('.')[-1])} --index-url https://pypi.org/simple --no-config</code></pre>"
         "<p>(<code>aarch64-apple-darwin</code> with <code>MACOSX_DEPLOYMENT_TARGET="
         f"{e(data['macos'])}</code>, and <code>x86_64-pc-windows-msvc</code>.) <code>--no-build</code> means wheels "
         "only: uv resolves from the wheels' own metadata, so no project's or package's code runs, and it may step back "
         "to an older release that has a wheel. A project counts as blocked only when no set of releases with wheels "
-        "satisfies it. Only projects that resolve from wheels on all three platforms on Python "
-        f"{e(data['baseline'])} are counted, so a blocked project is one that Python {e(data['python'])} broke.</p>"
+        "satisfies it. A platform counts for a project only if it resolves from wheels there on Python "
+        f"{e(_earlier(data))} (a dash in the tables otherwise), so a blocked project is one Python {e(data['python'])} "
+        "broke.</p>"
         "<p>That rule leaves out more than it should, never less: a pure-Python package with no wheel builds without a "
         "compiler, but <code>--no-build</code> refuses it too, so a project that needs one isn't counted. A project "
         "installed from its committed lockfile isn't counted either, since its answer depends on when the lock was "
         f"last refreshed. Each blocking package was then checked with pip itself (<code>pip download --no-deps "
         f"--only-binary=:all:</code> with the platform's tags, <code>--python-version {e(data['python'])}</code>), "
         "for the release uv picked and for the first one with the wheel.</p>"
+        + "<p>The projects named first are the blocked ones downloaded most from PyPI in the month before the check, "
+        'as <a href="https://pypistats.org/">pypistats.org</a> counts them.</p>'
         + _not_counted(data)
         + f'<p>Source data: <a href="{ROOT}data/python-3.15-projects.json">data/python-3.15-projects.json</a>. '
         f"Checked with wheelgap {e(data['wheelgap'])}'s referee commands; wheelgap itself answers the same question "

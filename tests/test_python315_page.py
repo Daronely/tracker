@@ -19,7 +19,7 @@ FINE = {"linux-x86_64": True, "macos-arm64": True, "win-amd64": True}
 
 def project(repo, stars, py315=None, blockers=()):
     return {
-        "repo": repo, "stars": stars, "sha": SHA, "install": f"pip install {repo.split('/')[1]}==1.0",
+        "repo": repo, "name": repo.split("/")[1], "stars": stars, "sha": SHA, "install": f"pip install {repo.split('/')[1]}==1.0",
         "py315": py315 or dict(FINE), "blockers": list(blockers),
     }  # fmt: skip
 
@@ -33,9 +33,9 @@ ALL_FAIL = {"linux-x86_64": False, "macos-arm64": False, "win-amd64": False}
 
 def sample():
     return {
-        "schema": 1, "generated": "2026-12-06", "python": "3.15", "python_released": "2026-10-09", "baseline": "3.13",
+        "schema": 1, "generated": "2026-12-06", "python": "3.15", "python_released": "2026-10-09", "baselines": ["3.13", "3.14"],
         "uv": "0.13.1", "wheelgap": "0.19.0", "targets": ["linux-x86_64", "macos-arm64", "win-amd64"], "glibc": "2.39",
-        "macos": "14.0", "candidates": 10,
+        "macos": "14.0", "candidates": 10, "candidates_python": 9, "candidates_other": 1,
         "projects": [
             project("big/works", 900),
             project("onnx/user-a", 800, dict(ALL_FAIL), [blocker("onnxruntime", "1.32.0", has_sdist=False)]),
@@ -43,31 +43,40 @@ def sample():
             project("pin/pandas", 600, dict(ALL_FAIL), [blocker("pandas", "2.3.3", fixed_in="3.1.2")]),
             project("win/only", 500, {**FINE, "win-amd64": False},
                     [blocker("windows-curses", "2.4.2", has_sdist=False, targets=["win-amd64"])]),
+            project("linux/only", 400, {"linux-x86_64": False, "macos-arm64": None, "win-amd64": None},
+                    [blocker("outlines-core", "0.2.14", targets=["linux-x86_64"])]),
         ],
         "not_counted": [{"repo": "a/list", "stars": 1000, "why": "not_software"},
-                        {"repo": "old/pins", "stars": 50, "why": "not_wheels_on_313"}],
+                        {"repo": "old/pins", "stars": 50, "why": "not_wheels_before"}],
     }  # fmt: skip
 
 
 def test_the_committed_snapshot_passes_its_check_and_has_the_published_numbers():
     data = json.loads(DATA.read_text(encoding="utf-8"))
     assert page_mod.check(data) == []
-    assert page_mod.numbers(data) == {"projects": 98, "blocked": 25, "everywhere": 23, "bump": 13, "fails": 9}
+    assert page_mod.numbers(data) == {"projects": 116, "blocked": 27, "everywhere": 24, "bump": 13, "fails": 10}
     assert page_mod.top_blocker(data) == ("onnxruntime", 5)
+    assert page_mod.best_known(data) == ["Ray", "Keras", "TensorFlow", "vLLM"]
     assert len(data["projects"]) + len(data["not_counted"]) == data["candidates"]
 
 
 def test_lede_and_card_say_the_same_numbers():
     data = sample()
     lede = page_mod.lede(data)
-    assert "Python 3.15 came out on 9 October 2026. Eight weeks later, 4 of the 5 most-starred" in lede
+    assert "Python 3.15 came out on 9 October 2026. Eight weeks later, 5 of the 6 most-starred" in lede
+    assert "install from prebuilt wheels on Python 3.13 or 3.14 still can't on 3.15" in lede
     assert "for 3 of them there's no source to build" in lede
-    assert "In 1 of the 4, a release with the wheel is already out" in lede
+    assert "In 1 of the 5, a release with the wheel is already out" in lede
     card = page_mod.card(data)
     assert card["page"] == "python-3.15"
-    assert card["headline"] == "4 of 5 popular Python projects still can't install from wheels"
-    assert card["emphasis"] == "4 of 5"
+    assert card["headline"] == "5 of 6 popular Python projects still can't install from wheels"
+    assert card["emphasis"] == "5 of 6"
     assert card["lines"] == ["8 weeks after Python 3.15 came out", "1 is one version bump away · onnxruntime alone blocks 2"]
+    data["projects"][1]["downloads_last_month"] = 10
+    data["projects"][3]["downloads_last_month"] = 99
+    assert page_mod.best_known(data) == ["pandas", "user-a"]
+    assert page_mod.card(data)["lines"][0] == "Including pandas and user-a"
+    assert "still can't on 3.15, pandas and user-a among them: pip has to build" in page_mod.lede(data)
 
 
 def test_page_shows_builds_fails_and_wheels_per_platform():
@@ -84,6 +93,8 @@ def test_page_shows_builds_fails_and_wheels_per_platform():
     assert row.count("✗ fails") == 3 and "no source release" in row and "Waiting on onnxruntime" in row
     row = blocked.split(">win/only<")[1].split("</tr>")[0]
     assert row.count("✓ wheels") == 2 and row.count("✗ fails") == 1
+    row = blocked.split(">linux/only<")[1].split("</tr>")[0]
+    assert row.count("✗ builds") == 1 and row.count(">–<") == 2  # not counted where it never had wheels
     assert "big/works" not in blocked
     working = out.split('id="caption-working"')[1].split("</table>")[0]
     assert "big/works" in working and "pin/pandas" not in working
@@ -110,6 +121,8 @@ def test_page_escapes_everything_from_the_data():
         (lambda d: d["projects"][0].update(sha="nope"), "projects[0].sha isn't a commit"),
         (lambda d: d["projects"][0]["py315"].update({"linux-x86_64": False}), "projects[0] has blockers exactly when a target fails"),
         (lambda d: d["projects"][1].update(blockers=[]), "projects[1] has blockers exactly when a target fails"),
+        (lambda d: d["projects"][0].update(py315={"linux-x86_64": None, "macos-arm64": None, "win-amd64": None}),
+         "with at least one counted"),
         (lambda d: d["projects"][4]["blockers"][0].update(targets=["linux-x86_64"]), "targets isn't a list of the targets that fail"),
         (lambda d: d["projects"][3]["blockers"][0].update(package="bad name"), "package isn't a package name"),
         (lambda d: d["projects"][3]["blockers"][0].update(fixed_in="<b>"), "fixed_in isn't a version or null"),
