@@ -683,6 +683,35 @@ test("build lab results are fetched only for gap rows the driver marked as PyPI 
   assert.deepEqual(Object.keys(state.lab), ["fast-lib"]);
 });
 
+test("the package files loadLab() already fetches give the share card its ranks, and the card is redrawn with them", async () => {
+  const source = read("check.mjs").match(/^async function loadLab\(.*?^}$/ms)[0];
+  const urls = [];
+  const docs = { "fast-lib": { builds: [], rank: 12 }, odd: { builds: [], rank: "7" } };
+  const fetch = async (url) => {
+    urls.push(String(url));
+    const name = String(url).split("/").pop().replace(".json", "");
+    return name in docs ? { ok: true, json: async () => docs[name] } : { ok: false };
+  };
+  const calls = [];
+  const result = { rows: [
+    { name: "Fast_Lib", version: "2.0", gaps: ["3.15 win-amd64"], lookup: true },
+    { name: "odd", version: "1.0", gaps: ["3.15 win-amd64"], lookup: true },
+    { name: "gone", version: "1.0", gaps: ["3.15 win-amd64"], lookup: true },
+  ] };
+  const state = { lab: {}, result };
+  const loadLab = new Function("state", "fetch", "canonicalName", "LAB_LOOKUPS", "location", "renderTable", "renderShareCard", `${source}; return loadLab;`)(
+    state, fetch, checkLogic.canonicalName, 120, { href: "https://wheelgap.github.io/tracker/check/" },
+    () => calls.push("table"), () => calls.push("card"),
+  );
+  await loadLab(result);
+  assert.equal(urls.length, 3); // no request of its own: the same files as the build lab results
+  assert.deepEqual([state.lab["fast-lib"].rank, state.lab.odd.rank, state.lab.gone.rank ?? null], [12, null, null]);
+  assert.deepEqual(calls, ["table", "card"]);
+  // renderShareCard() hands pythonCard() the ranks it has, keyed by canonical name.
+  const render = read("check.mjs").match(/^function renderShareCard\(\) \{.*?^}$/ms)[0];
+  assert.match(render, /pythonCard\(r, repoName, state\.fixes, cardMeasure, ranks\)/);
+});
+
 test("the badge is a small static image on the page's own origin, offered as Markdown under the copy buttons", () => {
   const svg = read("badge.svg");
   assert.ok(Buffer.byteLength(svg) < 1500, "around 1 KB");
@@ -2287,6 +2316,19 @@ test("a blocked result draws its card, says it in the alt text, and fills the po
   assert.equal(calls[1][1].files[0].type, "image/png");
 });
 
+test("the share card names the blockers the tracker ranks first", () => {
+  const statuses = (bad) => ({ "3.15 linux-x86_64": "wheel", "3.15 win-amd64": bad ? "source" : "wheel" });
+  const rows = ["alpha", "Torch"].map((name) => ({ name, version: "1", lookup: true, gaps: ["3.15 win-amd64"], unknown: [], statuses: statuses(true) }));
+  const page = shareCardPage({ result: cardBase(["3.15"], rows) });
+  page.renderShareCard();
+  assert.match(page.$("py-card-img").alt, /Blocked by alpha and Torch\./);
+  page.state.lab = { torch: { ok: true, builds: [], rank: 30 }, alpha: { ok: false, builds: [], rank: null } };
+  page.renderShareCard();
+  assert.match(page.$("py-card-img").alt, /Blocked by Torch and alpha\./);
+  assert.match(new URL(page.$("card-x").href).searchParams.get("text"), /: Torch and alpha are in the way\./);
+  assert.equal(page.drawn.length, 2);
+});
+
 test("without image clipboard or file sharing, those buttons stay hidden", async () => {
   const { renderShareCard, $ } = shareCardPage({ result: cardBase(["3.15"]), clipboard: false, canShare: () => false });
   renderShareCard();
@@ -2336,6 +2378,6 @@ test("the card is drawn with the verdict and again when the fixes come in, and h
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|outerHTML/);
   assert.match(card, /ctx\.fillText\(op\.text, op\.x, op\.y\)/);
   // The card's first line is fitted with the fonts it's drawn in.
-  assert.match(card, /pythonCard\(r, repoName, state\.fixes, cardMeasure\)/);
+  assert.match(card, /pythonCard\(r, repoName, state\.fixes, cardMeasure, ranks\)/);
   assert.match(card, /cardLayout\(card, cardMeasure\)/);
 });

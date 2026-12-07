@@ -1006,7 +1006,9 @@ const fixKey = (row) => `${row.name}==${row.version}`;
 //   it out, packages that weren't checked): `note` says why.
 // - {kind: "blocked" | "ready", python, repo, eyebrow, colour, headline, emphasis, lines, address, blockers, platforms,
 //   noWheel}: the card. "blocked" when a package has no wheel (`source` or `missing`) on a counted target of that
-//   Python; `blockers` names only those, most targets blocked first, and `checked` says on which platforms (for the
+//   Python; `blockers` names only those: first the ones `ranks` ranks (canonical name -> PyPI download rank, from the
+//   tracker's package files), most downloaded first, so the names people know lead; then the rest, most targets
+//   blocked first, then by name. `checked` says on which platforms (for the
 //   page: the card itself doesn't list them). "ready" only when that Python's view is clean as
 //   renderVerdict()'s isClean is, and stricter: every target counted, no unknown cell, no package left unchecked
 //   (a private index's, another index's, one from Git, a URL or a path), and a file that gives the whole dependency
@@ -1015,7 +1017,7 @@ const fixKey = (row) => `${row.name}==${row.version}`;
 //   "has no 3.15 wheel"; otherwise it says "is in the way".
 // `measure` (text, kind, size), as cardLayout() takes it, decides how many blockers the card's first line names: as
 // many as fit on one line (3 at most). Without it, 3 are named.
-export function pythonCard(result, repoName, fixes = null, measure = null) {
+export function pythonCard(result, repoName, fixes = null, measure = null, ranks = {}) {
   const python = NEWEST_PYTHON;
   const targets = result.targets.filter((t) => t.python === python);
   if (!targets.length) return { kind: "unchecked", python };
@@ -1045,7 +1047,9 @@ export function pythonCard(result, repoName, fixes = null, measure = null) {
     b.rows.push({ row, labels });
   }
   if (byName.size) {
-    const blockers = [...byName.values()].sort((a, b) => b.labels.size - a.labels.size || a.name.localeCompare(b.name));
+    const rank = (b) => (Number.isInteger(ranks?.[canonicalName(b.name)]) ? ranks[canonicalName(b.name)] : Infinity);
+    const blockers = [...byName.values()].sort((a, b) => (rank(a) - rank(b) || 0)
+      || b.labels.size - a.labels.size || a.name.localeCompare(b.name));
     const has = (fix, l) => Object.hasOwn(fix.found || {}, l) || (fix.loses || []).includes(l);
     // A newer release has a wheel for one of the targets it blocks (`loses`: one that drops a wheel elsewhere).
     const newer = blockers.filter((b) => b.rows.some(({ row, labels }) => {

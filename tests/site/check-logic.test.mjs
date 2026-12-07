@@ -1426,6 +1426,23 @@ test("blocked names only confirmed gaps on 3.15, most targets blocked first, the
   assert.equal(pythonCard(cardResult({ rows: [["solo", "1", on(["win-amd64"], "source")]] }), "o/r").lines[0], "Blocked by solo");
 });
 
+test("blockers the tracker ranks come first, most downloaded first; the rest keep the targets-then-name order", () => {
+  const rows = [
+    ["bbb", "3.0", on(THREE, "source")],
+    ["numpy", "2.0", on(["linux-x86_64", "win-amd64"], "source")],
+    ["aaa", "0.1", on(["win-amd64"], "missing")],
+    ["Zed_Lib", "1.0", on(["linux-x86_64"], "source")],
+  ];
+  const order = (ranks) => pythonCard(cardResult({ rows }), "o/r", null, null, ranks).blockers;
+  assert.deepEqual(order({}), ["bbb", "numpy", "aaa", "Zed_Lib"]);
+  // Ranks are keyed by canonical name; a rank that isn't a whole number counts as none.
+  assert.deepEqual(order({ "zed-lib": 5, numpy: 100 }), ["Zed_Lib", "numpy", "bbb", "aaa"]);
+  assert.deepEqual(order({ aaa: 2, bbb: "1", numpy: null }), ["aaa", "bbb", "numpy", "Zed_Lib"]);
+  const card = pythonCard(cardResult({ rows }), "o/r", null, null, { "zed-lib": 5, numpy: 100 });
+  assert.equal(card.lines[0], "Blocked by Zed_Lib, numpy, bbb and 1 more");
+  assert.match(postTexts(card, "https://wheelgap.github.io/tracker/check/?repo=o/r").x, /: Zed_Lib, numpy, bbb and 1 more are in the way\./);
+});
+
 test("the first line names as many blockers as fit on one line at the sub-line size, else only how many", () => {
   const width = CARD.width - 2 * CARD.margin;
   const asked = [];

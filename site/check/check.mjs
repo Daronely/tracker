@@ -26,7 +26,8 @@ const SHOWN = 60;
 const LAB_SHORT = { works: "builds ✓", gil: "builds, GIL on", pure: "builds, pure Python", unsupported: "unsupported here", partial: "no compiled part", broken: "builds, won't load", fails: "won't build", slow: "too slow" };
 const LAB_LOOKUPS = 120;
 
-// The tracker's build lab results for the gap rows' packages, from its own per-package files (same origin). Only rows
+// The tracker's build lab results (and PyPI download ranks, for the share card) for the gap rows' packages, from its own
+// per-package files (same origin). Only rows
 // the driver marked as PyPI packages (`lookup`): a private index's package name never leaves the browser, here too.
 async function loadLab(result) {
   const names = [...new Set(result.rows.filter((r) => r.gaps.length && r.lookup).map((r) => canonicalName(r.name)))]
@@ -40,7 +41,7 @@ async function loadLab(result) {
         const r = await fetch(new URL(`../data/packages/${n}.json`, location.href));
         if (r.ok) {
           const doc = await r.json();
-          state.lab[n] = { ok: true, builds: doc.builds ?? [], issues_url: doc.issues_url ?? null };
+          state.lab[n] = { ok: true, builds: doc.builds ?? [], issues_url: doc.issues_url ?? null, rank: Number.isInteger(doc.rank) ? doc.rank : null };
         } else {
           state.lab[n] = { ok: false, builds: [], issues_url: null };
         }
@@ -50,7 +51,10 @@ async function loadLab(result) {
     }
   };
   await Promise.all(Array.from({ length: 6 }, lane));
-  if (state.result === result) renderTable();
+  if (state.result === result) {
+    renderTable();
+    if (typeof renderShareCard === "function") renderShareCard(); // the share card names the best-known blockers first
+  }
 }
 const FIX_TEXT = {
   all: (f) => `→ ${f.text}`,
@@ -791,7 +795,9 @@ function renderShareCard() {
   const r = state.result;
   if (!r) return;
   const repoName = `${state.repo.owner}/${state.repo.name}`;
-  const card = pythonCard(r, repoName, state.fixes, cardMeasure);
+  // PyPI download ranks from the tracker's package files loadLab() already fetched (none for a private index's names).
+  const ranks = Object.fromEntries(Object.entries(state.lab || {}).filter(([, p]) => Number.isInteger(p.rank)).map(([n, p]) => [n, p.rank]));
+  const card = pythonCard(r, repoName, state.fixes, cardMeasure, ranks);
   const drawn = card.kind === "blocked" || card.kind === "ready";
   $("py-card").hidden = false;
   $("py-card-title").textContent = `On Python ${card.python}`;
