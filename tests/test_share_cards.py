@@ -535,13 +535,13 @@ class DrawingTests(unittest.TestCase):
             for char in card_text.CHARS:
                 with self.subTest(kind=kind, char=char):
                     self.assertAlmostEqual(card_text.width(char, kind, 1000), canvas.width(char, kind, 1000), delta=1)
-            # No kerning: a line is the sum of its letters, give or take the font's hinting at the drawn size, well
-            # inside card_text.SLACK.
-            line = "Blocked by nvidia-cutlass-dsl-libs-cu12, AVAWAY To and 14 more"
-            for size in (24, 32, 48, 68):
-                drawn = canvas.width(line, kind, size)
-                self.assertAlmostEqual(card_text.width(line, kind, size), drawn, delta=drawn * 0.01)
-            self.assertLess(0.01, 1 - card_text.SLACK)
+            # A line is the sum of its letters, less any kerning (Pillow's raqm layout applies it, its basic one
+            # doesn't) and give or take the font's hinting at the drawn size. So a line card_text says fits always
+            # does: never more than its sum and the slack.
+            for line in ("Blocked by nvidia-cutlass-dsl-libs-cu12, AVAWAY To and 14 more", "Every dependency has a wheel"):
+                for size in (24, 32, 48, 68):
+                    with self.subTest(kind=kind, size=size, line=line):
+                        self.assertLessEqual(canvas.width(line, kind, size), card_text.width(line, kind, size) / card_text.SLACK)
 
     def test_every_python_315_project_card_fits(self):
         python315 = ROOT / "data" / "python-3.15-projects.json"
