@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "generated": "2026-12-07",
+  "packages": {
+    "onnxruntime": {
+      "upstream": "microsoft/onnxruntime#33271",
+      "url": "https://github.com/microsoft/onnxruntime/issues/33271",
+      "state": "open",
+      "checked": "2026-12-07"
+    },
+    "h5py": {
+      "upstream": "h5py/h5py#2993",
+      "url": "https://github.com/h5py/h5py/issues/2993",
+      "state": "open",
+      "checked": "2026-12-07"
+    },
+    "ray": {
+      "upstream": "ray-project/ray#61200",
+      "url": "https://github.com/ray-project/ray/issues/61200",
+      "state": "open",
+      "checked": "2026-12-07"
+    },
+    "tensorflow": {
+      "upstream": "tensorflow/tensorflow#128286",
+      "url": "https://github.com/tensorflow/tensorflow/issues/128286",
+      "state": "open",
+      "checked": "2026-12-07",
+      "note": "the h5py <3.15 dependency cap; a wheel-specific issue may not exist yet"
+    },
+    "fastuuid": {
+      "upstream": "fastuuid/fastuuid#71",
+      "url": "https://github.com/fastuuid/fastuuid/issues/71",
+      "state": "open",
+      "checked": "2026-12-07"
+    },
+    "pyclipper": {
+      "upstream": "fonttools/pyclipper#68",
+      "url": "https://github.com/fonttools/pyclipper/pull/68",
+      "state": "open",
+      "checked": "2026-12-07"
+    },
+    "windows-curses": {
+      "upstream": "zephyrproject-rtos/windows-curses#87",
+      "url": "https://github.com/zephyrproject-rtos/windows-curses/issues/87",
+      "state": "open",
+      "checked": "2026-12-07"
+    },
+    "quadrants": {
+      "upstream": "Genesis-Embodied-AI/quadrants#986",
+      "url": "https://github.com/Genesis-Embodied-AI/quadrants/issues/986",
+      "state": "open",
+      "checked": "2026-12-07"
+    }
+  },
+  "none_found": ["dukpy", "outlines-core"]
+}

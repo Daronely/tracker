@@ -45,6 +45,10 @@ WHY = {
     "not_software": "a list, book, course or data, not software to install",
     "no_input": "no dependency file at the root that this check reads",
 }
+# The upstream issues behind the waiting packages, data/python-3.15-upstream.json (#314): a package name to
+# {upstream, url, state, checked} — where the Python 3.15 wheel work is happening, linked from the page. Empty when
+# the file wasn't loaded, so a page builds exactly as before without it (the tests build from small hand-made data).
+UPSTREAM: dict[str, dict] = {}
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")  # fmt: skip
 CHECK = build_platform_pages.check_box(ROOT, "py=3.15", "Python 3.15", "uvx wheelgap requirements.txt -p 3.15")
@@ -175,6 +179,62 @@ def load(path: Path) -> dict:
     if problems := check(data):
         sys.exit(f"build_python315_page: {path}: " + "; ".join(problems[:5]))
     return data
+
+
+def check_upstream(data: object) -> list[str]:
+    """What's wrong with data/python-3.15-upstream.json's shape, or [] if the page can link its packages."""
+    problems: list[str] = []
+    if not isinstance(data, dict):
+        return ["not a JSON object"]
+    if data.get("schema") != 1:
+        problems.append("schema isn't 1")
+    if not (isinstance(data.get("generated"), str) and DATE.fullmatch(data["generated"])):
+        problems.append("generated isn't a YYYY-MM-DD date")
+    packages = data.get("packages")
+    if not isinstance(packages, dict):
+        return problems + ["packages isn't an object"]
+    for name, entry in packages.items():
+        at = f"packages[{name}]"
+        if not NAME.fullmatch(name or ""):
+            problems.append(f"{at} isn't a package name")
+            continue
+        if not isinstance(entry, dict):
+            problems.append(f"{at} isn't an object")
+            continue
+        if not (isinstance(entry.get("upstream"), str) and 0 < len(entry["upstream"]) <= 100):
+            problems.append(f"{at}.upstream isn't an OWNER/NAME#number")
+        if not (isinstance(entry.get("url"), str) and entry["url"].startswith("https://github.com/")):
+            problems.append(f"{at}.url isn't a GitHub link")
+        if entry.get("state") not in ("open", "closed"):
+            problems.append(f"{at}.state isn't open or closed")
+        if not (isinstance(entry.get("checked"), str) and DATE.fullmatch(entry["checked"])):
+            problems.append(f"{at}.checked isn't a YYYY-MM-DD date")
+        if "note" in entry and not (isinstance(entry["note"], str) and len(entry["note"]) <= 200):
+            problems.append(f"{at}.note isn't a short string")
+    none_found = data.get("none_found")
+    if not (isinstance(none_found, list) and all(isinstance(n, str) and NAME.fullmatch(n) for n in none_found)):
+        problems.append("none_found isn't a list of package names")
+    return problems
+
+
+def load_upstream(path: Path) -> dict[str, dict]:
+    """Fill UPSTREAM from the file; {} (and no exit) when there is no file, so a build without it changes nothing.
+
+    The page reads the global rather than taking it as a parameter because the render helpers (_way_out, _blocker,
+    _packages_table) are called from many places that all answer the same question: where is this package's 3.15
+    wheel work upstream?"""
+    global UPSTREAM
+    UPSTREAM = {}
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        sys.exit(f"build_python315_page: {path}: {error}")
+    if problems := check_upstream(data):
+        sys.exit(f"build_python315_page: {path}: " + "; ".join(problems[:5]))
+    UPSTREAM = data["packages"]
+    return UPSTREAM
 
 
 def _date(when: str) -> str:
@@ -313,15 +373,24 @@ def _cell(p: dict, target: str) -> str:
     return '<td><span class="status s-source">✗ builds</span></td>'
 
 
+def _upstream(b: dict) -> str:
+    """The ' (upstream: OWNER/NAME#NNN)' link when the waiting package's 3.15 work has a home upstream (#314)."""
+    entry = UPSTREAM.get(b["package"])
+    if not entry or b.get("fixed_in"):
+        return ""  # a link says where to wait; a fixed_in release needs no waiting
+    e = html.escape
+    return f' (<a href="{e(entry["url"], quote=True)}">upstream: {e(entry["upstream"])}</a>)'
+
+
 def _way_out(b: dict) -> str:
     e = html.escape
     if b.get("requires_python"):
         if b["fixed_in"]:
             return f"{e(b['package'])} {e(b['fixed_in'])} allows Python 3.15"
-        return f"Waiting on {e(b['package'])} to allow Python 3.15"
+        return f"Waiting on {e(b['package'])} to allow Python 3.15{_upstream(b)}"
     if b["fixed_in"]:
         return f"{e(b['package'])} {e(b['fixed_in'])} has the wheel"
-    return f"Waiting on {e(b['package'])}: no Python 3.15 wheel yet"
+    return f"Waiting on {e(b['package'])}: no Python 3.15 wheel yet{_upstream(b)}"
 
 
 def _blocker(b: dict) -> str:
@@ -401,10 +470,14 @@ def _packages_table(data: dict) -> str:
         projects = ", ".join(
             f'<a href="p/{e(p["repo"], quote=True)}/">{e(p["repo"])}</a>' for p in sorted(by[name], key=lambda p: -p["stars"])
         )
+        entry = UPSTREAM.get(name)
+        upstream = (
+            f' (<a href="{e(entry["url"], quote=True)}">upstream: {e(entry["upstream"])}</a>)' if entry and not fixed[name] else ""
+        )
         status = (
             f"Yes, from {e(fixed[name])}: pins keep these projects on older releases"
             if fixed[name]
-            else "No: waiting on its maintainers"
+            else f"No: waiting on its maintainers{upstream}"
         )
         rows.append(f'<tr><th scope="row"><code>{e(name)}</code></th><td>{len(by[name]):,}</td><td>{projects}</td><td>{status}</td></tr>')
     return (
@@ -1019,6 +1092,7 @@ def project_page(data: dict, p: dict, preview: dict | None = None, ranks: dict[s
 def build(data_path: Path, site: Path, coverage: Path | None = None) -> Path:
     """coverage: data/coverage.json, for the download ranks the project cards and posts order blockers by."""
     data = load(data_path)
+    load_upstream(data_path.with_name("python-3.15-upstream.json"))  # optional: {} when absent (#314)
     ranks = load_ranks(coverage)
     out = site / "python-3.15"
     out.mkdir(parents=True, exist_ok=True)
