@@ -545,7 +545,8 @@ class DrawingTests(unittest.TestCase):
 
     def test_every_python_315_project_card_fits(self):
         python315 = ROOT / "data" / "python-3.15-projects.json"
-        found = {k: v for k, v in share_cards.cards(*DATA, python315).items() if k.startswith("python-3.15/p/")}
+        coverage = ROOT / "data" / "coverage.json"  # as the workflow draws them: blockers by download rank
+        found = {k: v for k, v in share_cards.cards(*DATA, python315, coverage).items() if k.startswith("python-3.15/p/")}
         self.assertEqual(len(found), 115)
         canvas = share_cards.Canvas(FONTS)
         for page, card in found.items():

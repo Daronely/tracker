@@ -179,11 +179,12 @@ def test_share_cards_makes_its_card_only_when_given_the_file(tmp_path):
 def test_the_workflow_draws_its_card_and_builds_it_after_the_cards_are_installed():
     scan = (ROOT / ".github/workflows/scan.yml").read_text(encoding="utf-8")
     cards = scan.split("\n  cards:\n")[1].split("\n  publish:\n")[0]
-    assert "data/timeline.json \\\n            data/python-3.15-projects.json \\" in cards
+    files = "data/timeline.json \\\n            data/python-3.15-projects.json data/coverage.json \\"
+    assert files in cards
     step = scan.split("\n  publish:\n")[1].split("- name: Assemble the site")[1]
     install = step.index("scripts/share_cards.py install")
-    assert "data/timeline.json \\\n            data/python-3.15-projects.json \\" in step[install:]
-    assert install < step.index("python3 scripts/build_python315_page.py data/python-3.15-projects.json _site")
+    assert files in step[install:]  # the same files as the draw, so the cards it recomputes are the ones drawn
+    assert install < step.index("python3 scripts/build_python315_page.py data/python-3.15-projects.json _site data/coverage.json")
 
 
 def test_a_long_blocker_list_shows_the_failing_ones_first_and_says_how_many_more():
@@ -550,3 +551,71 @@ def test_the_cards_first_line_names_as_many_as_fit_and_never_wraps():
     assert page_mod.post_text(data, p).endswith("yet: blocked by 4 packages.")
     p["blockers"] = [blocker("x" * 100, "1.0")]  # a single one is named anyway (the drawing cuts it short)
     assert page_mod.card_blocked_by(p) == f"Blocked by {'x' * 100}"
+
+
+COVERAGE = ROOT / "data" / "coverage.json"
+
+
+def test_the_card_and_post_name_the_most_downloaded_blockers_first():
+    data = sample()
+    p = data["projects"][3]
+    p["blockers"] = [
+        blocker("nosrc", "1.0", has_sdist=False),  # first in the row: it decides ✗ fails
+        blocker("Rare_Pkg", "1.0"),
+        blocker("tied.b", "1.0"),
+        blocker("tied-a", "1.0"),
+        blocker("unranked", "1.0"),
+    ]
+    ranks = {"rare-pkg": 4000, "tied-b": 7, "tied-a": 7, "nosrc": 300}  # canonical names, as load_ranks() keys them
+    assert [b["package"] for b in page_mod.by_rank(p, ranks)] == ["tied.b", "tied-a", "nosrc", "Rare_Pkg", "unranked"]
+    assert page_mod.card_blocked_by(p, ranks) == "Blocked by tied.b, tied-a, nosrc and 2 more"
+    assert page_mod.post_text(data, p, ranks).endswith("blocked by tied.b, tied-a, nosrc and 2 more.")
+    assert page_mod.project_card(data, p, ranks)["lines"][0] == "Blocked by tied.b, tied-a, nosrc and 2 more"
+    # Without ranks, the row's order; and the page's list keeps the row's order either way.
+    assert page_mod.card_blocked_by(p) == "Blocked by nosrc, Rare_Pkg, tied.b and 2 more"
+    out = page_mod.project_page(data, p, None, ranks)
+    blockers = out.split('id="caption-blockers"')[1].split("</table>")[0]
+    assert [blockers.index(f"<code>{b['package']}</code>") for b in page_mod._order(p)] == sorted(
+        blockers.index(f"<code>{b['package']}</code>") for b in p["blockers"]
+    )
+    assert "tied.b%2C%20tied-a%2C%20nosrc" in out  # the share links use the card's order
+
+
+def test_ranks_come_from_coverage_by_canonical_name(tmp_path):
+    path = tmp_path / "coverage.json"
+    path.write_text(json.dumps({"packages": [{"rank": 2, "name": "PyYAML"}, {"rank": 5, "name": "pydantic_core"},
+                                             {"rank": "x", "name": "bad"}, {"name": "norank"}]}), encoding="utf-8")  # fmt: skip
+    assert page_mod.load_ranks(path) == {"pyyaml": 2, "pydantic-core": 5}
+    p = project("a/b", 1, dict(ALL_FAIL), [blocker("other", "1"), blocker("pydantic-core", "1"), blocker("pyyaml", "1")])
+    assert page_mod.card_blocked_by(p, page_mod.load_ranks(path)) == "Blocked by pyyaml, pydantic-core and other"
+
+
+@pytest.mark.parametrize("content", [None, "not json", "[]", '{"packages": 3}', '{"packages": ["x"]}'])
+def test_missing_or_unreadable_coverage_falls_back_to_the_rows_order(tmp_path, capsys, content):
+    path = tmp_path / "coverage.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    assert page_mod.load_ranks(path) == {}
+    assert "::warning::build_python315_page: no download ranks from" in capsys.readouterr().out
+    data_path = tmp_path / "data.json"
+    data_path.write_text(json.dumps(sample()), encoding="utf-8")
+    page_mod.build(data_path, tmp_path / "site", path)  # still builds every page
+    assert (tmp_path / "site" / "python-3.15" / "p" / "pin" / "pandas" / "index.html").is_file()
+    found = share_cards.cards(*FIXED, data_path, path)
+    assert found["python-3.15/p/pin/pandas"] == page_mod.project_card(sample(), sample()["projects"][3])
+
+
+def test_vllms_card_names_its_best_known_blockers_from_the_committed_data():
+    data, ranks = page_mod.load(DATA), page_mod.load_ranks(COVERAGE)
+    vllm = by_repo(data, "vllm-project/vllm")
+    # numba (rank 380), torch (432) and torchvision (880) of its 17, as many as fit on the line.
+    assert page_mod.card_blocked_by(vllm, ranks) == "Blocked by numba, torch, torchvision and 14 more"
+    assert page_mod.post_text(data, vllm, ranks) == (
+        "vLLM can't install from wheels on Python 3.15 yet: blocked by numba, torch, torchvision and 14 more."
+    )
+    found = share_cards.cards(*FIXED, DATA, COVERAGE)
+    assert found["python-3.15/p/vllm-project/vllm"]["lines"][0] == "Blocked by numba, torch, torchvision and 14 more"
+    assert found["python-3.15/p/vllm-project/vllm"] == page_mod.project_card(data, vllm, ranks)
+    assert share_cards.cards(*FIXED, DATA)["python-3.15/p/vllm-project/vllm"]["lines"][0] == (
+        "Blocked by pynvvideocodec and 16 more"  # no coverage given: the row's order
+    )

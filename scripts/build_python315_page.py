@@ -2,11 +2,12 @@
 GitHub, whether uv can install each one from prebuilt wheels on Python 3.15, as it can on Python 3.13, and if not,
 which package stops it and whether a release with the wheel is already out.
 
-    python3 scripts/build_python315_page.py data/python-3.15-projects.json _site
+    python3 scripts/build_python315_page.py data/python-3.15-projects.json _site [data/coverage.json]
 
 Writes <site>/python-3.15/index.html, and a page of its own for each project (<site>/python-3.15/p/OWNER/NAME/, its
 row's status and blockers, to share), and adds them to <site>/sitemap.xml, so run it after build_pages.py, which writes
-the sitemap. Plain HTML, no JavaScript, under the site's usual CSP; every value from the file is escaped. The file is
+the sitemap. With data/coverage.json, each project's card and share text name its most downloaded blockers first.
+Plain HTML, no JavaScript, under the site's usual CSP; every value from the file is escaped. The file is
 a dated snapshot, checked by hand (see "How this was checked" on the page): nothing here fetches or reruns it. A file
 that fails check() stops with an error, so the publish step can warn and leave the page out.
 """
@@ -682,11 +683,36 @@ def project_lines(data: dict, p: dict) -> list[str]:
 CARD_ROOM, HEAD_SIZE, LINE_SIZE = 1120, 68, 32
 
 
-def card_blocked_by(p: dict) -> str:
+def load_ranks(path: Path | None) -> dict[str, int]:
+    """Each package's download rank in the nightly scan (data/coverage.json's packages[].rank, 1 the most downloaded),
+    by canonical name, so a card names the blockers people know first. {} with a warning if the file can't be read:
+    the cards then name them in the row's order, and nothing stops the publish."""
+    if path is None:
+        return {}
+    try:
+        packages = json.loads(path.read_text(encoding="utf-8"))["packages"]
+        ranks: dict[str, int] = {}
+        for item in packages:
+            if isinstance(item.get("name"), str) and isinstance(item.get("rank"), int) and item["rank"] > 0:
+                ranks.setdefault(build_pages.canonical(item["name"]), item["rank"])
+        return ranks
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        print(f"::warning::build_python315_page: no download ranks from {path} ({error}), so the cards name blockers in the row's order")
+        return {}
+
+
+def by_rank(p: dict, ranks: dict[str, int] | None = None) -> list[dict]:
+    """A project's blockers most downloaded first; those without a rank after them. Ties, and all of them when there
+    are no ranks, keep the row's order."""
+    ranks = ranks or {}
+    return sorted(_order(p), key=lambda b: ranks.get(build_pages.canonical(b["package"]), float("inf")))
+
+
+def card_blocked_by(p: dict, ranks: dict[str, int] | None = None) -> str:
     """A blocked project card's first line, never wrapped: "Blocked by" as many of its blockers as fit on one line at
-    the lines' largest size (3 at most), in its row's order (the data ranks no blocker above another), and how many
-    more; "Blocked by N packages" when not even one does."""
-    names = [b["package"] for b in _order(p)]
+    the lines' largest size (3 at most), the most downloaded first (by_rank()), and how many more; "Blocked by N
+    packages" when not even one does."""
+    names = [b["package"] for b in by_rank(p, ranks)]
     n = len(names)
     if n == 1:
         return f"Blocked by {names[0]}"
@@ -697,7 +723,7 @@ def card_blocked_by(p: dict) -> str:
     return f"Blocked by {n:,} packages"
 
 
-def card_lines(data: dict, p: dict) -> list[str]:
+def card_lines(data: dict, p: dict, ranks: dict[str, int] | None = None) -> list[str]:
     """At most two lines under the card's headline: what blocks it and whether a newer release has the wheel, or where
     every dependency has a wheel and where it isn't counted. The kinds of failure are on the page."""
     py = data["python"]
@@ -718,7 +744,7 @@ def card_lines(data: dict, p: dict) -> list[str]:
         second = [f"{_count(n, n).capitalize()} have a Python {py} wheel in a newer release"]  # Both, All 7
     else:
         second = [f"{fixed:,} of them {_has(fixed)} a Python {py} wheel in a newer release"]
-    return [card_blocked_by(p)] + second
+    return [card_blocked_by(p, ranks)] + second
 
 
 def card_headline(data: dict, p: dict) -> str:
@@ -730,21 +756,21 @@ def card_headline(data: dict, p: dict) -> str:
     return headline
 
 
-def project_card(data: dict, p: dict) -> dict:
-    """The project page's link preview card (build_platform_pages.share_card())."""
+def project_card(data: dict, p: dict, ranks: dict[str, int] | None = None) -> dict:
+    """The project page's link preview card (build_platform_pages.share_card()); ranks: load_ranks()."""
     colour = "freethreaded" if False in p["py315"].values() else "linux_aarch64"
     return build_platform_pages.share_card(
-        project_url(p), f"Python {data['python']}", card_headline(data, p), card_lines(data, p), colour,
+        project_url(p), f"Python {data['python']}", card_headline(data, p), card_lines(data, p, ranks), colour,
         emphasis=p["name"],
     )  # fmt: skip
 
 
-def post_text(data: dict, p: dict) -> str:
+def post_text(data: dict, p: dict, ranks: dict[str, int] | None = None) -> str:
     """What the page's share links post, before its address: what its card says, the same names first."""
     py = data["python"]
     if False not in p["py315"].values():
         return f"{p['name']} installs from wheels on Python {py} on {_join([SHORT[t] for t in _where(p, True)])}."
-    names, n = card_blocked_by(p).removeprefix("Blocked by "), len(p["blockers"])
+    names, n = card_blocked_by(p, ranks).removeprefix("Blocked by "), len(p["blockers"])
     if not pins_only(p):
         return f"{project_headline(data, p)} yet: blocked by {names}."
     if n == 1:
@@ -779,10 +805,10 @@ def _project_lede(data: dict, p: dict) -> str:
     return text + "".join(f" {line}." for line in project_lines(data, p))
 
 
-def _share(data: dict, p: dict) -> str:
+def _share(data: dict, p: dict, ranks: dict[str, int] | None = None) -> str:
     """Links that post the page to X and Bluesky (their own compose pages: no script here) and its address to copy."""
     e = html.escape
-    url, text = project_url(p), post_text(data, p)
+    url, text = project_url(p), post_text(data, p, ranks)
     x = "https://x.com/intent/post?" + urlencode({"text": text, "url": url}, quote_via=quote)
     bluesky = "https://bsky.app/intent/compose?" + urlencode({"text": f"{text} {url}"}, quote_via=quote)
     return (
@@ -830,7 +856,7 @@ def _blockers_table(p: dict) -> str:
     )
 
 
-def project_page(data: dict, p: dict, preview: dict | None = None) -> str:
+def project_page(data: dict, p: dict, preview: dict | None = None, ranks: dict[str, int] | None = None) -> str:
     e = html.escape
     root, py, repo = PROJECT_ROOT, data["python"], p["repo"]
     title = project_headline(data, p)
@@ -910,7 +936,7 @@ def project_page(data: dict, p: dict, preview: dict | None = None) -> str:
     <h1>{e(title)}</h1>
     <p class="lede">{e(summary)}</p>
     {_meta(data)}
-    {_share(data, p)}
+    {_share(data, p, ranks)}
   </header>
   <main class="wrap">{content}</main>
 {build_campaigns.FOOTER}
@@ -918,8 +944,10 @@ def project_page(data: dict, p: dict, preview: dict | None = None) -> str:
 """
 
 
-def build(data_path: Path, site: Path) -> Path:
+def build(data_path: Path, site: Path, coverage: Path | None = None) -> Path:
+    """coverage: data/coverage.json, for the download ranks the project cards and posts order blockers by."""
     data = load(data_path)
+    ranks = load_ranks(coverage)
     out = site / "python-3.15"
     out.mkdir(parents=True, exist_ok=True)
     # The link preview card, if share_cards.py installed one drawn from this data (see share_cards.install).
@@ -930,15 +958,15 @@ def build(data_path: Path, site: Path) -> Path:
     for p in data["projects"]:  # check() has made sure each repo is a safe OWNER/NAME
         folder = out / "p" / p["repo"]
         folder.mkdir(parents=True, exist_ok=True)
-        own = project_card(data, p) if (folder / "og.png").is_file() else None
-        (folder / "index.html").write_text(project_page(data, p, own), encoding="utf-8")
+        own = project_card(data, p, ranks) if (folder / "og.png").is_file() else None
+        (folder / "index.html").write_text(project_page(data, p, own, ranks), encoding="utf-8")
         urls.append(project_url(p))
     build_campaigns.add_to_sitemap(site, urls)
     return path
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: build_python315_page.py DATA_JSON SITE")
-    written = build(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) not in (3, 4):
+        sys.exit("usage: build_python315_page.py DATA_JSON SITE [COVERAGE_JSON]")
+    written = build(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) == 4 else None)
     print(f"python-3.15: wrote {written}")
