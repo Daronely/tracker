@@ -21,11 +21,12 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 
 if __package__:  # imported as scripts.build_python315_page (the tests)
-    from . import build_campaigns, build_pages, build_platform_pages
+    from . import build_campaigns, build_pages, build_platform_pages, card_text
 else:
     import build_campaigns
     import build_pages
     import build_platform_pages
+    import card_text
 
 BASE = build_pages.BASE_URL
 URL = f"{BASE}python-3.15/"
@@ -652,7 +653,7 @@ def _failure(p: dict, py: str) -> str:
 
 
 def project_lines(data: dict, p: dict) -> list[str]:
-    """The lines under the project's headline, on its card and in its page's lede."""
+    """What its page's lede says after where it installs: every kind of failure (the card says less)."""
     py = data["python"]
     if False not in p["py315"].values():
         lines = [f"Every dependency has a wheel on {_join([SHORT[t] for t in _where(p, True)])}"]
@@ -677,21 +678,73 @@ def project_lines(data: dict, p: dict) -> list[str]:
     return lines
 
 
+# share_cards.py's room for a line (WIDTH - 2 * MARGIN), and the largest size it draws a headline and a line at.
+CARD_ROOM, HEAD_SIZE, LINE_SIZE = 1120, 68, 32
+
+
+def card_blocked_by(p: dict) -> str:
+    """A blocked project card's first line, never wrapped: "Blocked by" as many of its blockers as fit on one line at
+    the lines' largest size (3 at most), in its row's order (the data ranks no blocker above another), and how many
+    more; "Blocked by N packages" when not even one does."""
+    names = [b["package"] for b in _order(p)]
+    n = len(names)
+    if n == 1:
+        return f"Blocked by {names[0]}"
+    for k in range(min(3, n), 0, -1):
+        text = "Blocked by " + _join(names[:k] + ([f"{n - k:,} more"] if k < n else []))
+        if card_text.fits(text, "regular", LINE_SIZE, CARD_ROOM):
+            return text
+    return f"Blocked by {n:,} packages"
+
+
+def card_lines(data: dict, p: dict) -> list[str]:
+    """At most two lines under the card's headline: what blocks it and whether a newer release has the wheel, or where
+    every dependency has a wheel and where it isn't counted. The kinds of failure are on the page."""
+    py = data["python"]
+    if False not in p["py315"].values():
+        lines = [f"Every dependency has a wheel on {_join([SHORT[t] for t in _where(p, True)])}"]
+        if left := _where(p, None):
+            lines.append(f"{_join([SHORT[t] for t in left])} not counted: no wheels-only install on {_earlier(data)} either")
+        return lines
+    n = len(p["blockers"])
+    fixed = sum(1 for b in p["blockers"] if b["fixed_in"])
+    if n == 1 and not fixed:  # as its row's way out says
+        second = [f"It doesn't allow Python {py} yet" if p["blockers"][0].get("requires_python") else f"It has no Python {py} wheel yet"]
+    elif not fixed:
+        second = []
+    elif n == 1:
+        second = [f"It has a Python {py} wheel in a newer release"]
+    elif fixed == n:
+        second = [f"{_count(n, n).capitalize()} have a Python {py} wheel in a newer release"]  # Both, All 7
+    else:
+        second = [f"{fixed:,} of them {_has(fixed)} a Python {py} wheel in a newer release"]
+    return [card_blocked_by(p)] + second
+
+
+def card_headline(data: dict, p: dict) -> str:
+    """The page's headline, less a ready project's platforms when they'd take the card's headline to a third line (its
+    first line names them)."""
+    headline = project_headline(data, p)
+    if False not in p["py315"].values() and len(card_text.wrap(headline, "bold", HEAD_SIZE, CARD_ROOM)) > 2:
+        return f"{p['name']} installs from wheels on Python {data['python']}"
+    return headline
+
+
 def project_card(data: dict, p: dict) -> dict:
-    """The project page's link preview card (build_platform_pages.share_card()): its headline and lines."""
+    """The project page's link preview card (build_platform_pages.share_card())."""
     colour = "freethreaded" if False in p["py315"].values() else "linux_aarch64"
     return build_platform_pages.share_card(
-        project_url(p), f"Python {data['python']}", project_headline(data, p), project_lines(data, p), colour,
+        project_url(p), f"Python {data['python']}", card_headline(data, p), card_lines(data, p), colour,
         emphasis=p["name"],
     )  # fmt: skip
 
 
 def post_text(data: dict, p: dict) -> str:
-    """What the page's share links post, before its address: no more than its card says."""
+    """What the page's share links post, before its address: what its card says, the same names first."""
     py = data["python"]
     if False not in p["py315"].values():
         return f"{p['name']} installs from wheels on Python {py} on {_join([SHORT[t] for t in _where(p, True)])}."
-    names, n = blocked_by(p), len(p["blockers"])
+    names, n = card_blocked_by(p).removeprefix("Blocked by "), len(p["blockers"])
     if not pins_only(p):
         return f"{project_headline(data, p)} yet: blocked by {names}."
     if n == 1:

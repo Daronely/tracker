@@ -527,12 +527,35 @@ class DrawingTests(unittest.TestCase):
             self.assertLess(box[3], address[1], text)  # and above the address
         return drawn
 
+    def test_the_card_text_widths_are_the_fonts(self):
+        from scripts import card_text
+
+        canvas = share_cards.Canvas(FONTS)
+        for kind in ("regular", "bold"):
+            for char in card_text.CHARS:
+                with self.subTest(kind=kind, char=char):
+                    self.assertAlmostEqual(card_text.width(char, kind, 1000), canvas.width(char, kind, 1000), delta=1)
+            # No kerning: a line is the sum of its letters, give or take the font's hinting at the drawn size, well
+            # inside card_text.SLACK.
+            line = "Blocked by nvidia-cutlass-dsl-libs-cu12, AVAWAY To and 14 more"
+            for size in (24, 32, 48, 68):
+                drawn = canvas.width(line, kind, size)
+                self.assertAlmostEqual(card_text.width(line, kind, size), drawn, delta=drawn * 0.01)
+            self.assertLess(0.01, 1 - card_text.SLACK)
+
     def test_every_python_315_project_card_fits(self):
         python315 = ROOT / "data" / "python-3.15-projects.json"
         found = {k: v for k, v in share_cards.cards(*DATA, python315).items() if k.startswith("python-3.15/p/")}
         self.assertEqual(len(found), 115)
+        canvas = share_cards.Canvas(FONTS)
         for page, card in found.items():
             with self.subTest(page=page):
+                self.assertLessEqual(len(card["lines"]), 2)
+                for line in card["lines"]:  # each on one line, at the largest size
+                    self.assertEqual(share_cards.wrap(canvas, line, "regular", 32, 1120), [line])
+                if card["colour"] == "linux_aarch64" and not card["headline"].endswith(" 3.15"):
+                    # A ready card names its platforms in the headline only if that keeps it to two lines.
+                    self.assertEqual(len(share_cards.wrap(canvas, card["headline"], "bold", 68, 1120)), 2)
                 drawn = self.assert_fits(card)
                 text = " ".join(" ".join(drawn).split())
                 self.assertIn(card["address"], drawn)
