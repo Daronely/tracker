@@ -20,13 +20,6 @@
       "state": "open",
       "checked": "2026-12-07"
     },
-    "tensorflow": {
-      "upstream": "tensorflow/tensorflow#128286",
-      "url": "https://github.com/tensorflow/tensorflow/issues/128286",
-      "state": "open",
-      "checked": "2026-12-07",
-      "note": "the h5py <3.15 dependency cap; a wheel-specific issue may not exist yet"
-    },
     "fastuuid": {
       "upstream": "fastuuid/fastuuid#71",
       "url": "https://github.com/fastuuid/fastuuid/issues/71",
@@ -52,5 +45,9 @@
       "checked": "2026-12-07"
     }
   },
-  "none_found": ["dukpy", "outlines-core"]
+  "none_found": [
+    "dukpy",
+    "outlines-core",
+    "tensorflow"
+  ]
 }

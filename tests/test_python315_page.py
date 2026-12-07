@@ -753,14 +753,52 @@ def upstream_entry(upstream="owner/repo#1", url="https://github.com/owner/repo/i
     return {"upstream": upstream, "url": url, "state": state, "checked": checked}
 
 
+# The packages #314 asked about: each is linked or confirmed to have no upstream issue about 3.15 wheels.
+ISSUE_314 = {"onnxruntime", "h5py", "ray", "tensorflow", "fastuuid", "pyclipper", "dukpy", "quadrants", "outlines-core",
+             "windows-curses"}  # fmt: skip
+
+
 def test_the_committed_upstream_file_passes_its_check():
     upstream = json.loads(UPSTREAM_DATA.read_text(encoding="utf-8"))
     assert page_mod.check_upstream(upstream) == []
-    # Every package the page waits on without a release is either linked or confirmed to have none upstream.
+    linked, none_found = set(upstream["packages"]), set(upstream["none_found"])
+    assert not linked & none_found
+    assert ISSUE_314 <= linked | none_found, f"neither linked nor confirmed: {sorted(ISSUE_314 - linked - none_found)}"
+    # And nothing listed that the page no longer waits on (a release with the wheel, or a project that now installs).
     data = json.loads(DATA.read_text(encoding="utf-8"))
     waiting = {b["package"] for p in data["projects"] if False in p["py315"].values() for b in p["blockers"] if b["fixed_in"] is None}
-    covered = set(upstream["packages"]) | set(upstream["none_found"])
-    assert covered <= waiting, f"no longer waiting: {sorted(covered - waiting)}"
+    assert linked | none_found <= waiting, f"no longer waiting: {sorted((linked | none_found) - waiting)}"
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        (lambda e: e.update(url="https://github.com/login?return_to=/owner/repo/issues/1"), "url isn't https://github.com/"),
+        (lambda e: e.update(url="https://example.com/owner/repo/issues/1"), "url isn't https://github.com/"),
+        (lambda e: e.update(url="javascript:alert(1)"), "url isn't https://github.com/"),
+        (lambda e: e.update(url="https://github.com/owner/repo/issues/1#x"), "url isn't https://github.com/"),
+        (lambda e: e.update(url="https://github.com/owner/repo/discussions/1"), "url isn't https://github.com/"),
+        (lambda e: e.update(url="https://github.com/other/repo/issues/1"), "isn't the issue or pull request upstream names"),
+        (lambda e: e.update(url="https://github.com/owner/repo/pull/2"), "isn't the issue or pull request upstream names"),
+        (lambda e: e.update(upstream="owner/repo"), "upstream isn't an OWNER/NAME#number"),
+        (lambda e: e.update(upstream="../x#1"), "upstream isn't an OWNER/NAME#number"),
+        (lambda e: e.update(upstream="<b>/x#1"), "upstream isn't an OWNER/NAME#number"),
+        (lambda e: e.update(state="merged"), "state isn't open or closed"),
+        (lambda e: e.update(checked="7 Dec"), "checked isn't a YYYY-MM-DD date"),
+    ],
+)  # fmt: skip
+def test_check_upstream_refuses_other_links(change, problem):
+    entry = upstream_entry()
+    change(entry)
+    problems = page_mod.check_upstream({"schema": 1, "generated": "2026-12-07", "packages": {"x": entry}, "none_found": []})
+    assert any(problem in p for p in problems), problems
+
+
+def test_check_upstream_takes_an_issue_or_a_pull_request_in_any_case():
+    for url in ("https://github.com/owner/repo/issues/1", "https://github.com/owner/repo/pull/1",
+                "https://github.com/Owner/Repo/issues/1"):  # fmt: skip
+        doc = {"schema": 1, "generated": "2026-12-07", "packages": {"x": upstream_entry(url=url)}, "none_found": []}
+        assert page_mod.check_upstream(doc) == [], url
 
 
 def test_the_page_links_the_waiting_packages_upstream_issues():
@@ -786,12 +824,18 @@ def test_the_page_links_the_waiting_packages_upstream_issues():
         page_mod.UPSTREAM = {}
 
 
-def test_a_bad_upstream_file_stops_the_build(tmp_path):
+@pytest.mark.parametrize("content", ["not json", json.dumps({"packages": {"onnxruntime": 3}})])
+def test_a_bad_upstream_file_warns_and_the_page_builds_without_links(tmp_path, capsys, content):
     path = tmp_path / "python-3.15-projects.json"
     path.write_text(json.dumps(sample()), encoding="utf-8")
-    (tmp_path / "python-3.15-upstream.json").write_text(json.dumps({"packages": {"onnxruntime": 3}}), encoding="utf-8")
-    with pytest.raises(SystemExit, match="packages\\[onnxruntime\\] isn't an object"):
-        page_mod.build(path, tmp_path / "site")
+    (tmp_path / "python-3.15-upstream.json").write_text(content, encoding="utf-8")
+    try:
+        out = page_mod.build(path, tmp_path / "site").read_text(encoding="utf-8")
+    finally:
+        page_mod.UPSTREAM = {}
+    assert "upstream:" not in out and "Waiting on onnxruntime: no Python 3.15 wheel yet" in out
+    err = capsys.readouterr().err
+    assert err.startswith("::warning::build_python315_page:") and "no upstream links" in err
 
 
 def test_the_build_loads_the_upstream_file_and_links_without_it_changes_nothing(tmp_path):

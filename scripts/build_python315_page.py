@@ -49,6 +49,9 @@ WHY = {
 # {upstream, url, state, checked} — where the Python 3.15 wheel work is happening, linked from the page. Empty when
 # the file wasn't loaded, so a page builds exactly as before without it (the tests build from small hand-made data).
 UPSTREAM: dict[str, dict] = {}
+# An entry's upstream (OWNER/NAME#N) and url, which must be that issue or pull request on GitHub and nothing else.
+UPSTREAM_NAME = re.compile(rf"({REPO.pattern})#([1-9][0-9]{{0,9}})")
+UPSTREAM_URL = re.compile(rf"https://github\.com/({REPO.pattern})/(issues|pull)/([1-9][0-9]{{0,9}})")
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")  # fmt: skip
 CHECK = build_platform_pages.check_box(ROOT, "py=3.15", "Python 3.15", "uvx wheelgap requirements.txt -p 3.15")
@@ -201,10 +204,13 @@ def check_upstream(data: object) -> list[str]:
         if not isinstance(entry, dict):
             problems.append(f"{at} isn't an object")
             continue
-        if not (isinstance(entry.get("upstream"), str) and 0 < len(entry["upstream"]) <= 100):
+        upstream, url = entry.get("upstream"), entry.get("url")
+        if not (isinstance(upstream, str) and (named := UPSTREAM_NAME.fullmatch(upstream)) and safe_repo(named[1])):
             problems.append(f"{at}.upstream isn't an OWNER/NAME#number")
-        if not (isinstance(entry.get("url"), str) and entry["url"].startswith("https://github.com/")):
-            problems.append(f"{at}.url isn't a GitHub link")
+        elif not (isinstance(url, str) and (linked := UPSTREAM_URL.fullmatch(url))):
+            problems.append(f"{at}.url isn't https://github.com/OWNER/NAME/issues/N or .../pull/N")
+        elif (linked[1].lower(), linked[3]) != (named[1].lower(), named[2]):
+            problems.append(f"{at}.url isn't the issue or pull request upstream names")
         if entry.get("state") not in ("open", "closed"):
             problems.append(f"{at}.state isn't open or closed")
         if not (isinstance(entry.get("checked"), str) and DATE.fullmatch(entry["checked"])):
@@ -218,7 +224,9 @@ def check_upstream(data: object) -> list[str]:
 
 
 def load_upstream(path: Path) -> dict[str, dict]:
-    """Fill UPSTREAM from the file; {} (and no exit) when there is no file, so a build without it changes nothing.
+    """Fill UPSTREAM from the file; {} when there is no file, so a build without it changes nothing. The links are
+    extra: a file that can't be read or fails check_upstream() prints a warning and the page builds without them
+    (the tests check the committed file, so a bad one is caught before it gets here).
 
     The page reads the global rather than taking it as a parameter because the render helpers (_way_out, _blocker,
     _packages_table) are called from many places that all answer the same question: where is this package's 3.15
@@ -230,9 +238,11 @@ def load_upstream(path: Path) -> dict[str, dict]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        sys.exit(f"build_python315_page: {path}: {error}")
+        print(f"::warning::build_python315_page: {path}: {error}; no upstream links", file=sys.stderr)
+        return {}
     if problems := check_upstream(data):
-        sys.exit(f"build_python315_page: {path}: " + "; ".join(problems[:5]))
+        print(f"::warning::build_python315_page: {path}: {'; '.join(problems[:5])}; no upstream links", file=sys.stderr)
+        return {}
     UPSTREAM = data["packages"]
     return UPSTREAM
 
