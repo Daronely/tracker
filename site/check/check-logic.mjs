@@ -989,8 +989,8 @@ export const CARD_COLOURS = { bg: "#f8f9fa", text: "#1a1f2c", muted: "#596579", 
 export const NAVY = "#1f4e79";
 export const AMBER = "#f2a900";
 export const CARD_ADDRESS = "wheelgap.github.io/tracker/check";
-const CARD_NAMES = 3; // the blockers a card or a post names, before "and N more"
-const CARD_NAME_CHARS = 40; // a longer name is cut short on the card (never in a post), so a line can't run off it
+const CARD_NAMES = 3; // the most blockers a card or a post names, before "and N more"
+export const CARD_SUB_SIZE = 32; // share_cards.py's sub-lines: regular, 32 units
 const BLOCKS = new Set(["source", "missing"]);
 // Package.skip values that are the project's own code (the project itself, workspace members), not a dependency
 // installed from Git, a URL or a path.
@@ -1006,13 +1006,16 @@ const fixKey = (row) => `${row.name}==${row.version}`;
 //   it out, packages that weren't checked): `note` says why.
 // - {kind: "blocked" | "ready", python, repo, eyebrow, colour, headline, emphasis, lines, address, blockers, platforms,
 //   noWheel}: the card. "blocked" when a package has no wheel (`source` or `missing`) on a counted target of that
-//   Python; `blockers` names only those, most targets blocked first. "ready" only when that Python's view is clean as
+//   Python; `blockers` names only those, most targets blocked first, and `checked` says on which platforms (for the
+//   page: the card itself doesn't list them). "ready" only when that Python's view is clean as
 //   renderVerdict()'s isClean is, and stricter: every target counted, no unknown cell, no package left unchecked
 //   (a private index's, another index's, one from Git, a URL or a path), and a file that gives the whole dependency
 //   tree, not only its direct requirements. `noWheel` says every blocker is known to have no wheel for that Python
 //   on any target checked, in its pinned release or a newer one (from `fixes`, once they're in), so a post may say
 //   "has no 3.15 wheel"; otherwise it says "is in the way".
-export function pythonCard(result, repoName, fixes = null) {
+// `measure` (text, kind, size), as cardLayout() takes it, decides how many blockers the card's first line names: as
+// many as fit on one line (3 at most). Without it, 3 are named.
+export function pythonCard(result, repoName, fixes = null, measure = null) {
   const python = NEWEST_PYTHON;
   const targets = result.targets.filter((t) => t.python === python);
   if (!targets.length) return { kind: "unchecked", python };
@@ -1052,16 +1055,24 @@ export function pythonCard(result, repoName, fixes = null) {
     // No wheel on any counted target (one release of it for them all), and its lookup found none in a newer release.
     const noWheel = blockers.every((b) => b.rows.length === 1 && counted.every((t) => b.rows[0].labels.includes(t.label))
       && fixes?.[fixKey(b.rows[0].row)] && !b.rows[0].labels.some((l) => has(fixes[fixKey(b.rows[0].row)], l)));
-    const short = (name) => (name.length > CARD_NAME_CHARS ? `${name.slice(0, CARD_NAME_CHARS - 1)}…` : name);
-    const lines = [`Blocked by ${someNames(blockers.map((b) => short(b.name)), CARD_NAMES)}`];
+    // The first line never wraps: as many names as fit on it, else only how many there are.
+    const n = blockers.length;
+    const fits = (text) => !measure || measure(text, "regular", CARD_SUB_SIZE) <= CARD.width - 2 * CARD.margin;
+    let first = null;
+    for (let most = Math.min(CARD_NAMES, n); most > 0 && !first; most--) {
+      const text = `Blocked by ${someNames(blockers.map((b) => b.name), most)}`;
+      if (fits(text)) first = text;
+    }
+    const lines = [first ?? `Blocked by ${n} ${n === 1 ? "package" : "packages"}`];
     if (newer) {
-      lines.push(blockers.length === 1
+      lines.push(n === 1
         ? `It has a Python ${python} wheel in a newer release`
         : `${newer} of them ${newer === 1 ? "has" : "have"} a Python ${python} wheel in a newer release`);
+    } else if (n === 1 && noWheel) {
+      lines.push(`It has no Python ${python} wheel yet`);
     }
-    lines.push(`Checked on ${where}`);
     return card("blocked", CARD_COLOURS.freethreaded, `${repoName} can't install from wheels on Python ${python}`, lines,
-      { blockers: blockers.map((b) => b.name), noWheel });
+      { blockers: blockers.map((b) => b.name), noWheel, checked: `Checked on ${where}` });
   }
 
   if (targets.some((t) => targetOutsideLock(result, t))) return none(`${result.lockfile} isn't locked for every Python ${python} target picked`);
@@ -1106,7 +1117,8 @@ function osFamilies(platforms) {
   return families.filter(([, re]) => platforms.some((p) => re.test(p))).map(([name]) => name);
 }
 
-// The post for a card, ending " Check yours:" (the link follows it). With the link after it, at most `limit`
+// The post for a card, ending " Check yours:" (the link follows it). It names the OS families checked, which the
+// blocked card leaves to the page and the post. With the link after it, at most `limit`
 // characters: the blockers named are cut first (3, then 2, then 1, then only how many there are).
 export function postText(card, url, limit = 280) {
   const tail = " Check yours:";
@@ -1119,7 +1131,7 @@ export function postText(card, url, limit = 280) {
     : `${n === 1 ? "is" : "are"} in the way`;
   const say = (most) => {
     const who = most ? someNames(card.blockers, most) : `${n} ${n === 1 ? "dependency" : "dependencies"}`;
-    return `${card.repo} can't install from wheels on Python ${card.python} yet: ${who} ${verb}.${tail}`;
+    return `${card.repo} can't install from wheels on Python ${card.python} yet (checked on ${andList(osFamilies(card.platforms))}): ${who} ${verb}.${tail}`;
   };
   for (let most = CARD_NAMES; most > 0; most--) {
     const text = say(most);

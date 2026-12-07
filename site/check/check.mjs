@@ -739,14 +739,21 @@ const CARD_FONTS = {
 const LOGO_WHEEL = "M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z";
 const LOGO_GAP = "M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z";
 
+const cardFont = (kind, size) => CARD_FONTS[kind].replace("{size}", size);
+// A text's width on the card, in the fonts it's drawn with: how many blockers fit on its first line, and the layout.
+let measuring = null;
+function cardMeasure(text, kind, size) {
+  measuring ??= document.createElement("canvas").getContext("2d");
+  measuring.font = cardFont(kind, size);
+  return measuring.measureText(text).width;
+}
+
 function drawCard(card) {
   const canvas = document.createElement("canvas");
   canvas.width = CARD.width;
   canvas.height = CARD.height;
   const ctx = canvas.getContext("2d");
-  const font = (kind, size) => CARD_FONTS[kind].replace("{size}", size);
-  const measure = (text, kind, size) => { ctx.font = font(kind, size); return ctx.measureText(text).width; };
-  for (const op of cardLayout(card, measure)) {
+  for (const op of cardLayout(card, cardMeasure)) {
     if (op.type === "rect") {
       ctx.fillStyle = op.colour;
       ctx.fillRect(op.x, op.y, op.w, op.h);
@@ -763,7 +770,7 @@ function drawCard(card) {
       ctx.fill(new Path2D(LOGO_GAP));
       ctx.restore();
     } else {
-      ctx.font = font(op.kind, op.size);
+      ctx.font = cardFont(op.kind, op.size);
       ctx.fillStyle = op.colour;
       ctx.textBaseline = op.baseline;
       ctx.textAlign = "left";
@@ -784,7 +791,7 @@ function renderShareCard() {
   const r = state.result;
   if (!r) return;
   const repoName = `${state.repo.owner}/${state.repo.name}`;
-  const card = pythonCard(r, repoName, state.fixes);
+  const card = pythonCard(r, repoName, state.fixes, cardMeasure);
   const drawn = card.kind === "blocked" || card.kind === "ready";
   $("py-card").hidden = false;
   $("py-card-title").textContent = `On Python ${card.python}`;
@@ -793,7 +800,7 @@ function renderShareCard() {
   $("card-check").textContent = `Check it on Python ${card.python}`;
   $("py-card-note").textContent = card.kind === "unchecked"
     ? `This check didn't include Python ${card.python}. Add it to see whether ${repoName} installs from wheels there, and get a card to share.`
-    : drawn ? "Share it: each post links to this check, run again on the same Pythons and platforms." : card.note;
+    : drawn ? `${card.checked ? `${card.checked}. ` : ""}Share it: each post links to this check, run again on the same Pythons and platforms.` : card.note;
   if (!drawn) return;
   const url = shareUrl(state.repo, r);
   const text = postText(card, url);

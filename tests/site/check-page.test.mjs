@@ -2229,12 +2229,13 @@ function shareCardPage({ result, fixes = null, clipboard = true, canShare = null
   const URL = { createObjectURL: () => "blob:card", revokeObjectURL: () => {} };
   const page = new Function(
     "$", "state", "drawCard", "navigator", "ClipboardItem", "URL", "status", "runCheck", "sortPythons", "NEWEST_PYTHON",
-    "pythonCard", "cardAlt", "cardFilename", "postText", "postLinks", "shareUrl", "setTimeout",
+    "pythonCard", "cardAlt", "cardFilename", "postText", "postLinks", "shareUrl", "setTimeout", "cardMeasure",
     `let shareCard = null; let cardDownloadUrl = null;\n${canCopy}\n${render}\n${handlers.join("\n")}\nreturn renderShareCard;`,
   )(
     $, state, drawCard, navigator, ClipboardItem, URL, (text, error) => calls.push(["status", text, error]),
     () => calls.push(["runCheck", [...state.pythons]]), checkLogic.sortPythons, checkLogic.NEWEST_PYTHON, checkLogic.pythonCard,
     checkLogic.cardAlt, checkLogic.cardFilename, checkLogic.postText, checkLogic.postLinks, checkLogic.shareUrl, () => {},
+    (text) => text.length * 18, // the canvas's measureText, stood in
   );
   return { renderShareCard: page, $, state, calls, drawn };
 }
@@ -2259,11 +2260,14 @@ test("a blocked result draws its card, says it in the alt text, and fills the po
   assert.equal(drawn[0].kind, "blocked");
   assert.equal($("py-card-img").src, "data:image/png;base64,AAAA");
   assert.equal($("py-card-img").alt, checkLogic.cardAlt(drawn[0]));
-  assert.match($("py-card-img").alt, /^Python 3\.15\. o\/r can't install from wheels on Python 3\.15\. Blocked by numpy\. /);
+  assert.equal($("py-card-img").alt, "Python 3.15. o/r can't install from wheels on Python 3.15. Blocked by numpy. wheelgap.github.io/tracker/check.");
+  // The platforms are on the page, beside the card, and in the post.
+  assert.match($("py-card-note").textContent, /^Checked on Linux x86_64 and Windows x64\. Share it: /);
   const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&lock=uv.lock&py=3.14,3.15&t=linux-x86_64,win-amd64";
   assert.equal(new URL($("card-x").href).searchParams.get("url"), url);
-  assert.equal(new URL($("card-x").href).searchParams.get("text"), "o/r can't install from wheels on Python 3.15 yet: numpy is in the way. Check yours:");
-  assert.equal(new URL($("card-bluesky").href).searchParams.get("text"), `o/r can't install from wheels on Python 3.15 yet: numpy is in the way. Check yours: ${url}`);
+  const post = "o/r can't install from wheels on Python 3.15 yet (checked on Linux and Windows): numpy is in the way. Check yours:";
+  assert.equal(new URL($("card-x").href).searchParams.get("text"), post);
+  assert.equal(new URL($("card-bluesky").href).searchParams.get("text"), `${post} ${url}`);
   assert.equal($("card-download").href, "blob:card");
   assert.equal($("card-download").download, "wheelgap-o-r-python-3.15.png");
   assert.equal($("card-download").hidden, false);
@@ -2331,4 +2335,7 @@ test("the card is drawn with the verdict and again when the fixes come in, and h
   const card = source.slice(source.indexOf("const CARD_FONTS"), source.indexOf("async function copy("));
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|outerHTML/);
   assert.match(card, /ctx\.fillText\(op\.text, op\.x, op\.y\)/);
+  // The card's first line is fitted with the fonts it's drawn in.
+  assert.match(card, /pythonCard\(r, repoName, state\.fixes, cardMeasure\)/);
+  assert.match(card, /cardLayout\(card, cardMeasure\)/);
 });
