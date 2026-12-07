@@ -285,7 +285,9 @@ def test_a_blocker_with_no_source_release_fails_outright():
     p = by_repo(data, "onnx/user-a")
     card = page_mod.project_card(data, p)
     assert card["lines"] == ["Blocked by onnxruntime", "It has no Python 3.15 wheel yet"]
-    assert page_mod.project_lines(data, p) == ["Blocked by onnxruntime", "It has no source release for pip to build, so the install fails"]
+    assert page_mod.project_lines(data, p) == [
+        "Blocked by onnxruntime", "It has no Python 3.15 wheel yet", "It has no source release for pip to build, so the install fails"
+    ]
     assert page_mod.post_text(data, p) == "user-a can't install from wheels on Python 3.15 yet: blocked by onnxruntime."
     out = page_mod.project_page(data, p)
     assert out.split('id="caption-platforms"')[1].split("</table>")[0].count("✗ fails") == 3
@@ -302,7 +304,9 @@ def test_a_requires_python_that_leaves_315_out_on_the_project_page():
     ]  # fmt: skip
     assert page_mod.check(data) == []
     p = data["projects"][0]
-    assert page_mod.project_lines(data, p) == ["Blocked by works", "Its Requires-Python leaves Python 3.15 out, so pip won't install it"]
+    assert page_mod.project_lines(data, p) == [
+        "Blocked by works", "It doesn't allow Python 3.15 yet", "Its Requires-Python leaves Python 3.15 out, so pip won't install it"
+    ]
     assert page_mod.project_card(data, p)["lines"] == ["Blocked by works", "It doesn't allow Python 3.15 yet"]  # as its way out
     out = page_mod.project_page(data, p)
     assert out.split('id="caption-platforms"')[1].split("</table>")[0].count("✗ fails") == 3
@@ -316,14 +320,14 @@ def test_a_project_that_installs_from_wheels():
     assert card["headline"] == "works installs from wheels on Python 3.15"
     assert card["lines"] == ["Every dependency has a wheel on Linux, macOS and Windows"]
     assert (card["colour"], card["emphasis"]) == ("linux_aarch64", "works")
-    assert page_mod.post_text(data, p) == "works installs from wheels on Python 3.15 on Linux, macOS and Windows."
+    assert page_mod.post_text(data, p) == "works installs from wheels on Linux, macOS and Windows with Python 3.15."
     out = page_mod.project_page(data, p)
     assert 'id="caption-blockers"' not in out and "✗" not in out.split('id="caption-platforms"')[1].split("</table>")[0]
     assert check_tables(out) == ["big/works by platform"]
     # Counted on two platforms only: it says where, and why the third isn't counted. The page's headline names them;
     # the card's would run to a third line, so its first line does instead.
     data["projects"][0]["py315"]["win-amd64"] = None
-    assert page_mod.project_headline(data, p) == "works installs from wheels on Python 3.15 on Linux and macOS"
+    assert page_mod.project_headline(data, p) == "works installs from wheels on Linux and macOS with Python 3.15"
     card = page_mod.project_card(data, p)
     assert card["headline"] == "works installs from wheels on Python 3.15"
     assert card["lines"] == [
@@ -334,16 +338,16 @@ def test_a_project_that_installs_from_wheels():
         "Every dependency has a wheel on Linux and macOS",
         "Not counted on Windows: no wheels-only install there on Python 3.13 or 3.14 either",
     ]
-    assert page_mod.post_text(data, p) == "works installs from wheels on Python 3.15 on Linux and macOS."
+    assert page_mod.post_text(data, p) == "works installs from wheels on Linux and macOS with Python 3.15."
     data["projects"][0]["name"] = "w"  # short enough for two lines with its one platform: kept
     data["projects"][0]["py315"]["macos-arm64"] = None
-    assert page_mod.project_card(data, p)["headline"] == "w installs from wheels on Python 3.15 on Linux"
+    assert page_mod.project_card(data, p)["headline"] == "w installs from wheels on Linux with Python 3.15"
 
 
 def test_a_project_blocked_on_some_platforms_only_says_where():
     data = sample()
     win = by_repo(data, "win/only")
-    assert page_mod.project_headline(data, win) == "only can't install from wheels on Python 3.15 on Windows"
+    assert page_mod.project_headline(data, win) == "only can't install from wheels on Windows with Python 3.15"
     assert "(it still does on Linux x86_64 and macOS Apple silicon)" in page_mod.project_page(data, win)
     # Not counted elsewhere (no wheels-only install there on 3.13 or 3.14 either): blocked wherever it's counted.
     linux = by_repo(data, "linux/only")
@@ -365,13 +369,13 @@ def test_more_than_three_blockers():
     ]
     assert page_mod.check(data) == []
     assert page_mod.project_lines(data, p) == [
-        "Blocked by nosrc, old, waits and 2 more",  # the row's order: what fails first, then what has no fix yet
-        "3 of them have a Python 3.15 wheel in a newer release",
+        "Blocked by nosrc, waits, old and 2 more",  # the card's order: can't install, no fix, then a newer release
+        "3 of them install on Python 3.15 in a newer release",  # two have the wheel, one allows 3.15: said of both
         "pip would have to build 3 from source; 1 has no source release; 1 leaves Python 3.15 out of its "
         "Requires-Python, so the install fails",
     ]
     assert page_mod.post_text(data, p) == (
-        "pandas can't install from wheels on Python 3.15 yet: blocked by nosrc, old, waits and 2 more."
+        "pandas can't install from wheels on Python 3.15 yet: blocked by nosrc, waits, old and 2 more."
     )
     blockers = page_mod.project_page(data, p).split('id="caption-blockers"')[1].split("</table>")[0]
     assert blockers.count("<tr>") == 6 and "more" not in blockers  # every one, unlike the row's four
@@ -380,7 +384,7 @@ def test_more_than_three_blockers():
         b.pop("requires_python", None)
     assert page_mod.post_text(data, p) == (
         "pandas can't install from wheels on Python 3.15 yet: blocked by pins on nosrc, waits, pinned-a and 2 more "
-        "(newer releases of all 5 have Python 3.15 wheels)."
+        "(newer releases of all 5 have a Python 3.15 wheel)."
     )
     assert page_mod.project_lines(data, p)[1:] == [
         "All 5 have a Python 3.15 wheel in a newer release", "pip has to build all 5 from source"
@@ -475,33 +479,33 @@ def test_share_cards_makes_a_card_for_each_project_from_the_same_data(tmp_path):
     data = page_mod.load(DATA)
     found = share_cards.cards(*FIXED, DATA)
     projects = {k: v for k, v in found.items() if k.startswith("python-3.15/p/")}
-    assert len(projects) == len(data["projects"]) == 115
+    assert len(projects) == len(data["projects"]) - len(page_mod.NO_CARD) == 114
     assert found["python-3.15/p/ray-project/ray"] == page_mod.project_card(data, by_repo(data, "ray-project/ray"))
     ray = found["python-3.15/p/ray-project/ray"]
     assert ray["headline"] == "Ray can't install from wheels on Python 3.15" and ray["emphasis"] == "Ray"
     assert ray["lines"] == ["Blocked by ray", "It has no Python 3.15 wheel yet"]
-    vllm = found["python-3.15/p/vllm-project/vllm"]  # 17 blockers: as many names as fit on one line
-    assert vllm["lines"] == ["Blocked by pynvvideocodec and 16 more", "5 of them have a Python 3.15 wheel in a newer release"]
-    assert page_mod.post_text(data, by_repo(data, "vllm-project/vllm")) == (
-        "vLLM can't install from wheels on Python 3.15 yet: blocked by pynvvideocodec and 16 more."
-    )
     ready = found["python-3.15/p/pydantic/pydantic"]
     assert ready["headline"] == "pydantic installs from wheels on Python 3.15" and ready["colour"] == "linux_aarch64"
     # One that only needs newer pins says so in its post, and nowhere claims more blockers than the data has.
     timesfm = by_repo(data, "google-research/timesfm")
-    assert page_mod.post_text(data, timesfm).endswith("blocked by pins on numpy and PyYAML (newer releases of both have Python 3.15 wheels).")
+    assert page_mod.post_text(data, timesfm).endswith(
+        "blocked by pins on numpy and PyYAML (newer releases of both have a Python 3.15 wheel)."
+    )
     for p in data["projects"]:
+        if p["repo"] in page_mod.NO_CARD:
+            continue
         card = found[f"python-3.15/p/{p['repo']}"]
         assert card == json.loads(json.dumps(card))
         assert ("pins on" in page_mod.post_text(data, p) or "a pin on" in page_mod.post_text(data, p)) == (
             bool(p["blockers"]) and page_mod.pins_only(p)
         )
         assert len(card["lines"]) <= 2
-        if p["blockers"]:  # the first names in the row's order, and the rest counted: never more than there are
-            named = card["lines"][0].removeprefix("Blocked by ")
+        assert " on Python 3.15 on " not in card["headline"] + page_mod.post_text(data, p)  # never a doubled "on"
+        if p["blockers"]:  # the first names in the card's order, and the rest counted: never more than there are
+            named = re.sub(r"^(Checked as \S+: blocked|Blocked) by ", "", card["lines"][0])
             more = re.search(r" and (\d+) more$", named)
             names = re.split(r", | and ", named.removesuffix(more.group(0)) if more else named)
-            assert names == [b["package"] for b in page_mod._order(p)][: len(names)]
+            assert names == [b["package"] for b in page_mod.card_order(p)][: len(names)]
             assert len(names) + (int(more.group(1)) if more else 0) == len(p["blockers"])
             assert named in page_mod.post_text(data, p)
     bad = tmp_path / "bad.json"
@@ -556,29 +560,41 @@ def test_the_cards_first_line_names_as_many_as_fit_and_never_wraps():
 COVERAGE = ROOT / "data" / "coverage.json"
 
 
-def test_the_card_and_post_name_the_most_downloaded_blockers_first():
+def test_short_lists_name_what_cant_install_first_then_no_fix_then_by_downloads():
     data = sample()
     p = data["projects"][3]
     p["blockers"] = [
-        blocker("nosrc", "1.0", has_sdist=False),  # first in the row: it decides ✗ fails
-        blocker("Rare_Pkg", "1.0"),
-        blocker("tied.b", "1.0"),
-        blocker("tied-a", "1.0"),
-        blocker("unranked", "1.0"),
+        blocker("nosrc", "1.0", has_sdist=False),  # can't install, no fix
+        {**blocker("old", "1.0", has_sdist=None), "requires_python": "<3.15"},  # can't install, no allowing release
+        blocker("torchish", "1.0", fixed_in="2.0", has_sdist=False),  # no sdist, but a newer release has the wheel
+        blocker("Rare_Pkg", "1.0"),  # no fix: pip builds it
+        blocker("tied.b", "1.0", fixed_in="2.0"),
+        blocker("tied-a", "1.0", fixed_in="2.0"),
+        blocker("unranked", "1.0", fixed_in="2.0"),
     ]
-    ranks = {"rare-pkg": 4000, "tied-b": 7, "tied-a": 7, "nosrc": 300}  # canonical names, as load_ranks() keys them
-    assert [b["package"] for b in page_mod.by_rank(p, ranks)] == ["tied.b", "tied-a", "nosrc", "Rare_Pkg", "unranked"]
-    assert page_mod.card_blocked_by(p, ranks) == "Blocked by tied.b, tied-a, nosrc and 2 more"
-    assert page_mod.post_text(data, p, ranks).endswith("blocked by tied.b, tied-a, nosrc and 2 more.")
-    assert page_mod.project_card(data, p, ranks)["lines"][0] == "Blocked by tied.b, tied-a, nosrc and 2 more"
-    # Without ranks, the row's order; and the page's list keeps the row's order either way.
-    assert page_mod.card_blocked_by(p) == "Blocked by nosrc, Rare_Pkg, tied.b and 2 more"
+    assert page_mod.check(data) == []
+    # Canonical names, as load_ranks() keys them; the fixed ones are the most downloaded, and still come last.
+    ranks = {"rare-pkg": 4000, "tied-b": 7, "tied-a": 7, "torchish": 1, "nosrc": 300, "old": 200}
+    assert [b["package"] for b in page_mod.card_order(p, ranks)] == [
+        "old", "nosrc", "Rare_Pkg", "torchish", "tied.b", "tied-a", "unranked"
+    ]
+    assert page_mod.card_blocked_by(p, ranks) == "Blocked by old, nosrc, Rare_Pkg and 4 more"
+    assert page_mod.post_text(data, p, ranks).endswith("blocked by old, nosrc, Rare_Pkg and 4 more.")
     out = page_mod.project_page(data, p, None, ranks)
-    blockers = out.split('id="caption-blockers"')[1].split("</table>")[0]
+    assert "Blocked by old, nosrc, Rare_Pkg and 4 more." in out  # the lede: the same order
+    assert "old%2C%20nosrc%2C%20Rare_Pkg" in out  # and the share links
+    # Without ranks: the same groups, in the row's order within each.
+    assert [b["package"] for b in page_mod.card_order(p)] == [
+        "nosrc", "old", "Rare_Pkg", "torchish", "tied.b", "tied-a", "unranked"
+    ]
+    # The project's own package leads its group: "pandas" here.
+    p["blockers"].append(blocker("pandas", "1.0", has_sdist=False))
+    assert page_mod.card_order(p, ranks)[0]["package"] == "pandas"
+    # The page's table keeps the row's order (_order()).
+    blockers = page_mod.project_page(data, p, None, ranks).split('id="caption-blockers"')[1].split("</table>")[0]
     assert [blockers.index(f"<code>{b['package']}</code>") for b in page_mod._order(p)] == sorted(
         blockers.index(f"<code>{b['package']}</code>") for b in p["blockers"]
     )
-    assert "tied.b%2C%20tied-a%2C%20nosrc" in out  # the share links use the card's order
 
 
 def test_ranks_come_from_coverage_by_canonical_name(tmp_path):
@@ -605,17 +621,125 @@ def test_missing_or_unreadable_coverage_falls_back_to_the_rows_order(tmp_path, c
     assert found["python-3.15/p/pin/pandas"] == page_mod.project_card(sample(), sample()["projects"][3])
 
 
-def test_vllms_card_names_its_best_known_blockers_from_the_committed_data():
+@pytest.mark.parametrize(
+    "repo, line, post",
+    [
+        # vllm's own Requires-Python and the packages with no source release and no fix, before numba, torch and
+        # torchvision, which have the wheel in a newer release.
+        ("vllm-project/vllm", "Blocked by vllm, nvidia-cutlass-dsl-libs-cu12 and 15 more",
+         "vLLM can't install from wheels on Python 3.15 yet: blocked by vllm, nvidia-cutlass-dsl-libs-cu12 and 15 more."),
+        ("crewAIInc/crewAI", "Blocked by crewai, google-re2, pydantic_core and 2 more",
+         "crewAI can't install from wheels on Python 3.15 yet: blocked by crewai, google-re2, pydantic_core and 2 more."),
+        ("facefusion/facefusion", "Blocked by onnxruntime, pydantic_core, pandas and 1 more",
+         "facefusion can't install from wheels on Python 3.15 yet: blocked by onnxruntime, pydantic_core, pandas and 1 more."),
+        ("harry0703/MoneyPrinterTurbo", "Checked as mpt: blocked by onnxruntime, fastuuid and 2 more",
+         "MoneyPrinterTurbo can't install from wheels on Python 3.15 yet (checked as mpt): blocked by onnxruntime, "
+         "fastuuid and 2 more."),
+        ("microsoft/graphrag", "Blocked by graphrag, onnxruntime, fastuuid and 1 more",
+         "GraphRAG can't install from wheels on Python 3.15 yet: blocked by graphrag, onnxruntime, fastuuid and 1 more."),
+    ],
+)  # fmt: skip
+def test_the_committed_datas_cards_name_the_real_blockers_first(repo, line, post):
     data, ranks = page_mod.load(DATA), page_mod.load_ranks(COVERAGE)
-    vllm = by_repo(data, "vllm-project/vllm")
-    # numba (rank 380), torch (432) and torchvision (880) of its 17, as many as fit on the line.
-    assert page_mod.card_blocked_by(vllm, ranks) == "Blocked by numba, torch, torchvision and 14 more"
-    assert page_mod.post_text(data, vllm, ranks) == (
-        "vLLM can't install from wheels on Python 3.15 yet: blocked by numba, torch, torchvision and 14 more."
-    )
+    p = by_repo(data, repo)
+    assert page_mod.card_blocked_by(p, ranks) == line
+    assert page_mod.post_text(data, p, ranks) == post
     found = share_cards.cards(*FIXED, DATA, COVERAGE)
-    assert found["python-3.15/p/vllm-project/vllm"]["lines"][0] == "Blocked by numba, torch, torchvision and 14 more"
-    assert found["python-3.15/p/vllm-project/vllm"] == page_mod.project_card(data, vllm, ranks)
-    assert share_cards.cards(*FIXED, DATA)["python-3.15/p/vllm-project/vllm"]["lines"][0] == (
-        "Blocked by pynvvideocodec and 16 more"  # no coverage given: the row's order
+    assert found[f"python-3.15/p/{repo}"]["lines"][0] == line
+    assert found[f"python-3.15/p/{repo}"] == page_mod.project_card(data, p, ranks)
+    named = line.split(" by ", 1)[1].removesuffix(".")
+    assert f"Blocked by {named.split(' and ')[0]}" in page_mod._project_lede(data, p, ranks)  # the lede: same order
+
+
+def test_a_requires_python_fix_is_about_allowing_315_not_about_wheels():
+    data, ranks = page_mod.load(DATA), page_mod.load_ranks(COVERAGE)
+    vnpy = by_repo(data, "vnpy/vnpy")  # pyside6 and co.: only Requires-Python changed in the newer releases
+    assert page_mod.project_card(data, vnpy, ranks)["lines"][1] == "All 4 allow Python 3.15 in a newer release"
+    assert page_mod.post_text(data, vnpy, ranks).endswith("(newer releases of all 4 allow Python 3.15).")
+    assert "allow Python 3.15" in page_mod._project_lede(data, vnpy, ranks) and "wheel in a newer" not in page_mod._project_lede(data, vnpy, ranks)
+    sample_data = sample()
+    p = sample_data["projects"][3]
+    p["blockers"] = [{**blocker("old", "1.0", fixed_in="2.0", has_sdist=None), "requires_python": "<3.15"}]
+    assert page_mod.fix_line(sample_data, p) == "It allows Python 3.15 in a newer release"
+    assert page_mod.post_text(sample_data, p).endswith("blocked by a pin on old (a newer release allows Python 3.15).")
+
+
+def test_a_project_whose_search_stopped_at_a_version_conflict_says_so():
+    data, ranks = page_mod.load(DATA), page_mod.load_ranks(COVERAGE)
+    gpt = by_repo(data, "Pythagora-io/gpt-pilot")
+    assert gpt["resolved"] is False and all(b["fixed_in"] for b in gpt["blockers"])
+    card = page_mod.project_card(data, gpt, ranks)
+    assert card["lines"][1] == "Even with newer releases, a version conflict remains" and len(card["lines"]) == 2
+    assert "pin" not in page_mod.post_text(data, gpt, ranks)
+    out = page_mod.project_page(data, gpt, None, ranks)
+    assert "<p>The packages uv found no wheel for" in out and "Every package uv found" not in out
+    assert "so there may be more" in out and "version pins keep it out" not in out
+    ok = page_mod.project_page(data, by_repo(data, "google-research/timesfm"), None, ranks)
+    assert "<p>Every package uv found no wheel for" in ok and "there may be more" not in ok
+
+
+def test_a_project_checked_under_another_name_says_which():
+    data, ranks = page_mod.load(DATA), page_mod.load_ranks(COVERAGE)
+    ghidra = by_repo(data, "NationalSecurityAgency/ghidra")
+    assert page_mod.checked_as(ghidra) == "pyghidra"
+    card = page_mod.project_card(data, ghidra, ranks)
+    assert card["headline"] == "ghidra installs from wheels on Python 3.15"
+    assert card["lines"] == ["Checked as pyghidra", "Every dependency has a wheel on Linux, macOS and Windows"]
+    assert page_mod.post_text(data, ghidra, ranks) == (
+        "ghidra installs from wheels on Linux, macOS and Windows with Python 3.15 (checked as pyghidra)."
     )
+    assert page_mod.checked_as(by_repo(data, "ray-project/ray")) is None  # ray: the same name
+    assert page_mod.checked_as(by_repo(data, "nicolargo/glances")) is None  # Glances: the same, canonically
+    assert page_mod.checked_as(by_repo(data, "google-research/timesfm")) is None  # its requirements.txt
+    assert page_mod.checked_as(by_repo(data, "hiyouga/LlamaFactory")) is None  # pip install .
+    # A ready card that's also not counted somewhere keeps to two lines.
+    sample_data = sample()
+    p = sample_data["projects"][0]
+    p["install"], p["py315"]["win-amd64"] = "pip install other-name==1.0", None
+    assert page_mod.card_lines(sample_data, p) == ["Checked as other-name", "Every dependency has a wheel on Linux and macOS (Windows not counted)"]
+
+
+def test_a_project_in_no_card_keeps_its_page_without_a_card_or_share_links(tmp_path):
+    assert page_mod.NO_CARD == {"MetaCubeX/mihomo"}
+    data = page_mod.load(DATA)
+    mihomo = by_repo(data, "MetaCubeX/mihomo")
+    assert mihomo["install"].startswith("pip install .")
+    assert "python-3.15/p/MetaCubeX/mihomo" not in share_cards.cards(*FIXED, DATA, COVERAGE)
+    site = tmp_path / "site"
+    folder = site / "python-3.15" / "p" / "MetaCubeX" / "mihomo"
+    folder.mkdir(parents=True)
+    (folder / "og.png").write_bytes(b"png")  # even if one were there
+    page_mod.build(DATA, site, COVERAGE)
+    out = (folder / "index.html").read_text(encoding="utf-8")
+    assert tags(out)["og:image"] == f"{page_mod.BASE}og.png" and "share-link" not in out
+    assert f"<loc>{page_mod.URL}p/MetaCubeX/mihomo/</loc>" in (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert '<a href="p/MetaCubeX/mihomo/">' in (site / "python-3.15" / "index.html").read_text(encoding="utf-8")
+
+
+def test_a_partial_result_says_on_which_platforms_with_which_python():
+    data, ranks = page_mod.load(DATA), page_mod.load_ranks(COVERAGE)
+    crg = by_repo(data, "tirth8205/code-review-graph")
+    assert page_mod.project_headline(data, crg) == "code-review-graph can't install from wheels on macOS with Python 3.15"
+    assert page_mod.post_text(data, crg, ranks).startswith(
+        "code-review-graph can't install from wheels on macOS with Python 3.15 yet: blocked by a pin on watchdog"
+    )
+    thefuck = by_repo(data, "nvbn/thefuck")
+    assert page_mod.project_headline(data, thefuck) == "thefuck installs from wheels on Linux and macOS with Python 3.15"
+    for p in data["projects"]:
+        assert " on Python 3.15 on " not in page_mod.project_headline(data, p) + page_mod.post_text(data, p, ranks)
+
+
+def test_the_pill_legend_only_on_a_blocked_projects_page():
+    data = sample()
+    assert "<strong>✗ builds</strong>" not in page_mod.project_page(data, by_repo(data, "big/works"))
+    assert "<strong>✗ builds</strong>" in page_mod.project_page(data, by_repo(data, "pin/pandas"))
+    linux = page_mod.project_page(data, by_repo(data, "linux/only"))
+    assert "A dash: not counted there" in linux
+
+
+def test_a_blocked_card_with_room_says_where_gap_wheels_get_it_installing():
+    data, ranks = page_mod.load(DATA), page_mod.load_ranks(COVERAGE)
+    easyocr = page_mod.project_card(data, by_repo(data, "JaidedAI/EasyOCR"), ranks)
+    assert easyocr["lines"][1] == "Installs today on Linux with wheelgap's gap wheels"  # with_gap_wheels: linux-x86_64
+    docling = page_mod.project_card(data, by_repo(data, "docling-project/docling"), ranks)
+    assert docling["lines"][1] == "1 of them has a Python 3.15 wheel in a newer release"  # no room: line 2 is taken

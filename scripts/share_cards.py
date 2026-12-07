@@ -85,7 +85,9 @@ def cards(
         except SystemExit:  # the page's own card above says why; without the page there are no project pages
             data = {"projects": []}
         ranks = build_python315_page.load_ranks(coverage) if data["projects"] else {}
-        for project in data["projects"]:  # each project's page, python-3.15/p/OWNER/NAME
+        for project in data["projects"]:  # each project's page, python-3.15/p/OWNER/NAME, but those with no card
+            if project["repo"] in build_python315_page.NO_CARD:
+                continue
             page = build_python315_page.project_url(project).removeprefix(build_python315_page.BASE).strip("/")
             makers[page] = lambda p=project: build_python315_page.project_card(data, p, ranks)
     out: dict[str, dict | str] = {}

@@ -608,9 +608,69 @@ def _has(k: int) -> str:
     return "has" if k == 1 else "have"
 
 
-def blocked_by(p: dict, most: int = 3) -> str:
-    """The first few packages in the project's way, in its row's order, and how many more: "a, b, c and 4 more"."""
-    names = [b["package"] for b in _order(p)]
+# Projects with a page but no card or share links: what was checked isn't what the name brings to mind. mihomo's default
+# branch is, as GitHub describes it, "A simple Python Pydantic model for Honkai: Star Rail parsed data from the Mihomo
+# API", and that's what was checked (pip install .), while the name is best known for a Go proxy.
+NO_CARD = frozenset({"MetaCubeX/mihomo"})
+INSTALLED = re.compile(r"pip install ([A-Za-z0-9][A-Za-z0-9._-]*)==")
+
+
+def checked_as(p: dict) -> str | None:
+    """The PyPI package checked for the project (its install line, pip install NAME==VERSION) when its name isn't the
+    project's, such as pyghidra for ghidra; None when they're the same, or the check read the repository's files."""
+    m = INSTALLED.match(p["install"])
+    if m and build_pages.canonical(m.group(1)) != build_pages.canonical(p["name"]):
+        return m.group(1)
+    return None
+
+
+def _own(p: dict) -> str:
+    """The canonical name of the project's own package: the one checked, or the project's name."""
+    return build_pages.canonical(checked_as(p) or p["name"])
+
+
+def load_ranks(path: Path | None) -> dict[str, int]:
+    """Each package's download rank in the nightly scan (data/coverage.json's packages[].rank, 1 the most downloaded),
+    by canonical name. {} with a warning if the file can't be read: the names then keep the row's order within each
+    group (card_order()), and nothing stops the publish."""
+    if path is None:
+        return {}
+    try:
+        packages = json.loads(path.read_text(encoding="utf-8"))["packages"]
+        ranks: dict[str, int] = {}
+        for item in packages:
+            if isinstance(item.get("name"), str) and isinstance(item.get("rank"), int) and item["rank"] > 0:
+                ranks.setdefault(build_pages.canonical(item["name"]), item["rank"])
+        return ranks
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        print(f"::warning::build_python315_page: no download ranks from {path} ({error}), so the cards name blockers in the row's order")
+        return {}
+
+
+def _group(b: dict) -> int:
+    """0: pip can't install it at all (no source release, or a Requires-Python that leaves 3.15 out) and no release
+    fixes that; 1: no release with the wheel yet, so pip builds it; 2: a newer release installs on 3.15."""
+    if b["fixed_in"]:
+        return 2
+    return 0 if _refused(b) else 1
+
+
+def card_order(p: dict, ranks: dict[str, int] | None = None) -> list[dict]:
+    """The order a short list of a project's blockers names them in (its card, its share text, its page's lede): what's
+    really in the way first (_group()), and within that the project's own package, then the most downloaded (ranks:
+    load_ranks()), then those with no rank; ties in the row's order. The row and the page's table keep _order()."""
+    ranks, own = ranks or {}, _own(p)
+
+    def key(b: dict) -> tuple:
+        name = build_pages.canonical(b["package"])
+        return _group(b), name != own, ranks.get(name, float("inf"))
+
+    return sorted(_order(p), key=key)
+
+
+def blocked_by(p: dict, ranks: dict[str, int] | None = None, most: int = 3) -> str:
+    """The first few packages in the project's way (card_order()) and how many more: "a, b, c and 4 more"."""
+    names = [b["package"] for b in card_order(p, ranks)]
     if len(names) > most:
         names = names[:most] + [f"{len(names) - most:,} more"]
     return _join(names)
@@ -621,11 +681,13 @@ def project_headline(data: dict, p: dict) -> str:
     names those where it can't; one that installs everywhere it's counted names them if that isn't all three."""
     py = data["python"]
     if False in p["py315"].values():
-        where = f" on {_join([SHORT[t] for t in _where(p, False)])}" if True in p["py315"].values() else ""
-        return f"{p['name']} can't install from wheels on Python {py}{where}"
+        if True in p["py315"].values():
+            return f"{p['name']} can't install from wheels on {_join([SHORT[t] for t in _where(p, False)])} with Python {py}"
+        return f"{p['name']} can't install from wheels on Python {py}"
     works = _where(p, True)
-    where = f" on {_join([SHORT[t] for t in works])}" if len(works) < len(TARGETS) else ""
-    return f"{p['name']} installs from wheels on Python {py}{where}"
+    if len(works) < len(TARGETS):
+        return f"{p['name']} installs from wheels on {_join([SHORT[t] for t in works])} with Python {py}"
+    return f"{p['name']} installs from wheels on Python {py}"
 
 
 def _failure(p: dict, py: str) -> str:
@@ -653,9 +715,39 @@ def _failure(p: dict, py: str) -> str:
     return text if text.startswith("pip") else text[0].upper() + text[1:]
 
 
-def project_lines(data: dict, p: dict) -> list[str]:
+def _newer(fixed: list[dict], py: str) -> tuple[str, str]:
+    """What the newer releases of these blockers do, said of one and of many, as the row's way out says it: allow the
+    Python (a Requires-Python that left it out), have the wheel, or, a mix of the two, install on it."""
+    rp = sum(1 for b in fixed if b.get("requires_python"))
+    if rp == len(fixed):
+        return f"allows Python {py}", f"allow Python {py}"
+    if not rp:
+        return f"has a Python {py} wheel", f"have a Python {py} wheel"
+    return f"installs on Python {py}", f"install on Python {py}"
+
+
+def fix_line(data: dict, p: dict) -> str | None:
+    """Whether newer releases get it past its blockers, true to the data, or None when there's nothing to say: no
+    blocker has a fix yet (with one, that it has none), or, when a pin conflict stopped the search (resolved: false,
+    so the list may not be complete), that a version conflict remains."""
+    py, blockers = data["python"], p["blockers"]
+    if p.get("resolved") is False:
+        return "Even with newer releases, a version conflict remains"
+    fixed = [b for b in blockers if b["fixed_in"]]
+    if not fixed:
+        if len(blockers) == 1:
+            return f"It doesn't allow Python {py} yet" if blockers[0].get("requires_python") else f"It has no Python {py} wheel yet"
+        return None
+    one, many = _newer(fixed, py)
+    if len(blockers) == 1:
+        return f"It {one} in a newer release"
+    if len(fixed) == len(blockers):
+        return f"{_count(len(blockers), len(blockers)).capitalize()} {many} in a newer release"  # Both, All 7
+    return f"{len(fixed):,} of them {one if len(fixed) == 1 else many} in a newer release"
+
+
+def project_lines(data: dict, p: dict, ranks: dict[str, int] | None = None) -> list[str]:
     """What its page's lede says after where it installs: every kind of failure (the card says less)."""
-    py = data["python"]
     if False not in p["py315"].values():
         lines = [f"Every dependency has a wheel on {_join([SHORT[t] for t in _where(p, True)])}"]
         if left := _where(p, None):
@@ -664,92 +756,61 @@ def project_lines(data: dict, p: dict) -> list[str]:
                 f"{_earlier(data)} either"
             )
         return lines
-    n = len(p["blockers"])
-    lines = [f"Blocked by {blocked_by(p)}"]
-    fixed = sum(1 for b in p["blockers"] if b["fixed_in"])
-    if fixed:
-        if n == 1:
-            who, verb = "It", "has"
-        elif fixed == n:
-            who, verb = _count(n, n).capitalize(), "have"  # Both, All 7
-        else:
-            who, verb = f"{fixed:,} of them", _has(fixed)
-        lines.append(f"{who} {verb} a Python {py} wheel in a newer release")
-    lines.append(_failure(p, py))
-    return lines
+    fix = fix_line(data, p)
+    return [f"Blocked by {blocked_by(p, ranks)}"] + ([fix] if fix else []) + [_failure(p, data["python"])]
 
 
 # share_cards.py's room for a line (WIDTH - 2 * MARGIN), and the largest size it draws a headline and a line at.
 CARD_ROOM, HEAD_SIZE, LINE_SIZE = 1120, 68, 32
 
 
-def load_ranks(path: Path | None) -> dict[str, int]:
-    """Each package's download rank in the nightly scan (data/coverage.json's packages[].rank, 1 the most downloaded),
-    by canonical name, so a card names the blockers people know first. {} with a warning if the file can't be read:
-    the cards then name them in the row's order, and nothing stops the publish."""
-    if path is None:
-        return {}
-    try:
-        packages = json.loads(path.read_text(encoding="utf-8"))["packages"]
-        ranks: dict[str, int] = {}
-        for item in packages:
-            if isinstance(item.get("name"), str) and isinstance(item.get("rank"), int) and item["rank"] > 0:
-                ranks.setdefault(build_pages.canonical(item["name"]), item["rank"])
-        return ranks
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
-        print(f"::warning::build_python315_page: no download ranks from {path} ({error}), so the cards name blockers in the row's order")
-        return {}
+def _lead(p: dict) -> str:
+    """What a blocked card's first line starts with: which package was checked, when that isn't the project's name."""
+    return f"Checked as {x}: blocked by" if (x := checked_as(p)) else "Blocked by"
 
 
-def by_rank(p: dict, ranks: dict[str, int] | None = None) -> list[dict]:
-    """A project's blockers most downloaded first; those without a rank after them. Ties, and all of them when there
-    are no ranks, keep the row's order."""
-    ranks = ranks or {}
-    return sorted(_order(p), key=lambda b: ranks.get(build_pages.canonical(b["package"]), float("inf")))
+def card_names(p: dict, ranks: dict[str, int] | None = None) -> str:
+    """The names on a blocked card's first line, after _lead(): as many of its blockers (card_order()) as fit on one line
+    at the lines' largest size (3 at most), and how many more; "N packages" when not even one does."""
+    names = [b["package"] for b in card_order(p, ranks)]
+    n = len(names)
+    if n == 1:
+        return names[0]
+    for k in range(min(3, n), 0, -1):
+        text = _join(names[:k] + ([f"{n - k:,} more"] if k < n else []))
+        if card_text.fits(f"{_lead(p)} {text}", "regular", LINE_SIZE, CARD_ROOM):
+            return text
+    return f"{n:,} packages"
 
 
 def card_blocked_by(p: dict, ranks: dict[str, int] | None = None) -> str:
-    """A blocked project card's first line, never wrapped: "Blocked by" as many of its blockers as fit on one line at
-    the lines' largest size (3 at most), the most downloaded first (by_rank()), and how many more; "Blocked by N
-    packages" when not even one does."""
-    names = [b["package"] for b in by_rank(p, ranks)]
-    n = len(names)
-    if n == 1:
-        return f"Blocked by {names[0]}"
-    for k in range(min(3, n), 0, -1):
-        text = "Blocked by " + _join(names[:k] + ([f"{n - k:,} more"] if k < n else []))
-        if card_text.fits(text, "regular", LINE_SIZE, CARD_ROOM):
-            return text
-    return f"Blocked by {n:,} packages"
+    """A blocked project card's first line, never wrapped."""
+    return f"{_lead(p)} {card_names(p, ranks)}"
 
 
 def card_lines(data: dict, p: dict, ranks: dict[str, int] | None = None) -> list[str]:
-    """At most two lines under the card's headline: what blocks it and whether a newer release has the wheel, or where
-    every dependency has a wheel and where it isn't counted. The kinds of failure are on the page."""
-    py = data["python"]
+    """At most two lines under the card's headline. Blocked: what blocks it, and fix_line() (or, with nothing to say
+    there, where wheelgap's gap wheels get it installing). Ready: where every dependency has a wheel, and where it isn't
+    counted; or, checked as a package of another name, that name first. The kinds of failure are on the page."""
     if False not in p["py315"].values():
-        lines = [f"Every dependency has a wheel on {_join([SHORT[t] for t in _where(p, True)])}"]
-        if left := _where(p, None):
-            lines.append(f"{_join([SHORT[t] for t in left])} not counted: no wheels-only install on {_earlier(data)} either")
-        return lines
-    n = len(p["blockers"])
-    fixed = sum(1 for b in p["blockers"] if b["fixed_in"])
-    if n == 1 and not fixed:  # as its row's way out says
-        second = [f"It doesn't allow Python {py} yet" if p["blockers"][0].get("requires_python") else f"It has no Python {py} wheel yet"]
-    elif not fixed:
-        second = []
-    elif n == 1:
-        second = [f"It has a Python {py} wheel in a newer release"]
-    elif fixed == n:
-        second = [f"{_count(n, n).capitalize()} have a Python {py} wheel in a newer release"]  # Both, All 7
-    else:
-        second = [f"{fixed:,} of them {_has(fixed)} a Python {py} wheel in a newer release"]
-    return [card_blocked_by(p, ranks)] + second
+        works = f"Every dependency has a wheel on {_join([SHORT[t] for t in _where(p, True)])}"
+        left = _join([SHORT[t] for t in _where(p, None)])
+        if x := checked_as(p):
+            return [f"Checked as {x}", works + (f" ({left} not counted)" if left else "")]
+        return [works] + ([f"{left} not counted: no wheels-only install on {_earlier(data)} either"] if left else [])
+    lines = [card_blocked_by(p, ranks)]
+    if fix := fix_line(data, p):
+        lines.append(fix)
+    elif p.get("with_gap_wheels"):
+        gap = f"Installs today on {_join([SHORT[t] for t in p['with_gap_wheels']])} with wheelgap's gap wheels"
+        if card_text.fits(gap, "regular", LINE_SIZE, CARD_ROOM):
+            lines.append(gap)
+    return lines
 
 
 def card_headline(data: dict, p: dict) -> str:
     """The page's headline, less a ready project's platforms when they'd take the card's headline to a third line (its
-    first line names them)."""
+    lines name them)."""
     headline = project_headline(data, p)
     if False not in p["py315"].values() and len(card_text.wrap(headline, "bold", HEAD_SIZE, CARD_ROOM)) > 2:
         return f"{p['name']} installs from wheels on Python {data['python']}"
@@ -757,7 +818,8 @@ def card_headline(data: dict, p: dict) -> str:
 
 
 def project_card(data: dict, p: dict, ranks: dict[str, int] | None = None) -> dict:
-    """The project page's link preview card (build_platform_pages.share_card()); ranks: load_ranks()."""
+    """The project page's link preview card (build_platform_pages.share_card()); ranks: load_ranks(). Not drawn or
+    used for a project in NO_CARD."""
     colour = "freethreaded" if False in p["py315"].values() else "linux_aarch64"
     return build_platform_pages.share_card(
         project_url(p), f"Python {data['python']}", card_headline(data, p), card_lines(data, p, ranks), colour,
@@ -766,24 +828,24 @@ def project_card(data: dict, p: dict, ranks: dict[str, int] | None = None) -> di
 
 
 def post_text(data: dict, p: dict, ranks: dict[str, int] | None = None) -> str:
-    """What the page's share links post, before its address: what its card says, the same names first."""
+    """What the page's share links post, before its address: what its card says, the same names in the same order."""
     py = data["python"]
+    checked = f" (checked as {x})" if (x := checked_as(p)) else ""
     if False not in p["py315"].values():
-        return f"{p['name']} installs from wheels on Python {py} on {_join([SHORT[t] for t in _where(p, True)])}."
-    names, n = card_blocked_by(p, ranks).removeprefix("Blocked by "), len(p["blockers"])
+        return f"{p['name']} installs from wheels on {_join([SHORT[t] for t in _where(p, True)])} with Python {py}{checked}."
+    names, n = card_names(p, ranks), len(p["blockers"])
+    head = f"{project_headline(data, p)} yet{checked}"
     if not pins_only(p):
-        return f"{project_headline(data, p)} yet: blocked by {names}."
+        return f"{head}: blocked by {names}."
+    one, many = _newer(p["blockers"], py)
     if n == 1:
-        return f"{project_headline(data, p)} yet: blocked by a pin on {names} (a newer release has a Python {py} wheel)."
-    return (
-        f"{project_headline(data, p)} yet: blocked by pins on {names} (newer releases of {_count(n, n)} have Python "
-        f"{py} wheels)."
-    )
+        return f"{head}: blocked by a pin on {names} (a newer release {one})."
+    return f"{head}: blocked by pins on {names} (newer releases of {_count(n, n)} {many})."
 
 
-def _project_lede(data: dict, p: dict) -> str:
-    """The project page's lede and meta description: where it installs from wheels before and on 3.15, then its card's
-    lines."""
+def _project_lede(data: dict, p: dict, ranks: dict[str, int] | None = None) -> str:
+    """The project page's lede and meta description: where it installs from wheels before and on 3.15, then what blocks
+    it (in its card's order) and how."""
     full = build_pages.PLATFORM_NAMES
     py, earlier = data["python"], _earlier(data)
     counted = [t for t in TARGETS if p["py315"][t] is not None]
@@ -802,7 +864,7 @@ def _project_lede(data: dict, p: dict) -> str:
     else:
         on = "on any of them" if len(fails) > 1 else ""
     text = f"On Python {earlier}, {p['name']} installs from prebuilt wheels on {where}. On Python {py} it can't{' ' + on if on else ''}."
-    return text + "".join(f" {line}." for line in project_lines(data, p))
+    return text + "".join(f" {line}." for line in project_lines(data, p, ranks))
 
 
 def _share(data: dict, p: dict, ranks: dict[str, int] | None = None) -> str:
@@ -860,7 +922,7 @@ def project_page(data: dict, p: dict, preview: dict | None = None, ranks: dict[s
     e = html.escape
     root, py, repo = PROJECT_ROOT, data["python"], p["repo"]
     title = project_headline(data, p)
-    summary = _project_lede(data, p)
+    summary = _project_lede(data, p, ranks)
     url = project_url(p)
     check = (
         '<aside class="check-box" aria-label="Check this project">'
@@ -877,9 +939,12 @@ def project_page(data: dict, p: dict, preview: dict | None = None, ranks: dict[s
         if None in p["py315"].values()
         else ""
     )
+    legend = (PILLS if False in p["py315"].values() else "") + dash  # the pills' meanings only where they're shown
     status = (
         f'<section aria-labelledby="platforms"><h2 id="platforms">By platform</h2>'
-        f"<p>{PILLS}{dash}</p>" + _platform_table(data, p) + "</section>"
+        + (f"<p>{legend.strip()}</p>" if legend else "")
+        + _platform_table(data, p)
+        + "</section>"
     )
     if False in p["py315"].values():
         notes = []
@@ -892,8 +957,15 @@ def project_page(data: dict, p: dict, preview: dict | None = None, ranks: dict[s
             notes.append(_gap_note(p).removeprefix("<br>") + ".")
         blockers = (
             f'<section aria-labelledby="blockers"><h2 id="blockers">What blocks it</h2>'
-            f"<p>Every package uv found no wheel for, each checked again with <code>pip download "
-            "--only-binary=:all:</code>.</p>"
+            f"<p>{'Every package' if p.get('resolved', True) else 'The packages'} uv found no wheel for, each checked "
+            "again with <code>pip download --only-binary=:all:</code>."
+            + (
+                ""
+                if p.get("resolved", True)
+                else " A version conflict stopped the search before it reached a set of releases that installs, so "
+                "there may be more."
+            )
+            + "</p>"
             + _blockers_table(p)
             + "".join(f"<p>{note}</p>" for note in notes)
             + "</section>"
@@ -936,7 +1008,7 @@ def project_page(data: dict, p: dict, preview: dict | None = None, ranks: dict[s
     <h1>{e(title)}</h1>
     <p class="lede">{e(summary)}</p>
     {_meta(data)}
-    {_share(data, p, ranks)}
+    {_share(data, p, ranks) if p["repo"] not in NO_CARD else ""}
   </header>
   <main class="wrap">{content}</main>
 {build_campaigns.FOOTER}
@@ -958,7 +1030,8 @@ def build(data_path: Path, site: Path, coverage: Path | None = None) -> Path:
     for p in data["projects"]:  # check() has made sure each repo is a safe OWNER/NAME
         folder = out / "p" / p["repo"]
         folder.mkdir(parents=True, exist_ok=True)
-        own = project_card(data, p, ranks) if (folder / "og.png").is_file() else None
+        has = p["repo"] not in NO_CARD and (folder / "og.png").is_file()
+        own = project_card(data, p, ranks) if has else None
         (folder / "index.html").write_text(project_page(data, p, own, ranks), encoding="utf-8")
         urls.append(project_url(p))
     build_campaigns.add_to_sitemap(site, urls)
