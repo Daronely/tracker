@@ -7,6 +7,11 @@ import {
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, tileText, missedText, privateText, badgeMarkdown, trimProject, trimReleases,
   fixLinks, validIssuesUrl, nextSection, workflowYaml,
 } from "../../site/check/check-logic.mjs";
+import {
+  NEWEST_PYTHON, CARD, CARD_COLOURS, NAVY, AMBER, CARD_ADDRESS, CHECK_URL, pythonCard, cardAlt, postText, shareUrl, postLinks, cardFilename,
+  cardLayout,
+} from "../../site/check/check-logic.mjs";
+import fs from "node:fs";
 
 test("PyPI trimming keeps the pinned consumer's fields without changing the input", () => {
   const file = {
@@ -1330,3 +1335,292 @@ test("nextSection chooses the heading and whether to show the fix prompt", () =>
   assert.deepEqual(nextSection({ gaps: 0, unknown: 1, packages: 5, targets: 2 }, 2), { title: "Check it locally", showPrompt: false });
 });
 
+
+// --- The Python 3.15 share card ---
+
+const target = (python, platform) => ({ label: `${python} ${platform}`, python, platform });
+const THREE = ["linux-x86_64", "macos-arm64", "win-amd64"];
+// A result as driver.check() gives it: `rows` are [name, version, {label: status}] for the packages with a gap or an
+// unknown somewhere (every other cell is a wheel), and per_target counts them, out of `packages`.
+function cardResult({ pythons = ["3.14", "3.15"], platforms = THREE, rows = [], packages = 10, ...extra } = {}) {
+  const targets = pythons.flatMap((py) => platforms.map((p) => target(py, p)));
+  const outside = new Set([...(extra.outside_environments || []), ...Object.keys(extra.unknown_environments || {})]);
+  const counted = targets.filter((t) => !(extra.outside_lock || []).includes(t.python) && !outside.has(t.label)).map((t) => t.label);
+  const made = rows.map(([name, version, cells]) => {
+    const statuses = Object.fromEntries(targets.map((t) => [t.label, cells[t.label] ?? "wheel"]));
+    return {
+      name, version, statuses, lookup: true,
+      gaps: counted.filter((l) => ["source", "missing"].includes(statuses[l])),
+      unknown: counted.filter((l) => statuses[l] === "unknown"),
+      keep: counted.filter((l) => statuses[l] === "wheel"),
+    };
+  });
+  const per_target = Object.fromEntries(targets.map((t) => {
+    const c = { wheel: 0, source: 0, missing: 0, unknown: 0 };
+    if (!counted.includes(t.label)) return [t.label, c];
+    for (const r of made) if (r.statuses[t.label] in c && r.statuses[t.label] !== "wheel") c[r.statuses[t.label]] += 1;
+    c.wheel = packages - c.source - c.missing - c.unknown - made.filter((r) => r.statuses[t.label] === "n/a").length;
+    return [t.label, c];
+  }));
+  return {
+    lockfile: "uv.lock", requires_python: ">=3.13", targets, outside_lock: [], outside_environments: [], unknown_environments: {},
+    packages, listed: packages + 1, skipped: ["demo"], skipped_kinds: ["editable"], private: [], private_count: 0, extra_indexes: [],
+    looked_up: false, per_target, rows: made, ...extra,
+  };
+}
+const on = (platforms, status, python = "3.15") => Object.fromEntries(platforms.map((p) => [`${python} ${p}`, status]));
+
+test("the card follows the newest Python in PYTHONS, as the + Python shortcut does", () => {
+  assert.equal(NEWEST_PYTHON, PYTHONS.filter((v) => !v.endsWith("t")).at(-1));
+  assert.equal(NEWEST_PYTHON, "3.15");
+  assert.deepEqual(nextSteps(["3.14"], ["linux-x86_64"]).filter((s) => s.label.startsWith("Python ")).map((s) => s.label), [`Python ${NEWEST_PYTHON}`]);
+  // Only check-logic.mjs names the version; the page takes it from there.
+  const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+  for (const file of ["../../site/check/check.mjs", "../../site/check/index.html"]) assert.doesNotMatch(read(file), /3\.15/, file);
+});
+
+test("a check without Python 3.15 offers to add it instead of a card", () => {
+  assert.deepEqual(pythonCard(cardResult({ pythons: ["3.13", "3.14"] }), "o/r"), { kind: "unchecked", python: "3.15" });
+  // 3.15t isn't 3.15: the card is about the default build.
+  assert.equal(pythonCard(cardResult({ pythons: ["3.14", "3.15t"] }), "o/r").kind, "unchecked");
+});
+
+test("a clean 3.15 view is ready, whatever the other Pythons found", () => {
+  const card = pythonCard(cardResult({ rows: [["old", "1.0", on(THREE, "source", "3.14")]] }), "o/r");
+  assert.equal(card.kind, "ready");
+  assert.equal(card.eyebrow, "Python 3.15");
+  assert.equal(card.colour, "#008300");
+  assert.equal(card.headline, "o/r installs from wheels on Python 3.15");
+  assert.equal(card.emphasis, "o/r");
+  assert.deepEqual(card.lines, ["Every dependency has a wheel on Linux x86_64, macOS Apple silicon and Windows x64"]);
+  assert.equal(card.address, "wheelgap.github.io/tracker/check");
+  assert.equal(cardAlt(card), "Python 3.15. o/r installs from wheels on Python 3.15. Every dependency has a wheel on Linux x86_64, macOS Apple silicon and Windows x64. wheelgap.github.io/tracker/check.");
+  assert.equal(pythonCard(cardResult({ platforms: ["win-amd64"] }), "o/r").lines[0], "Every dependency has a wheel on Windows x64");
+});
+
+test("blocked names only confirmed gaps on 3.15, most targets blocked first, then by name", () => {
+  const result = cardResult({
+    rows: [
+      ["zed", "1.0", on(["linux-x86_64"], "source")],
+      ["numpy", "2.0", on(["linux-x86_64", "win-amd64"], "source")],
+      ["aaa", "0.1", on(["win-amd64"], "missing")],
+      ["bbb", "3.0", on(THREE, "source")],
+      ["mystery", "1.0", on(THREE, "unknown")],
+      ["only314", "1.0", on(THREE, "missing", "3.14")],
+    ],
+  });
+  const card = pythonCard(result, "o/r");
+  assert.equal(card.kind, "blocked");
+  assert.equal(card.colour, "#eb6834");
+  assert.equal(card.eyebrow, "Python 3.15");
+  assert.equal(card.headline, "o/r can't install from wheels on Python 3.15");
+  assert.deepEqual(card.blockers, ["bbb", "numpy", "aaa", "zed"]);
+  assert.deepEqual(card.lines, ["Blocked by bbb, numpy, aaa and 1 more", "Checked on Linux x86_64, macOS Apple silicon and Windows x64"]);
+  // Up to three names, joined as a sentence.
+  const two = pythonCard(cardResult({ rows: [["a", "1", on(["win-amd64"], "source")], ["b", "1", on(["win-amd64"], "source")]] }), "o/r");
+  assert.equal(two.lines[0], "Blocked by a and b");
+  const three = pythonCard(cardResult({ rows: ["a", "b", "c"].map((n) => [n, "1", on(["win-amd64"], "source")]) }), "o/r");
+  assert.equal(three.lines[0], "Blocked by a, b and c");
+  // A name too long for the card is cut short there, never in the list a post is made from.
+  const long = "x".repeat(60);
+  const cut = pythonCard(cardResult({ rows: [[long, "1", on(["win-amd64"], "source")]] }), "o/r");
+  assert.equal(cut.lines[0], `Blocked by ${"x".repeat(39)}…`);
+  assert.deepEqual(cut.blockers, [long]);
+});
+
+test("a confirmed gap makes the card blocked even beside unknowns, private packages or a direct-only file", () => {
+  const gap = ["torch", "2.9", on(["linux-x86_64"], "source")];
+  for (const extra of [
+    { rows: [gap, ["mystery", "1", on(THREE, "unknown")]] },
+    { rows: [gap], private: ["secret"], private_count: 1, skipped: ["demo", "secret"] },
+    { rows: [gap], lockfile: "requirements.txt", looked_up: true },
+    { rows: [gap], skipped_kinds: ["git"] },
+    { rows: [gap], outside_environments: ["3.15 win-amd64"] },
+  ]) {
+    const card = pythonCard(cardResult(extra), "o/r");
+    assert.equal(card.kind, "blocked", JSON.stringify(extra));
+    assert.deepEqual(card.blockers, ["torch"]);
+  }
+  // A target the lock leaves out isn't named as checked.
+  const partial = pythonCard(cardResult({ rows: [gap], outside_environments: ["3.15 win-amd64"] }), "o/r");
+  assert.equal(partial.lines.at(-1), "Checked on Linux x86_64 and macOS Apple silicon");
+});
+
+test("the newer-release line counts blockers with a 3.15 wheel in a newer release, once the fixes are in", () => {
+  const rows = [
+    ["numpy", "2.0", on(["linux-x86_64", "win-amd64"], "source")],
+    ["aaa", "0.1", on(["win-amd64"], "missing")],
+    ["zed", "1.0", on(["linux-x86_64"], "source")],
+  ];
+  const result = cardResult({ rows });
+  assert.equal(pythonCard(result, "o/r").lines.length, 2); // no fixes yet: the line isn't said
+  const fixes = {
+    "numpy==2.0": { found: { "3.15 linux-x86_64": "2.4" }, loses: [] },
+    "aaa==0.1": { found: {}, loses: ["3.15 win-amd64"] }, // a newer release has it, but drops a wheel elsewhere
+    "zed==1.0": { found: { "3.14 linux-x86_64": "1.1" }, loses: [] }, // another Python's fix isn't 3.15's
+  };
+  assert.equal(pythonCard(result, "o/r", fixes).lines[1], "2 of them have a Python 3.15 wheel in a newer release");
+  delete fixes["aaa==0.1"];
+  assert.equal(pythonCard(result, "o/r", fixes).lines[1], "1 of them has a Python 3.15 wheel in a newer release");
+  const one = cardResult({ rows: [rows[0]] });
+  assert.deepEqual(pythonCard(one, "o/r", fixes).lines, [
+    "Blocked by numpy", "It has a Python 3.15 wheel in a newer release", "Checked on Linux x86_64, macOS Apple silicon and Windows x64",
+  ]);
+  assert.equal(pythonCard(cardResult({ rows: [rows[2]] }), "o/r", fixes).lines.length, 2);
+});
+
+test("unknowns only, a lock without 3.15, or packages that weren't checked give no card, and say why", () => {
+  const none = (extra, re) => {
+    const card = pythonCard(cardResult(extra), "o/r");
+    assert.equal(card.kind, "none", JSON.stringify(extra));
+    assert.match(card.note, /^No Python 3\.15 card: /);
+    assert.match(card.note, re);
+  };
+  none({ rows: [["mystery", "1", on(["win-amd64"], "unknown")]] }, /1 package couldn't be checked on Python 3\.15/);
+  none({ outside_lock: ["3.15"], requires_python: "<3.15,>=3.13" }, /uv\.lock only allows Python <3\.15,>=3\.13/);
+  none({ private: ["secret"], private_count: 1, skipped: ["demo", "secret"] }, /1 package wasn't checked \(its index isn't known to be PyPI\)/);
+  none({ private: ["a", "b"], private_count: 2, skipped: ["a", "b", "demo"] }, /2 packages weren't checked/);
+  none({ outside_environments: ["3.15 win-amd64"] }, /isn't locked for every Python 3\.15 target/);
+  none({ unknown_environments: { "3.15 win-amd64": "the lock's environments don't say whether this target is covered" } }, /environments don't say/);
+  none({ extra_indexes: ["download.pytorch.org"] }, /also installs from download\.pytorch\.org/);
+  none({ skipped: ["demo", "lib"], skipped_kinds: ["editable", "git"] }, /Git, a URL or a path/);
+  none({ skipped_kinds: undefined }, /Git, a URL or a path/); // no word on what was skipped: never ready
+  none({ lockfile: "requirements.txt", looked_up: true }, /only the direct requirements in requirements\.txt/);
+  none({ lockfile: "pyproject.toml", looked_up: true }, /not the whole dependency tree/);
+  none({ packages: 0, rows: [] }, /no packages were checked/);
+  // The all-private pyproject.toml renderVerdict() says wasn't checked.
+  none({ lockfile: "pyproject.toml", looked_up: true, packages: 0, listed: 2, private: ["a", "b"], private_count: 2 }, /pyproject\.toml wasn't checked/);
+  // The project and its workspace members are its own code; Pipfile.lock and the like have their whole tree.
+  assert.equal(pythonCard(cardResult({ skipped: ["demo", "member"], skipped_kinds: ["editable", "virtual", "workspace"] }), "o/r").kind, "ready");
+  assert.equal(pythonCard(cardResult({ skipped: [], skipped_kinds: [] }), "o/r").kind, "ready");
+  assert.equal(pythonCard(cardResult({ lockfile: "Pipfile.lock", looked_up: true }), "o/r").kind, "ready");
+  // A private index's packages are said as unchecked, not as Git or path ones.
+  assert.equal(pythonCard(cardResult({ skipped: ["secret"], skipped_kinds: [] }), "o/r").kind, "ready");
+});
+
+test("the post names the blockers, says only what's known, and stays under 280 characters with its link", () => {
+  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&lock=uv.lock&py=3.14,3.15&t=linux-x86_64";
+  const rows = [
+    ["bbb", "3.0", on(THREE, "source")],
+    ["numpy", "2.0", on(["linux-x86_64", "win-amd64"], "source")],
+    ["aaa", "0.1", on(["win-amd64"], "missing")],
+    ["zed", "1.0", on(["linux-x86_64"], "source")],
+  ];
+  const none = (rs) => Object.fromEntries(rs.map(([n, v]) => [`${n}==${v}`, { found: {}, loses: [] }]));
+  const card = pythonCard(cardResult({ rows }), "o/r");
+  // Before the fixes are in (or where a package wasn't looked up), "no 3.15 wheel" isn't known: "in the way".
+  assert.equal(postText(card, url), "o/r can't install from wheels on Python 3.15 yet: bbb, numpy, aaa and 1 more are in the way. Check yours:");
+  // Blocked on only some targets: it has a 3.15 wheel elsewhere, so still "in the way".
+  assert.equal(pythonCard(cardResult({ rows }), "o/r", none(rows)).noWheel, false);
+  const all = rows.map(([n, v]) => [n, v, on(THREE, "source")]);
+  const known = pythonCard(cardResult({ rows: all }), "o/r", none(all));
+  assert.equal(known.noWheel, true);
+  assert.equal(postText(known, url), "o/r can't install from wheels on Python 3.15 yet: aaa, bbb, numpy and 1 more have no 3.15 wheel. Check yours:");
+  const single = pythonCard(cardResult({ rows: [all[0]] }), "o/r", none(all));
+  assert.equal(postText(single, url), "o/r can't install from wheels on Python 3.15 yet: bbb has no 3.15 wheel. Check yours:");
+  const newer = { ...none(all), "bbb==3.0": { found: { "3.15 win-amd64": "3.1" }, loses: [] } };
+  assert.equal(postText(pythonCard(cardResult({ rows: [all[0]] }), "o/r", newer), url), "o/r can't install from wheels on Python 3.15 yet: bbb is in the way. Check yours:");
+  // Long names: fewer of them, then only how many, until the post and its link fit.
+  const longRows = ["a", "b", "c", "d"].map((c) => [c.repeat(70), "1", on(THREE, "source")]);
+  const long = pythonCard(cardResult({ rows: longRows }), "o/r");
+  const text = postText(long, url);
+  assert.ok(`${text} ${url}`.length <= 280, text);
+  assert.match(text, /^o\/r can't install from wheels on Python 3\.15 yet: a{70} and 3 more are in the way\. Check yours:$/);
+  const huge = pythonCard(cardResult({ rows: longRows.map(([n, ...r]) => [n.repeat(2), ...r]) }), "o/r");
+  assert.equal(postText(huge, url), "o/r can't install from wheels on Python 3.15 yet: 4 dependencies are in the way. Check yours:");
+  const lone = pythonCard(cardResult({ rows: [["z".repeat(300), "1", on(THREE, "source")]] }), "o/r");
+  assert.equal(postText(lone, url), "o/r can't install from wheels on Python 3.15 yet: 1 dependency is in the way. Check yours:");
+});
+
+test("a ready post names only the OS families checked", () => {
+  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r";
+  const post = (platforms) => postText(pythonCard(cardResult({ platforms }), "o/r"), url);
+  assert.equal(post(THREE), "o/r installs from wheels on Python 3.15 on Linux, macOS and Windows. Check yours:");
+  assert.equal(post(["musl-aarch64", "linux-aarch64"]), "o/r installs from wheels on Python 3.15 on Linux. Check yours:");
+  assert.equal(post(["macos-x86_64", "win-arm64"]), "o/r installs from wheels on Python 3.15 on macOS and Windows. Check yours:");
+});
+
+test("the shared link runs the same check again: repo, ref, file, Pythons and platforms", () => {
+  const result = cardResult({ pythons: ["3.13", "3.15", "3.14t"], platforms: ["win-amd64", "linux-x86_64"], lockfile: "backend/uv.lock" });
+  const url = shareUrl({ owner: "o", name: "r", ref: "v1.2" }, result);
+  assert.equal(url, `${CHECK_URL}?repo=o/r&ref=v1.2&lock=backend/uv.lock&py=3.13,3.14t,3.15&t=linux-x86_64,win-amd64`);
+  const back = fromQuery(url.slice(url.indexOf("?")));
+  assert.deepEqual(back, { repo: { owner: "o", name: "r", ref: "v1.2", dir: null, file: null }, lockfile: "backend/uv.lock",
+    pythons: ["3.13", "3.14t", "3.15"], platforms: ["linux-x86_64", "win-amd64"] });
+  assert.equal(shareUrl({ owner: "o", name: "r", ref: null }, cardResult()), `${CHECK_URL}?repo=o/r&lock=uv.lock&py=3.14,3.15&t=linux-x86_64,macos-arm64,win-amd64`);
+});
+
+test("the post links carry the text and the link, encoded", () => {
+  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&py=3.15";
+  const text = "o/r can't install from wheels on Python 3.15 yet: a&b is in the way. Check yours:";
+  const links = postLinks(text, url);
+  const x = new URL(links.x);
+  assert.equal(x.origin + x.pathname, "https://x.com/intent/post");
+  assert.equal(x.searchParams.get("text"), text);
+  assert.equal(x.searchParams.get("url"), url);
+  const bsky = new URL(links.bluesky);
+  assert.equal(bsky.origin + bsky.pathname, "https://bsky.app/intent/compose");
+  assert.equal(bsky.searchParams.get("text"), `${text} ${url}`);
+  assert.deepEqual([...bsky.searchParams.keys()], ["text"]);
+  assert.doesNotMatch(links.x + links.bluesky, /[ +]/); // spaces as %20, never a "+" an intent might keep
+  assert.equal(cardFilename({ owner: "My-Org", name: "my.repo" }, "3.15"), "wheelgap-My-Org-my.repo-python-3.15.png");
+});
+
+// A stand-in for the canvas's measureText: every character 0.6 of the font size wide (0.62 in bold).
+const measure = (text, kind, size) => text.length * size * (kind.includes("bold") ? 0.62 : 0.6);
+
+test("the card is laid out as scripts/share_cards.py lays out its text cards", () => {
+  const card = pythonCard(cardResult({ rows: [["numpy", "2.0", on(THREE, "source")]] }), "o/r");
+  const ops = cardLayout(card, measure);
+  const texts = ops.filter((o) => o.type === "text");
+  assert.deepEqual(ops[0], { type: "rect", x: 0, y: 0, w: 1280, h: 640, colour: "#f8f9fa" });
+  assert.deepEqual(ops.find((o) => o.type === "logo"), { type: "logo", x: 80, y: 34, size: 44 });
+  assert.deepEqual(ops.filter((o) => o.type === "rect")[1], { type: "rect", x: 0, y: 630, w: 1280, h: 10, colour: NAVY }); // the band
+  const word = (t) => texts.find((o) => o.text === t);
+  assert.deepEqual([word("wheel").colour, word("gap").colour, word("wheel").kind, word("gap").x], [NAVY, AMBER, "mono-bold", 136 + measure("wheel", "mono-bold", 30)]);
+  assert.deepEqual([word(CARD_ADDRESS).kind, word(CARD_ADDRESS).size, word(CARD_ADDRESS).y, word(CARD_ADDRESS).colour], ["mono", 24, 596, "#596579"]);
+  const eyebrow = word("PYTHON 3.15");
+  assert.deepEqual([eyebrow.kind, eyebrow.size, eyebrow.colour], ["mono-bold", 30, "#eb6834"]);
+  // The headline word by word: the repo in the eyebrow's colour, the rest in the text colour.
+  const head = texts.filter((o) => o.kind === "bold");
+  assert.equal(head.map((o) => o.text.trim()).join(" "), card.headline); // a line's last word has no space after it
+  assert.equal(head[0].text, "o/r ");
+  assert.equal(head[0].colour, "#eb6834");
+  assert.ok(head.slice(1).every((o) => o.colour === "#1a1f2c"));
+  assert.equal(head[0].size, 68);
+  // The sub-lines in muted regular, wrapped to the card's width as share_cards.py's wrap() does.
+  const subs = texts.filter((o) => o.kind === "regular");
+  assert.equal(subs.map((o) => o.text).join(" "), card.lines.join(" "));
+  assert.ok(subs.every((o) => o.size === 32 && o.colour === "#596579" && o.x === 80));
+});
+
+test("a long repo name and many platforms still fit on the card, above the address", () => {
+  const all = PLATFORMS.map(([p]) => p);
+  const repo = `${"o".repeat(39)}/${"n".repeat(100)}`;
+  const card = pythonCard(cardResult({ platforms: all, rows: ["alpha", "beta", "gamma", "delta"].map((n) => [n.repeat(10), "1", on(all, "source")]) }), repo);
+  const ops = cardLayout(card, measure);
+  const texts = ops.filter((o) => o.type === "text" && o.text !== CARD_ADDRESS && o.y > 100);
+  for (const line of Object.values(Object.groupBy(texts, (o) => o.y))) {
+    const right = Math.max(...line.map((o) => o.x + measure(o.text, o.kind, o.size)));
+    assert.ok(right <= 1200 + 0.001, `${line.map((o) => o.text).join("")} ends at ${right}`);
+  }
+  const bottom = Math.max(...texts.map((o) => o.y + o.size));
+  assert.ok(bottom <= 640 - 10 - 34 - 24, `the text ends at ${bottom}`);
+  assert.equal(texts.filter((o) => o.kind === "bold").map((o) => o.text.trim()).join(" "), card.headline);
+});
+
+test("the card's size, colours and logo are the link-preview cards' and the favicon's", () => {
+  const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+  const py = read("../../scripts/share_cards.py");
+  const value = (name) => py.match(new RegExp(`^${name} = (\\d+)`, "m"))[1];
+  assert.deepEqual(CARD, { width: Number(py.match(/^WIDTH, HEIGHT = (\d+), (\d+)/m)[1]), height: Number(py.match(/^WIDTH, HEIGHT = (\d+), (\d+)/m)[2]),
+    margin: Number(value("MARGIN")), bar: Number(value("BAR")) });
+  assert.deepEqual([NAVY, AMBER], py.match(/^NAVY, AMBER = "(#[0-9a-f]{6})", "(#[0-9a-f]{6})"/m).slice(1));
+  for (const [key, colour] of Object.entries(CARD_COLOURS)) assert.match(py, new RegExp(`"${key}": "${colour}"`), key);
+  const favicon = read("../../site/favicon.svg");
+  const page = read("../../site/check/check.mjs");
+  for (const name of ["LOGO_WHEEL", "LOGO_GAP"]) {
+    const path = page.match(new RegExp(`^const ${name} = "([^"]+)";`, "m"))[1];
+    assert.ok(favicon.includes(`d="${path}"`), name);
+  }
+});

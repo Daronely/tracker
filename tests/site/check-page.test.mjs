@@ -2174,3 +2174,161 @@ test("Python only starts when the visitor is about to check: the box's first foc
   assert.equal(typeof first.onmessage, "function");
   assert.equal(typeof first.onerror, "function");
 });
+
+// The Python 3.15 share card under the verdict (check.mjs's renderShareCard() and its buttons).
+test("the share card's section sits right under the verdict, with named buttons and links and an alt text slot", () => {
+  const html = read("index.html");
+  const out = html.slice(html.indexOf('<main class="wrap" id="out" hidden>'), html.indexOf("</main>"));
+  const section = out.match(/<section aria-labelledby="py-card-title" class="py-card" id="py-card" hidden>(.*?)<\/section>/s);
+  assert.ok(section, "the section is in the result, hidden until a result is shown");
+  assert.ok(out.indexOf('class="verdict-card"') < out.indexOf('id="py-card"'), "after the verdict");
+  assert.ok(out.indexOf('id="py-card"') < out.indexOf('aria-labelledby="setup-title"'), "before the targets");
+  assert.match(section[1], /<h2 id="py-card-title">[^<]+<\/h2>/);
+  assert.match(section[1], /<img class="py-card-img" id="py-card-img" alt="" width="1280" height="640">/);
+  const names = Object.fromEntries([...section[1].matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"[^>]*>([^<]+)<\/(?:button|a)>/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(Object.keys(names).sort(), ["card-bluesky", "card-check", "card-copy", "card-download", "card-share", "card-x"]);
+  assert.equal(names["card-copy"], "Copy image");
+  assert.equal(names["card-download"], "Download image");
+  assert.equal(names["card-share"], "Share…");
+  assert.equal(names["card-x"], "Post on X");
+  assert.equal(names["card-bluesky"], "Post on Bluesky");
+  for (const m of section[1].matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) assert.match(m[0], /rel="noopener"/);
+  // Still only the one module script: no inline script, no external one.
+  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), ['<script type="module" src="check.mjs">']);
+  // The CSP allows data: images (the preview), not blob: ones.
+  assert.match(html, /img-src 'self' data:;/);
+});
+
+function shareCardPage({ result, fixes = null, clipboard = true, canShare = null, pythons = ["3.14", "3.15"] } = {}) {
+  const source = read("check.mjs");
+  const render = source.match(/^function renderShareCard\(\) \{.*?^}$/ms)[0];
+  const canCopy = source.match(/^const canCopyImage = [\s\S]*?\);$/m)[0];
+  const handlers = ["card-check", "card-copy", "card-share"].map((id) => source.match(new RegExp(`^\\$\\("${id}"\\)\\.onclick = [\\s\\S]*?^};$`, "m"))[0]);
+  const ids = new Set([...read("index.html").matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const made = new Map();
+  const $ = (id) => {
+    assert.ok(ids.has(id), `${id} exists in the page`);
+    if (!made.has(id)) made.set(id, {
+      hidden: true, textContent: "", href: "", src: "", alt: "", download: "", classList: { add() {}, remove() {} },
+      set innerHTML(value) { assert.fail("the share card's texts must go in as text"); },
+    });
+    return made.get(id);
+  };
+  const calls = [];
+  const state = { repo: { owner: "o", name: "r", ref: null }, result, fixes, pythons, platforms: ["linux-x86_64"] };
+  const drawn = [];
+  const drawCard = (card) => {
+    drawn.push(card);
+    return { toDataURL: () => "data:image/png;base64,AAAA", toBlob: (done) => done(new Blob(["png"], { type: "image/png" })) };
+  };
+  const navigator = {
+    clipboard: clipboard ? { write: async (items) => calls.push(["clipboard", items]) } : {},
+    ...(canShare ? { canShare, share: async (data) => calls.push(["share", data]) } : {}),
+  };
+  const ClipboardItem = clipboard ? class { constructor(items) { this.items = items; } } : undefined;
+  const URL = { createObjectURL: () => "blob:card", revokeObjectURL: () => {} };
+  const page = new Function(
+    "$", "state", "drawCard", "navigator", "ClipboardItem", "URL", "status", "runCheck", "sortPythons", "NEWEST_PYTHON",
+    "pythonCard", "cardAlt", "cardFilename", "postText", "postLinks", "shareUrl", "setTimeout",
+    `let shareCard = null; let cardDownloadUrl = null;\n${canCopy}\n${render}\n${handlers.join("\n")}\nreturn renderShareCard;`,
+  )(
+    $, state, drawCard, navigator, ClipboardItem, URL, (text, error) => calls.push(["status", text, error]),
+    () => calls.push(["runCheck", [...state.pythons]]), checkLogic.sortPythons, checkLogic.NEWEST_PYTHON, checkLogic.pythonCard,
+    checkLogic.cardAlt, checkLogic.cardFilename, checkLogic.postText, checkLogic.postLinks, checkLogic.shareUrl, () => {},
+  );
+  return { renderShareCard: page, $, state, calls, drawn };
+}
+
+const cardTargets = (pythons) => pythons.flatMap((python) => ["linux-x86_64", "win-amd64"].map((platform) => ({ label: `${python} ${platform}`, python, platform })));
+const cardBase = (pythons, rows = []) => ({
+  lockfile: "uv.lock", packages: 4, targets: cardTargets(pythons), outside_lock: [], outside_environments: [], unknown_environments: {},
+  rows, skipped: [], skipped_kinds: [], private: [], extra_indexes: [], looked_up: false,
+  per_target: Object.fromEntries(cardTargets(pythons).map((t) => [t.label, { wheel: 4, source: 0, missing: 0, unknown: 0 }])),
+});
+
+test("a blocked result draws its card, says it in the alt text, and fills the post links", async () => {
+  const rows = [{ name: "numpy", version: "2.0", lookup: true, gaps: ["3.15 win-amd64"], unknown: [],
+    statuses: { "3.14 linux-x86_64": "wheel", "3.14 win-amd64": "wheel", "3.15 linux-x86_64": "wheel", "3.15 win-amd64": "source" } }];
+  const { renderShareCard, $, calls, drawn } = shareCardPage({ result: cardBase(["3.14", "3.15"], rows), canShare: () => true });
+  renderShareCard();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal($("py-card").hidden, false);
+  assert.equal($("py-card-body").hidden, false);
+  assert.equal($("card-check").hidden, true);
+  assert.equal(drawn.length, 1);
+  assert.equal(drawn[0].kind, "blocked");
+  assert.equal($("py-card-img").src, "data:image/png;base64,AAAA");
+  assert.equal($("py-card-img").alt, checkLogic.cardAlt(drawn[0]));
+  assert.match($("py-card-img").alt, /^Python 3\.15\. o\/r can't install from wheels on Python 3\.15\. Blocked by numpy\. /);
+  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&lock=uv.lock&py=3.14,3.15&t=linux-x86_64,win-amd64";
+  assert.equal(new URL($("card-x").href).searchParams.get("url"), url);
+  assert.equal(new URL($("card-x").href).searchParams.get("text"), "o/r can't install from wheels on Python 3.15 yet: numpy is in the way. Check yours:");
+  assert.equal(new URL($("card-bluesky").href).searchParams.get("text"), `o/r can't install from wheels on Python 3.15 yet: numpy is in the way. Check yours: ${url}`);
+  assert.equal($("card-download").href, "blob:card");
+  assert.equal($("card-download").download, "wheelgap-o-r-python-3.15.png");
+  assert.equal($("card-download").hidden, false);
+  assert.equal($("card-copy").hidden, false);
+  assert.equal($("card-share").hidden, false);
+  // The same card isn't drawn again (a lab or table re-render); new fixes that change it are.
+  renderShareCard();
+  assert.equal(drawn.length, 1);
+  // Copy and share hand over the PNG itself.
+  await $("card-copy").onclick({ currentTarget: $("card-copy") });
+  assert.equal(calls[0][0], "clipboard");
+  assert.ok(calls[0][1][0].items["image/png"] instanceof Promise);
+  assert.equal($("card-copy").textContent, "Image copied");
+  await $("card-share").onclick();
+  assert.equal(calls[1][0], "share");
+  assert.equal(calls[1][1].files[0].name, "wheelgap-o-r-python-3.15.png");
+  assert.equal(calls[1][1].files[0].type, "image/png");
+});
+
+test("without image clipboard or file sharing, those buttons stay hidden", async () => {
+  const { renderShareCard, $ } = shareCardPage({ result: cardBase(["3.15"]), clipboard: false, canShare: () => false });
+  renderShareCard();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal($("py-card-body").hidden, false); // a clean result: the ready card
+  assert.match($("py-card-img").alt, /installs from wheels on Python 3\.15/);
+  assert.equal($("card-copy").hidden, true);
+  assert.equal($("card-share").hidden, true);
+  assert.equal($("card-download").hidden, false);
+  const none = shareCardPage({ result: cardBase(["3.15"]) }); // no navigator.canShare at all (most desktops)
+  none.renderShareCard();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(none.$("card-share").hidden, true);
+});
+
+test("without 3.15 in the check, the card section offers to add it; with no sure answer, it says why", () => {
+  const page = shareCardPage({ result: cardBase(["3.14"]), pythons: ["3.14"] });
+  page.renderShareCard();
+  assert.equal(page.$("py-card").hidden, false);
+  assert.equal(page.$("py-card-body").hidden, true);
+  assert.equal(page.$("card-check").hidden, false);
+  assert.equal(page.$("card-check").textContent, "Check it on Python 3.15");
+  assert.equal(page.drawn.length, 0);
+  page.$("card-check").onclick();
+  assert.deepEqual(page.calls, [["runCheck", ["3.14", "3.15"]]]);
+
+  const unknown = cardBase(["3.15"], [{ name: "mystery", version: "1", lookup: false, gaps: [], unknown: ["3.15 win-amd64"],
+    statuses: { "3.15 linux-x86_64": "wheel", "3.15 win-amd64": "unknown" } }]);
+  const none = shareCardPage({ result: unknown });
+  none.renderShareCard();
+  assert.equal(none.$("py-card-body").hidden, true);
+  assert.equal(none.$("card-check").hidden, true);
+  assert.match(none.$("py-card-note").textContent, /^No Python 3\.15 card: 1 package couldn't be checked on Python 3\.15/);
+  assert.equal(none.drawn.length, 0);
+});
+
+test("the card is drawn with the verdict and again when the fixes come in, and hidden with the result", () => {
+  const source = read("check.mjs");
+  const render = source.match(/^function render\(\) \{.*?^}$/ms)[0];
+  assert.match(render, /renderVerdict\(\);\n\s+if \(typeof renderShareCard === "function"\) renderShareCard\(\);/);
+  const message = source.match(/^function onWorkerMessage\(\{ data \}\) \{.*?^}$/ms)[0];
+  assert.match(message.slice(message.indexOf('data.type === "fixes"')), /renderShareCard\(\)/);
+  const hide = source.match(/^function hideResultSections\(.*?^}$/ms)[0];
+  assert.match(hide, /\$\("py-card"\)\.hidden = true;/);
+  // Untrusted names reach the card only through textContent, alt and fillText.
+  const card = source.slice(source.indexOf("const CARD_FONTS"), source.indexOf("async function copy("));
+  assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|outerHTML/);
+  assert.match(card, /ctx\.fillText\(op\.text, op\.x, op\.y\)/);
+});

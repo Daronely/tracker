@@ -990,6 +990,10 @@ def check(
             "packages": len(results),
             "listed": len(source.packages),
             "skipped": sorted({p.name for p in source.packages if p.skip}),
+            # Where the skipped packages come from (wheelgap's Package.skip: "editable", "virtual", "git", "path", ...),
+            # private indexes left out, so the page's Python 3.15 card can tell the project's own code from a Git or
+            # path dependency that is built on install.
+            "skipped_kinds": sorted({p.skip for p in source.packages if p.skip and p.skip != "private index"}),
             "private": sorted({p.name for p in source.packages if p.skip == "private index"}),
             "private_count": sum(p.skip == "private index" for p in source.packages),
             "configs": read_configs,

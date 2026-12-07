@@ -355,6 +355,7 @@ def test_check_lists_gap_rows_and_counts(repo):
     r = json.loads(driver.check(str(repo), "uv.lock", options()))
     assert r["lockfile"] == "uv.lock" and r["outside_lock"] == [] and r["skipped"] == ["demo"]
     assert r["looked_up"] is False and r["private"] == []  # read from the lock's own files; demo is the project
+    assert r["skipped_kinds"] == ["editable"]  # the project itself, not a dependency built from Git or a path
     assert [row["name"] for row in r["rows"]] == ["fastlib"]
     fast = r["rows"][0]
     assert fast["gaps"] == ["3.13 linux-aarch64"]
@@ -993,6 +994,7 @@ def test_needs_skips_private_index_packages(tmp_path):
     assert r["skipped"] == ["numpy"] and r["rows"] == []
     # The page says why nothing was checked, and never "all 0 packages have a wheel": `private` names them.
     assert r["private"] == ["numpy"] and r["packages"] == 0 and r["looked_up"] is True
+    assert r["skipped_kinds"] == []  # a private index's package isn't a Git or path one
     # An extra index is another index too: pip may take any of the file's packages from it.
     (tmp_path / "requirements.txt").write_text(
         "--extra-index-url https://download.example.invalid/whl\nnumpy==2.3.4\nfastlib>=2\n", encoding="utf-8"

@@ -7,6 +7,7 @@ import {
   fixFor, rowsFor, headline, cliCommand, packageCliCommand, fixPrompt, verdictText, armVerdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, privatePyprojectReason, tileText, missedText, privateText, badgeMarkdown, fixLinks,
   notCheckedTail, targetOutsideLock, environmentsText, nextSection, workflowYaml, NESTED_DEPTH,
+  NEWEST_PYTHON, CARD, NAVY, AMBER, pythonCard, cardAlt, cardLayout, cardFilename, postText, postLinks, shareUrl,
 } from "./check-logic.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -173,6 +174,7 @@ function onWorkerMessage({ data }) {
     state.fixes = data.fixes;
     state.fixesDone = true;
     renderTable();
+    if (typeof renderShareCard === "function") renderShareCard(); // its "newer release" line and the post's verb
   }
 }
 
@@ -419,6 +421,7 @@ function hideResultSections(hidden, keepSetup = false) {
     $("workflow").hidden = true;
     $("workflow-yaml").textContent = "";
     $("verdict").closest("section").classList.remove("clean");
+    $("py-card").hidden = true;
   }
   for (const id of ["targets-title", "gaps-title", "next-title"]) $(id).closest("section").hidden = hidden;
   $("setup-title").closest("section").hidden = hidden && !keepSetup;
@@ -428,6 +431,7 @@ function hideResultSections(hidden, keepSetup = false) {
 function render() {
   hideResultSections(false);
   renderVerdict();
+  if (typeof renderShareCard === "function") renderShareCard();
   renderSetup();
   // No package checked: hide empty bars, unless the targets' ? marks need to explain undecidable environments.
   if (state.result.packages === 0 && !Object.keys(state.result.unknown_environments || {}).length) return hideResultSections(true, true);
@@ -722,6 +726,130 @@ function renderNext() {
   }
   $("caveats").replaceChildren(...caveats.map((c) => el("li", { text: c })));
 }
+
+// The share card (pythonCard()): drawn on a canvas in the site's link-preview look (scripts/share_cards.py), with the
+// system's own fonts, since the page loads none. Every text on it is drawn with fillText, never put in the page as HTML.
+const CARD_FONTS = {
+  bold: "bold {size}px system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+  regular: "{size}px system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+  mono: "{size}px ui-monospace, \"SF Mono\", SFMono-Regular, Menlo, Consolas, \"Liberation Mono\", monospace",
+  "mono-bold": "bold {size}px ui-monospace, \"SF Mono\", SFMono-Regular, Menlo, Consolas, \"Liberation Mono\", monospace",
+};
+// site/favicon.svg's wheel and gap, in its 64-unit box.
+const LOGO_WHEEL = "M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z";
+const LOGO_GAP = "M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z";
+
+function drawCard(card) {
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD.width;
+  canvas.height = CARD.height;
+  const ctx = canvas.getContext("2d");
+  const font = (kind, size) => CARD_FONTS[kind].replace("{size}", size);
+  const measure = (text, kind, size) => { ctx.font = font(kind, size); return ctx.measureText(text).width; };
+  for (const op of cardLayout(card, measure)) {
+    if (op.type === "rect") {
+      ctx.fillStyle = op.colour;
+      ctx.fillRect(op.x, op.y, op.w, op.h);
+    } else if (op.type === "logo") {
+      ctx.save();
+      ctx.translate(op.x, op.y);
+      ctx.scale(op.size / 64, op.size / 64);
+      ctx.fillStyle = NAVY;
+      ctx.fill(new Path2D(LOGO_WHEEL));
+      ctx.beginPath();
+      ctx.arc(32, 32, 6, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = AMBER;
+      ctx.fill(new Path2D(LOGO_GAP));
+      ctx.restore();
+    } else {
+      ctx.font = font(op.kind, op.size);
+      ctx.fillStyle = op.colour;
+      ctx.textBaseline = op.baseline;
+      ctx.textAlign = "left";
+      ctx.fillText(op.text, op.x, op.y);
+    }
+  }
+  return canvas;
+}
+
+// The card on the page: {key, blob (a promise of the PNG), share (navigator.share's data, once the PNG is made)}.
+// It's drawn again only when what it says, or the link its posts carry, changes.
+let shareCard = null;
+let cardDownloadUrl = null;
+const canCopyImage = () => typeof ClipboardItem === "function" && typeof navigator.clipboard?.write === "function"
+  && (typeof ClipboardItem.supports !== "function" || ClipboardItem.supports("image/png"));
+
+function renderShareCard() {
+  const r = state.result;
+  if (!r) return;
+  const repoName = `${state.repo.owner}/${state.repo.name}`;
+  const card = pythonCard(r, repoName, state.fixes);
+  const drawn = card.kind === "blocked" || card.kind === "ready";
+  $("py-card").hidden = false;
+  $("py-card-title").textContent = `On Python ${card.python}`;
+  $("py-card-body").hidden = !drawn;
+  $("card-check").hidden = card.kind !== "unchecked";
+  $("card-check").textContent = `Check it on Python ${card.python}`;
+  $("py-card-note").textContent = card.kind === "unchecked"
+    ? `This check didn't include Python ${card.python}. Add it to see whether ${repoName} installs from wheels there, and get a card to share.`
+    : drawn ? "Share it: each post links to this check, run again on the same Pythons and platforms." : card.note;
+  if (!drawn) return;
+  const url = shareUrl(state.repo, r);
+  const text = postText(card, url);
+  const links = postLinks(text, url);
+  $("card-x").href = links.x;
+  $("card-bluesky").href = links.bluesky;
+  $("card-copy").hidden = !canCopyImage();
+  const key = JSON.stringify([card, url]);
+  if (shareCard?.key === key) return;
+  const canvas = drawCard(card);
+  $("py-card-img").src = canvas.toDataURL("image/png"); // the page's CSP allows data: images, not blob: ones
+  $("py-card-img").alt = cardAlt(card);
+  const name = cardFilename(state.repo, card.python);
+  const blob = new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no PNG"))), "image/png"));
+  blob.catch(() => {}); // said when a button needs it
+  shareCard = { key, blob, share: null };
+  $("card-download").hidden = true;
+  $("card-share").hidden = true;
+  blob.then((png) => {
+    if (shareCard?.key !== key) return;
+    if (cardDownloadUrl) URL.revokeObjectURL(cardDownloadUrl);
+    cardDownloadUrl = URL.createObjectURL(png);
+    $("card-download").href = cardDownloadUrl;
+    $("card-download").download = name;
+    $("card-download").hidden = false;
+    // Phones: the system share sheet, with the image itself. Only where it can take a file.
+    const files = [new File([png], name, { type: "image/png" })];
+    if (typeof navigator.canShare === "function" && navigator.canShare({ files })) {
+      const withText = { files, text: `${text} ${url}` };
+      shareCard.share = navigator.canShare(withText) ? withText : { files };
+      $("card-share").hidden = false;
+    }
+  }, () => {});
+}
+
+$("card-check").onclick = () => { state.pythons = sortPythons([...state.pythons, NEWEST_PYTHON]); runCheck(); };
+$("card-copy").onclick = async (e) => {
+  const button = e.currentTarget;
+  try {
+    // A promise in the ClipboardItem, made in the click: Safari refuses one created after an await.
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": shareCard.blob })]);
+    const old = button.textContent;
+    button.textContent = "Image copied";
+    button.classList.add("done");
+    setTimeout(() => { button.textContent = old; button.classList.remove("done"); }, 1800);
+  } catch {
+    status("Couldn't copy the image: your browser blocked the clipboard. Download it instead.", true);
+  }
+};
+$("card-share").onclick = async () => {
+  try {
+    await navigator.share(shareCard.share);
+  } catch (error) {
+    if (error?.name !== "AbortError") status("Couldn't share the image. Download it instead.", true);
+  }
+};
 
 async function copy(button, text, done) {
   try {

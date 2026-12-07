@@ -83,3 +83,16 @@
 /* The README badge offer in "Fix it": the image itself, then its Markdown and a Copy button. */
 #badge { margin-bottom: 20px; }
 .badge-img { vertical-align: middle; margin-right: 6px; }
+
+/* The share card under the verdict: its preview beside the buttons that copy, save or post it; stacked on a phone. */
+.py-card { margin-top: 20px; }
+.py-card h2 { font-size: 1.1rem; margin-bottom: 4px; }
+.py-card-body { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
+.py-card-body[hidden] { display: none; }
+.py-card-img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.card-actions { margin-bottom: 0; }
+.py-card a.action { color: var(--text); text-decoration: none; }
+#card-check { margin-top: 10px; }
+@media (max-width: 640px) {
+  .py-card-body { grid-template-columns: minmax(0, 1fr); }
+}
