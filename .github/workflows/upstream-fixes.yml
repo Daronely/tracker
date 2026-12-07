@@ -55,7 +55,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
         run: python3 scripts/build_upstream_fixes.py --target "$TARGET" fetch data/timeline.json "$RUNNER_TEMP/upstream"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # No cache: the build lab runs package code on main and could write entries this restores.
           enable-cache: false
