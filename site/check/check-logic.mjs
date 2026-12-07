@@ -1184,15 +1184,16 @@ export function xLength(text) {
 }
 
 // Each site's post, {text, url}, naming as many blockers as its own limit leaves room for beside the link. `urls` are
-// shareUrls(), the one that runs the same check first: X counts any of them as 23, so it takes that one; Bluesky takes
-// the first that leaves room for a text, the last (the page's own address) always does.
+// shareUrls(), the one that runs the same check first: X counts any of them as 23, so it takes that one. Bluesky takes
+// it too when any text fits beside it. A shorter link checks something else (another file, ref or platforms), so it
+// only ever goes with the question that claims nothing; the last (the page's own address) always leaves room for that.
 export function postTexts(card, urls) {
   const x = { text: postText(card, X_LIMIT - 1 - X_LINK, xLength), url: urls[0] };
-  for (const url of urls) {
-    const text = postText(card, BLUESKY_LIMIT - 1 - codePoints(url));
-    if (text) return { x, bluesky: { text, url } };
-  }
-  return { x, bluesky: { text: postText(card, BLUESKY_LIMIT - 1 - codePoints(CHECK_URL)), url: CHECK_URL } };
+  const same = postText(card, BLUESKY_LIMIT - 1 - codePoints(urls[0]));
+  if (same) return { x, bluesky: { text: same, url: urls[0] } };
+  const question = `Can it install from wheels on Python ${card.python}? Check yours:`;
+  const url = urls.slice(1).find((u) => codePoints(question) + 1 + codePoints(u) <= BLUESKY_LIMIT) ?? CHECK_URL;
+  return { x, bluesky: { text: question, url } };
 }
 
 // The links a post can carry, the one that runs this result's check again first: the repo, ref, file, Pythons and

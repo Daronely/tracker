@@ -1682,6 +1682,12 @@ test("both posts stay within their limits whatever the link: a 299-character loc
       assert.equal(posts.x.url, urls[0]); // X counts any link as 23: the one that runs the same check
     }
   }
+  // A shorter link checks something else, so beside one Bluesky's text claims nothing about this result.
+  const blocked = cardResult({ lockfile, rows: [["numpy", "2.0", on(THREE, "source")]] });
+  const long = shareUrls(repo, blocked, null);
+  const fallback = postTexts(pythonCard(blocked, repoName), long);
+  assert.notEqual(fallback.bluesky.url, long[0]);
+  assert.equal(fallback.bluesky.text, "Can it install from wheels on Python 3.15? Check yours:");
   // With an ordinary repo, Bluesky keeps the full link too.
   const plain = cardResult({ rows: [["numpy", "2.0", on(THREE, "source")]] });
   const posts = postTexts(pythonCard(plain, "o/r"), shareUrls({ owner: "o", name: "r" }, plain, "uv.lock"));
