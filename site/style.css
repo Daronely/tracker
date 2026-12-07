@@ -178,6 +178,16 @@ pre { background: var(--surface); border: 1px solid var(--line); border-radius: 
 .check-box p + p { margin-top: 8px; color: var(--muted); font-size: 0.9rem; }
 .check-box code { color: var(--text); }
 
+/* The share links on each Python 3.15 project's page (python-3.15/p/OWNER/NAME/): plain links to X's and Bluesky's own
+   compose pages, no script. The page's address below them wraps on a phone. */
+.share-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+.share-link {
+  display: inline-block; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none;
+}
+.share-link:hover { border-color: var(--accent); color: var(--accent); }
+.share-links + .meta code { overflow-wrap: anywhere; }
+
 /* Platform history (platforms/history/): headline numbers and the inline SVG chart. */
 .stats { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
 .stats li {

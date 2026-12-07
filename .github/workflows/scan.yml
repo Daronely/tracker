@@ -286,8 +286,9 @@ jobs:
           exit 1
 
   cards:
-    # Extra: the link preview images (og:image) of the Windows on ARM, free-threaded and Platform history pages, drawn
-    # by scripts/share_cards.py from the same data and functions as the pages. Drawing runs third-party code (Pillow),
+    # Extra: the link preview images (og:image) of the Windows on ARM, free-threaded, Platform history and Python 3.15
+    # pages, and of each project's page under python-3.15/p/ (about 120 PNGs in all, a few seconds), drawn by
+    # scripts/share_cards.py from the same data and functions as the pages. Drawing runs third-party code (Pillow),
     # so it's a job of its own with a read-only token, like the scan, and publish copies a card in only after checking
     # it (a 1280x640 PNG, drawn from the numbers publish itself computes). Whatever happens here the site publishes;
     # a page without its card uses the site's og.png.
@@ -358,9 +359,9 @@ jobs:
           # that way; this stamps the copies of site/'s own (scripts/assets.py).
           python3 scripts/assets.py _site
           cp data/*.json _site/data/
-          # The three pages' link preview cards, before those pages are built (each names its card only if it's in the
-          # site). Stdlib only: a card from the cards job is copied in only if it's a 1280x640 PNG drawn from the card
-          # this data gives; otherwise it warns and that page keeps the site's og.png.
+          # The pages' link preview cards (python-3.15/p/'s project pages' too), before those pages are built (each
+          # names its card only if it's in the site). Stdlib only: a card from the cards job is copied in only if it's a
+          # 1280x640 PNG drawn from the card this data gives; otherwise it warns and that page keeps the site's og.png.
           python3 scripts/share_cards.py install "$RUNNER_TEMP/cards" _site \
             data/upstream-fixes.json data/upstream-fixes-freethreaded.json data/builds.json data/upstream-proofs.json data/timeline.json \
             data/python-3.15-projects.json \
@@ -406,8 +407,9 @@ jobs:
             echo "::warning::build_windows_arm failed, so the Windows on ARM fixes page isn't published this time"
           fi
           # Extra page, from the committed data/python-3.15-projects.json (a dated snapshot, checked by hand; this never
-          # fetches): whether the most-starred Python projects install from wheels on Python 3.15. After the share cards
-          # are installed, since it names its card only if it's in the site: a malformed file warns and leaves it out.
+          # fetches): whether the most-starred Python projects install from wheels on Python 3.15, and a page for each
+          # project. After the share cards are installed, since each page names its card only if it's in the site: a
+          # malformed file warns and leaves them out.
           if ! python3 scripts/build_python315_page.py data/python-3.15-projects.json _site; then
             echo "::warning::build_python315_page failed, so the Python 3.15 projects page isn't published this time"
           fi

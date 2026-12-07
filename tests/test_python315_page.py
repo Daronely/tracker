@@ -2,7 +2,9 @@
 the committed snapshot data/python-3.15-projects.json and from small hand-made files. Offline."""
 
 import copy
+import html
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -234,3 +236,279 @@ def test_a_requires_python_that_leaves_315_out_shows_as_a_failed_install():
     row = page_mod.page(data).split('id="caption-blocked"')[1].split(">big/works<")[1].split("</tr>")[0]
     assert row.count("✗ fails") == 3 and "Requires-Python !=3.15,&gt;=3.11" in row and "Waiting on works to allow Python 3.15" in row
     assert page_mod.numbers(data)["fails"] == 4
+
+
+# --- Each project's own page and card (python-3.15/p/OWNER/NAME/, #321) ---
+
+FIXED = [ROOT / "data" / n for n in ("upstream-fixes.json", "upstream-fixes-freethreaded.json", "builds.json",
+                                     "upstream-proofs.json", "timeline.json")]  # fmt: skip
+
+
+def by_repo(data, repo):
+    return next(p for p in data["projects"] if p["repo"] == repo)
+
+
+def tags(text):
+    """The page's <meta> tags by property or name, and its canonical link."""
+    out = dict(re.findall(r'<meta (?:property|name)="([^"]+)" content="([^"]*)"', text.split("</head>")[0]))
+    out["canonical"] = re.search(r'<link rel="canonical" href="([^"]+)"', text).group(1)
+    return {k: html.unescape(v) for k, v in out.items()}
+
+
+def test_a_blocked_project_whose_blocker_has_a_newer_release_with_the_wheel():
+    data = sample()
+    p = by_repo(data, "pin/pandas")
+    card = page_mod.project_card(data, p)
+    assert card["page"] == "python-3.15/p/pin/pandas"
+    assert card["address"] == "wheelgap.github.io/tracker/python-3.15/p/pin/pandas/"
+    assert (card["eyebrow"], card["colour"], card["emphasis"]) == ("Python 3.15", "freethreaded", "pandas")
+    assert card["headline"] == "pandas can't install from wheels on Python 3.15"
+    assert card["lines"] == ["Blocked by pandas", "It has a Python 3.15 wheel in a newer release", "pip has to build it from source"]
+    assert page_mod.post_text(data, p) == (
+        "pandas can't install from wheels on Python 3.15 yet: blocked by a pin on pandas (a newer release has a Python "
+        "3.15 wheel)."
+    )
+    out = page_mod.project_page(data, p)
+    platforms = out.split('id="caption-platforms"')[1].split("</table>")[0]
+    assert platforms.count("✗ builds") == 3 and platforms.count("✓ wheels") == 3  # 3.15, and 3.13 or 3.14
+    blockers = out.split('id="caption-blockers"')[1].split("</table>")[0]
+    assert "<code>pandas</code> 2.3.3" in blockers and "pandas 3.1.2 has the wheel" in blockers
+    assert "version pins keep it out" in out
+    data["projects"][3]["resolved"] = False  # a pin conflict stopped the search: no "just pins" claim anywhere
+    assert "pin" not in page_mod.post_text(data, p) and "version pins keep it out" not in page_mod.project_page(data, p)
+
+
+def test_a_blocker_with_no_source_release_fails_outright():
+    data = sample()
+    p = by_repo(data, "onnx/user-a")
+    card = page_mod.project_card(data, p)
+    assert card["lines"] == ["Blocked by onnxruntime", "It has no source release for pip to build, so the install fails"]
+    assert page_mod.post_text(data, p) == "user-a can't install from wheels on Python 3.15 yet: blocked by onnxruntime."
+    out = page_mod.project_page(data, p)
+    assert out.split('id="caption-platforms"')[1].split("</table>")[0].count("✗ fails") == 3
+    blockers = out.split('id="caption-blockers"')[1].split("</table>")[0]
+    assert "(no source release)" in blockers and "Waiting on onnxruntime: no Python 3.15 wheel yet" in blockers
+
+
+def test_a_requires_python_that_leaves_315_out_on_the_project_page():
+    data = sample()
+    data["projects"][0]["py315"] = dict(ALL_FAIL)
+    data["projects"][0]["blockers"] = [
+        {"package": "works", "version": "1.0", "fixed_in": None, "has_sdist": None, "requires_python": "!=3.15,>=3.11",
+         "targets": ["linux-x86_64", "macos-arm64", "win-amd64"]}
+    ]  # fmt: skip
+    assert page_mod.check(data) == []
+    p = data["projects"][0]
+    assert page_mod.project_lines(data, p) == ["Blocked by works", "Its Requires-Python leaves Python 3.15 out, so pip won't install it"]
+    out = page_mod.project_page(data, p)
+    assert out.split('id="caption-platforms"')[1].split("</table>")[0].count("✗ fails") == 3
+    assert "Requires-Python !=3.15,&gt;=3.11" in out and "Waiting on works to allow Python 3.15" in out
+
+
+def test_a_project_that_installs_from_wheels():
+    data = sample()
+    p = by_repo(data, "big/works")
+    card = page_mod.project_card(data, p)
+    assert card["headline"] == "works installs from wheels on Python 3.15"
+    assert card["lines"] == ["Every dependency has a wheel on Linux, macOS and Windows"]
+    assert (card["colour"], card["emphasis"]) == ("linux_aarch64", "works")
+    assert page_mod.post_text(data, p) == "works installs from wheels on Python 3.15 on Linux, macOS and Windows."
+    out = page_mod.project_page(data, p)
+    assert 'id="caption-blockers"' not in out and "✗" not in out.split('id="caption-platforms"')[1].split("</table>")[0]
+    assert check_tables(out) == ["big/works by platform"]
+    # Counted on two platforms only: it says where, and why the third isn't counted.
+    data["projects"][0]["py315"]["win-amd64"] = None
+    assert page_mod.project_card(data, p)["headline"] == "works installs from wheels on Python 3.15 on Linux and macOS"
+    assert page_mod.project_lines(data, p) == [
+        "Every dependency has a wheel on Linux and macOS",
+        "Not counted on Windows: no wheels-only install there on Python 3.13 or 3.14 either",
+    ]
+    assert page_mod.post_text(data, p) == "works installs from wheels on Python 3.15 on Linux and macOS."
+
+
+def test_a_project_blocked_on_some_platforms_only_says_where():
+    data = sample()
+    win = by_repo(data, "win/only")
+    assert page_mod.project_headline(data, win) == "only can't install from wheels on Python 3.15 on Windows"
+    assert "(it still does on Linux x86_64 and macOS Apple silicon)" in page_mod.project_page(data, win)
+    # Not counted elsewhere (no wheels-only install there on 3.13 or 3.14 either): blocked wherever it's counted.
+    linux = by_repo(data, "linux/only")
+    assert page_mod.project_headline(data, linux) == "only can't install from wheels on Python 3.15"
+    out = page_mod.project_page(data, linux)
+    assert out.split('id="caption-platforms"')[1].split("</table>")[0].count(">–<") == 4
+    assert "A dash: not counted there" in out
+
+
+def test_more_than_three_blockers():
+    data = sample()
+    p = data["projects"][3]
+    p["blockers"] = [
+        blocker("nosrc", "1.0", has_sdist=False),
+        blocker("waits", "1.0"),
+        blocker("pinned-a", "1.0", fixed_in="2.0"),
+        blocker("pinned-b", "1.0", fixed_in="2.0"),
+        {**blocker("old", "1.0", fixed_in="3.0", has_sdist=None), "requires_python": "<3.15"},
+    ]
+    assert page_mod.check(data) == []
+    assert page_mod.project_lines(data, p) == [
+        "Blocked by nosrc, old, waits and 2 more",  # the row's order: what fails first, then what has no fix yet
+        "3 of them have a Python 3.15 wheel in a newer release",
+        "pip would have to build 3 from source; 1 has no source release; 1 leaves Python 3.15 out of its "
+        "Requires-Python, so the install fails",
+    ]
+    assert page_mod.post_text(data, p) == (
+        "pandas can't install from wheels on Python 3.15 yet: blocked by nosrc, old, waits and 2 more."
+    )
+    blockers = page_mod.project_page(data, p).split('id="caption-blockers"')[1].split("</table>")[0]
+    assert blockers.count("<tr>") == 6 and "more" not in blockers  # every one, unlike the row's four
+    for b in p["blockers"]:  # only pins in the way: the post says so, and that the newer releases have the wheel
+        b.update(fixed_in="9.0", has_sdist=True)
+        b.pop("requires_python", None)
+    assert page_mod.post_text(data, p) == (
+        "pandas can't install from wheels on Python 3.15 yet: blocked by pins on nosrc, waits, pinned-a and 2 more "
+        "(newer releases of all 5 have Python 3.15 wheels)."
+    )
+    assert page_mod.project_lines(data, p)[1:] == [
+        "All 5 have a Python 3.15 wheel in a newer release", "pip has to build all 5 from source"
+    ]
+
+
+def test_project_pages_escape_everything_from_the_data():
+    data = sample()
+    p = data["projects"][3]
+    p["name"] = '<img src=x onerror="alert(1)">'
+    p["install"] = "<script>alert(1)</script>"
+    p["blockers"][0]["note"] = "<b>note</b>"
+    assert page_mod.check(data) == []
+    out = page_mod.project_page(data, p)
+    assert "<img src=x" not in out and "<script>alert" not in out and "<b>note" not in out
+    assert "&lt;img src=x onerror=&quot;alert(1)&quot;&gt; can&#x27;t install" in out
+    share = re.search(r'<a class="share-link" href="([^"]+)">Post on X</a>', out).group(1)
+    assert "<" not in share and '"' not in share and "%3Cimg%20src%3Dx" in share  # in the link, percent-encoded
+
+
+@pytest.mark.parametrize("repo", ["../etc", "a/..", "./b", "a/.", "a/b/c", "a/b c", "a\\b/c", "a/b?x", ""])
+def test_the_repo_pattern_refuses_names_that_arent_a_safe_folder(repo):
+    data = sample()
+    data["projects"][0]["repo"] = repo
+    assert "projects[0].repo isn't OWNER/NAME" in page_mod.check(data)
+    assert not page_mod.safe_repo(repo)
+
+
+def test_a_project_listed_twice_in_another_case_is_refused():
+    data = sample()
+    data["projects"].append({**copy.deepcopy(data["projects"][0]), "repo": "BIG/Works"})
+    assert "a project is listed twice" in page_mod.check(data)
+
+
+def test_the_main_tables_link_each_projects_page():
+    out = page_mod.page(sample())
+    blocked = out.split('id="caption-blocked"')[1].split("</table>")[0]
+    assert '<a href="p/pin/pandas/">pin/pandas</a>' in blocked
+    assert f'href="https://github.com/pin/pandas/tree/{SHA}"' in blocked  # the commit checked, still linked
+    packages = out.split('id="caption-packages"')[1].split("</table>")[0]
+    assert '<a href="p/onnx/user-a/">onnx/user-a</a>, <a href="p/onnx/user-b/">onnx/user-b</a>' in packages
+    working = out.split('id="caption-working"')[1].split("</table>")[0]
+    assert '<a href="p/big/works/">big/works</a>' in working
+    assert len(set(re.findall(r'href="p/([^"]+)/"', out))) == len(sample()["projects"])
+
+
+def test_the_project_page_links_the_checker_for_it_and_the_full_page():
+    data = sample()
+    out = page_mod.project_page(data, by_repo(data, "pin/pandas"))
+    box = re.search(r'<aside class="check-box" aria-label="Check this project">(.*?)</aside>', out).group(1)
+    assert '<a href="../../../../check/?repo=pin/pandas&amp;py=3.15">' in box
+    assert '<a href="../../../../check/?py=3.15">Check your own repo</a>' in box
+    # The checker reads repo= and py= (check-logic.mjs fromQuery()), and knows 3.15.
+    logic = (ROOT / "site/check/check-logic.mjs").read_text(encoding="utf-8")
+    assert 'const repoText = q.get("repo");' in logic and 'list("py",' in logic
+    assert "3.15" in json.loads(re.search(r"^export const PYTHONS = (\[.*?\]);", logic, re.M).group(1))
+    assert '<a href="../../../">All 6 projects on Python 3.15</a>' in out
+    assert '<p class="meta"><a href="../../../">Popular Python projects on Python 3.15</a></p>' in out
+    assert '<a href="../../../#method">' in out
+    x = re.search(r'<a class="share-link" href="([^"]+)">Post on X</a>', out).group(1)
+    assert x.startswith("https://x.com/intent/post?text=pandas%20can%27t%20install") and x.endswith(
+        "&amp;url=https%3A%2F%2Fwheelgap.github.io%2Ftracker%2Fpython-3.15%2Fp%2Fpin%2Fpandas%2F"
+    )
+    bsky = re.search(r'<a class="share-link" href="([^"]+)">Post on Bluesky</a>', out).group(1)
+    assert bsky.startswith("https://bsky.app/intent/compose?text=pandas%20can%27t")
+    assert bsky.endswith("%20https%3A%2F%2Fwheelgap.github.io%2Ftracker%2Fpython-3.15%2Fp%2Fpin%2Fpandas%2F")
+    assert "<script" not in out  # the site's CSP allows none: the share links are plain links
+
+
+def test_build_writes_every_project_page_with_its_tags_and_sitemap_entry(tmp_path):
+    path = tmp_path / "data.json"
+    path.write_text(json.dumps(sample()), encoding="utf-8")
+    site = tmp_path / "site"
+    page_mod.build(path, site)
+    page_mod.build(path, site)  # twice: each entry still once
+    sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
+    for p in sample()["projects"]:
+        url = f"{page_mod.URL}p/{p['repo']}/"
+        assert sitemap.count(f"<loc>{url}</loc>") == 1
+        out = (site / "python-3.15" / "p" / p["repo"] / "index.html").read_text(encoding="utf-8")
+        found, card = tags(out), page_mod.project_card(sample(), p)
+        assert found["canonical"] == found["og:url"] == url
+        assert found["og:title"] == card["headline"] and f"<title>{html.escape(card['headline'])}</title>" in out
+        assert found["og:description"] == found["description"]
+        assert found["og:image"] == f"{page_mod.BASE}og.png"  # no card installed: the site's own
+        assert found["twitter:card"] == "summary_large_image" and "twitter:image" not in found
+        assert f'content="{html.escape(page_mod.build_pages.CSP, quote=True)}"' in out
+    assert sitemap.count("<loc>") == 1 + 1 + len(sample()["projects"])  # the site, the page and each project
+
+
+def test_share_cards_makes_a_card_for_each_project_from_the_same_data(tmp_path):
+    data = page_mod.load(DATA)
+    found = share_cards.cards(*FIXED, DATA)
+    projects = {k: v for k, v in found.items() if k.startswith("python-3.15/p/")}
+    assert len(projects) == len(data["projects"]) == 115
+    assert found["python-3.15/p/ray-project/ray"] == page_mod.project_card(data, by_repo(data, "ray-project/ray"))
+    ray = found["python-3.15/p/ray-project/ray"]
+    assert ray["headline"] == "Ray can't install from wheels on Python 3.15" and ray["emphasis"] == "Ray"
+    assert ray["lines"] == ["Blocked by ray", "It has no source release for pip to build, so the install fails"]
+    ready = found["python-3.15/p/pydantic/pydantic"]
+    assert ready["headline"] == "pydantic installs from wheels on Python 3.15" and ready["colour"] == "linux_aarch64"
+    # One that only needs newer pins says so in its post, and nowhere claims more blockers than the data has.
+    timesfm = by_repo(data, "google-research/timesfm")
+    assert page_mod.post_text(data, timesfm).endswith("blocked by pins on numpy and PyYAML (newer releases of both have Python 3.15 wheels).")
+    for p in data["projects"]:
+        card = found[f"python-3.15/p/{p['repo']}"]
+        assert card == json.loads(json.dumps(card))
+        assert ("pins on" in page_mod.post_text(data, p) or "a pin on" in page_mod.post_text(data, p)) == (
+            bool(p["blockers"]) and page_mod.pins_only(p)
+        )
+        if p["blockers"]:
+            shown = card["lines"][0].removeprefix("Blocked by ")
+            more = re.search(r" and (\d+) more$", shown)
+            assert (len(page_mod._order(p)) - 3 if len(p["blockers"]) > 3 else 0) == (int(more.group(1)) if more else 0)
+    bad = tmp_path / "bad.json"
+    bad.write_text("{}", encoding="utf-8")
+    assert [k for k in share_cards.cards(*FIXED, bad) if k.startswith("python-3.15")] == ["python-3.15"]
+
+
+def test_install_puts_each_projects_card_beside_its_page(tmp_path):
+    path = tmp_path / "data.json"
+    path.write_text(json.dumps(sample()), encoding="utf-8")
+    drawn, site = tmp_path / "cards", tmp_path / "site"
+    found = {k: v for k, v in share_cards.cards(*FIXED, path).items() if k.startswith("python-3.15")}
+    png = (ROOT / "site" / "og.png").read_bytes()
+    assert share_cards.png_size(png) == (1280, 640)
+    for page, card in found.items():
+        (drawn / page).mkdir(parents=True)
+        (drawn / page / "og.png").write_bytes(png)
+        (drawn / page / "card.json").write_text(json.dumps(card), encoding="utf-8")
+    assert share_cards.install(drawn, site, found) == list(found)
+    page_mod.build(path, site)
+    for p in sample()["projects"]:
+        folder = site / "python-3.15" / "p" / p["repo"]
+        assert (folder / "og.png").read_bytes() == png
+        found_tags, card = tags((folder / "index.html").read_text(encoding="utf-8")), found[f"python-3.15/p/{p['repo']}"]
+        assert found_tags["og:image"] == found_tags["twitter:image"] == f"{page_mod.URL}p/{p['repo']}/og.png" == card["image"]
+        assert found_tags["og:image:alt"] == found_tags["twitter:image:alt"] == card["alt"]
+
+
+def test_install_never_writes_outside_the_site(tmp_path, capsys):
+    card = page_mod.project_card(sample(), sample()["projects"][0])
+    for page in ("python-3.15/p/../../../x", "/abs", "a//b"):
+        assert share_cards.install(tmp_path / "cards", tmp_path / "site", {page: card}) == []
+    assert capsys.readouterr().out.count("isn't a page's folder") == 3

@@ -1,5 +1,6 @@
-"""Link preview cards (og:image, 1280x640 PNG) for the Windows on ARM, free-threaded and Platform history pages, from
-the same data and the same functions as the pages (each page module's card()), so a card's numbers are the page's.
+"""Link preview cards (og:image, 1280x640 PNG) for the Windows on ARM, free-threaded, Platform history and Python 3.15
+pages, and for each project's page under python-3.15/p/, from the same data and the same functions as the pages (each
+page module's card(), and build_python315_page.project_card()), so a card's numbers are the page's.
 
     # The publish workflow's cards job: draw each card. Needs Pillow and the DejaVu fonts (the runner's
     # fonts-dejavu-core, or --fonts DIR with DejaVuSans.ttf, DejaVuSans-Bold.ttf, DejaVuSansMono.ttf and
@@ -12,7 +13,8 @@ the same data and the same functions as the pages (each page module's card()), s
 
 FIXES and FT_FIXES are data/upstream-fixes.json and data/upstream-fixes-freethreaded.json, BUILDS data/builds.json,
 PROOFS data/upstream-proofs.json and TIMELINE data/timeline.json; PYTHON315, if given, is
-data/python-3.15-projects.json, for the Python 3.15 projects page's card (build_python315_page.py). Each page links its own card only if its og.png is
+data/python-3.15-projects.json, for the Python 3.15 projects page's card and one for each project's page
+(build_python315_page.py). Each page links its own card only if its og.png is
 in the site (build_windows_arm.py, build_free_threaded.py --timeline, build_platform_history.py); a card that wasn't
 drawn or installed warns, and that page keeps the site's og.png. The draw step runs third-party code (Pillow), so it
 is a job of its own with a read-only token, and install trusts nothing it uploaded beyond a PNG it checks.
@@ -76,6 +78,13 @@ def cards(
     }
     if python315 is not None:  # the Python 3.15 projects page (build_python315_page.py), when its data is given
         makers["python-3.15"] = lambda: build_python315_page.card(build_python315_page.load(python315))
+        try:
+            data = build_python315_page.load(python315)
+        except SystemExit:  # the page's own card above says why; without the page there are no project pages
+            data = {"projects": []}
+        for project in data["projects"]:  # each project's page, python-3.15/p/OWNER/NAME
+            page = build_python315_page.project_url(project).removeprefix(build_python315_page.BASE).strip("/")
+            makers[page] = lambda p=project: build_python315_page.project_card(data, p)
     out: dict[str, dict | str] = {}
     for page, make in makers.items():
         try:
@@ -133,6 +142,9 @@ def install(drawn: Path, site: Path, found: dict[str, dict | str]) -> list[str]:
     """Copy each checked card into the site as <site>/<page>/og.png; warn about the rest. The pages installed."""
     done = []
     for page, card in found.items():
+        if not page or {"", ".", ".."} & set(page.split("/")):  # never outside the site (the pages' check() refuses these)
+            print(f"::warning::share_cards: not using a card for {page!r}, which isn't a page's folder")
+            continue
         if isinstance(card, str):
             print(f"::warning::share_cards: no link preview card for {page} ({card}), so it uses the site's og.png")
             continue
@@ -173,6 +185,7 @@ class Canvas:
         self.fonts = fonts
         self._cache: dict[tuple[str, int], object] = {}
         self.drawn: list[str] = []
+        self.boxes: list[tuple[float, float, float, float]] = []  # each text's (left, top, right, bottom), for the tests
 
     def font(self, kind: str, size: int):
         if (kind, size) not in self._cache:
@@ -185,6 +198,8 @@ class Canvas:
     def text(self, x: float, y: float, text: str, kind: str, size: int, colour: str, anchor: str = "la") -> None:
         self.draw.text((x * SCALE, y * SCALE), text, font=self.font(kind, size), fill=colour, anchor=anchor)
         self.drawn.append(text)
+        box = self.draw.textbbox((x * SCALE, y * SCALE), text, font=self.font(kind, size), anchor=anchor)
+        self.boxes.append(tuple(v / SCALE for v in box))
 
     def rect(self, box: tuple[float, float, float, float], colour: str) -> None:
         self.draw.rectangle([v * SCALE for v in box], fill=colour)
@@ -223,10 +238,20 @@ class Canvas:
         return self.image.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
 
 
+def clip(canvas: Canvas, text: str, kind: str, size: int, width: float) -> str:
+    """text, or as much of it as fits in width followed by an ellipsis."""
+    if canvas.width(text, kind, size) <= width:
+        return text
+    while text and canvas.width(f"{text}…", kind, size) > width:
+        text = text[:-1]
+    return f"{text}…"
+
+
 def wrap(canvas: Canvas, text: str, kind: str, size: int, width: float) -> list[str]:
-    """text in lines no wider than width (a word wider than that gets a line of its own)."""
+    """text in lines no wider than width (a word wider than that gets a line of its own, cut short with an ellipsis)."""
     lines: list[str] = []
     for word in text.split():
+        word = clip(canvas, word, kind, size, width)
         if lines and canvas.width(f"{lines[-1]} {word}", kind, size) <= width:
             lines[-1] += f" {word}"
         else:
@@ -252,18 +277,43 @@ def _frame(canvas: Canvas, card: dict) -> None:
     canvas.logo(MARGIN, 34, 44)
     canvas.text(MARGIN + 56, 56, "wheel", "mono-bold", 30, NAVY, anchor="lm")
     canvas.text(MARGIN + 56 + canvas.width("wheel", "mono-bold", 30), 56, "gap", "mono-bold", 30, AMBER, anchor="lm")
-    canvas.text(MARGIN, HEIGHT - BAR - 34, card["address"], "mono", 24, COLOURS["muted"], anchor="ls")
+    # A long project page's address (no spaces to wrap at) is drawn smaller to stay inside the margins.
+    size = next((s for s in (24, 22, 20) if canvas.width(card["address"], "mono", s) <= WIDTH - 2 * MARGIN), 18)
+    address = clip(canvas, card["address"], "mono", size, WIDTH - 2 * MARGIN)
+    canvas.text(MARGIN, HEIGHT - BAR - 34, address, "mono", size, COLOURS["muted"], anchor="ls")
     canvas.rect((0, HEIGHT - BAR, WIDTH, HEIGHT), NAVY)
+
+
+HEADLINE_SIZES = (68, 64, 60, 56, 52, 48)
+LINE_SIZES = (32, 30, 28, 26, 24)
+ROOM = HEIGHT - BAR - 96 - 118  # between the wordmark and the address
+
+
+def _text_layout(canvas: Canvas, card: dict) -> tuple[int, list[str], int, list[str], int]:
+    """The headline's size and lines, the lines' size and wrapped lines, and the height of it all: the largest headline
+    in at most 3 lines, with the lines at 32, or the first smaller pair that fits between the wordmark and the address
+    (the lines shrink first; a project's long name or blocker list needs it)."""
+    width = WIDTH - 2 * MARGIN
+    fallback = None
+    for size in HEADLINE_SIZES:
+        heads = wrap(canvas, card["headline"], "bold", size, width)
+        if len(heads) > 3 and size != HEADLINE_SIZES[-1]:
+            continue
+        for sub in LINE_SIZES:
+            subs = [line for text in card["lines"] for line in wrap(canvas, text, "regular", sub, width)]
+            total = 30 + 26 + round(size * 1.16) * len(heads) + (28 + round(sub * 1.44) * len(subs) if subs else 0)
+            fallback = (size, heads, sub, subs, total)
+            if total <= ROOM:
+                return fallback
+    return fallback
 
 
 def _text_card(canvas: Canvas, card: dict) -> None:
     colour = COLOURS[card["colour"]]
-    width = WIDTH - 2 * MARGIN
-    size, lines = fit(canvas, card["headline"], "bold", (68, 64, 60, 56, 52, 48), width, 3)
-    subs = [(32, line) for text in card["lines"] for line in wrap(canvas, text, "regular", 32, width)]
-    eyebrow_h, head_lh, sub_lh = 30 + 26, round(size * 1.16), 46
-    total = eyebrow_h + head_lh * len(lines) + (28 + sub_lh * len(subs) if subs else 0)
-    y = 118 + max(0, (HEIGHT - BAR - 96 - 118 - total) // 2)
+    size, lines, sub_size, sub_lines, total = _text_layout(canvas, card)
+    subs = [(sub_size, line) for line in sub_lines]
+    eyebrow_h, head_lh, sub_lh = 30 + 26, round(size * 1.16), round(sub_size * 1.44)
+    y = 118 + max(0, (ROOM - total) // 2)
     canvas.text(MARGIN, y, card["eyebrow"].upper(), "mono-bold", 30, colour)
     y += eyebrow_h
     emphasis = len(card["emphasis"].split()) if card["headline"].startswith(card["emphasis"]) else 0
