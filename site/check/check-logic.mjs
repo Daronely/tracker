@@ -1118,9 +1118,10 @@ function osFamilies(platforms) {
 }
 
 // The post for a card, ending " Check yours:" (the link follows it). It names the OS families checked, which the
-// blocked card leaves to the page and the post. With the link after it, at most `limit`
-// characters: the blockers named are cut first (3, then 2, then 1, then only how many there are).
-export function postText(card, url, limit = 280) {
+// blocked card leaves to the page and the post. At most `room` long, as `length` counts (code points by default): the
+// blockers named are cut first (3, then 2, then 1, then only how many there are).
+const codePoints = (text) => [...text].length;
+export function postText(card, room, length = codePoints) {
   const tail = " Check yours:";
   if (card.kind === "ready") {
     return `${card.repo} installs from wheels on Python ${card.python} on ${andList(osFamilies(card.platforms))}.${tail}`;
@@ -1135,9 +1136,28 @@ export function postText(card, url, limit = 280) {
   };
   for (let most = CARD_NAMES; most > 0; most--) {
     const text = say(most);
-    if (`${text} ${url}`.length <= limit) return text;
+    if (length(text) <= room) return text;
   }
   return say(0);
+}
+
+// X's and Bluesky's limits. X counts any link as 23 characters and takes it in its own `url` parameter (it adds a space
+// before it); it counts a character as 1 in its Latin and punctuation ranges and as 2 elsewhere (twitter-text's
+// weighting). Bluesky counts graphemes (code points here, close enough for this text) and takes the link in the text.
+export const X_LIMIT = 280;
+export const X_LINK = 23;
+export const BLUESKY_LIMIT = 300;
+const X_LIGHT = [[0x0, 0x10ff], [0x2000, 0x200d], [0x2010, 0x201f], [0x2032, 0x2037]];
+export function xLength(text) {
+  return [...text].reduce((n, c) => n + (X_LIGHT.some(([lo, hi]) => c.codePointAt(0) >= lo && c.codePointAt(0) <= hi) ? 1 : 2), 0);
+}
+
+// Each site's post text, naming as many blockers as its own limit leaves room for beside the link.
+export function postTexts(card, url) {
+  return {
+    x: postText(card, X_LIMIT - 1 - X_LINK, xLength),
+    bluesky: postText(card, BLUESKY_LIMIT - 1 - codePoints(url)),
+  };
 }
 
 // The link a post carries: this result's check, run again on the same file, Pythons and platforms.
@@ -1147,12 +1167,12 @@ export function shareUrl(repo, result) {
   return `${CHECK_URL}?${toQuery({ repo, lockfile: result.lockfile, pythons, platforms })}`;
 }
 
-// "Post on X" and "Post on Bluesky": X takes the link on its own, Bluesky after the text.
-export function postLinks(text, url) {
+// "Post on X" and "Post on Bluesky", from postTexts(): X takes the link on its own, Bluesky after the text.
+export function postLinks(texts, url) {
   const enc = encodeURIComponent;
   return {
-    x: `https://x.com/intent/post?text=${enc(text)}&url=${enc(url)}`,
-    bluesky: `https://bsky.app/intent/compose?text=${enc(`${text} ${url}`)}`,
+    x: `https://x.com/intent/post?text=${enc(texts.x)}&url=${enc(url)}`,
+    bluesky: `https://bsky.app/intent/compose?text=${enc(`${texts.bluesky} ${url}`)}`,
   };
 }
 

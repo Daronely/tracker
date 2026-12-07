@@ -8,7 +8,7 @@ import {
   fixLinks, validIssuesUrl, nextSection, workflowYaml,
 } from "../../site/check/check-logic.mjs";
 import {
-  NEWEST_PYTHON, CARD, CARD_COLOURS, CARD_SUB_SIZE, NAVY, AMBER, CARD_ADDRESS, CHECK_URL, pythonCard, cardAlt, postText, shareUrl, postLinks, cardFilename,
+  NEWEST_PYTHON, CARD, CARD_COLOURS, CARD_SUB_SIZE, NAVY, AMBER, CARD_ADDRESS, CHECK_URL, pythonCard, cardAlt, postText, postTexts, xLength, shareUrl, postLinks, cardFilename,
   cardLayout,
 } from "../../site/check/check-logic.mjs";
 import fs from "node:fs";
@@ -1526,8 +1526,7 @@ test("unknowns only, a lock without 3.15, or packages that weren't checked give 
   assert.equal(pythonCard(cardResult({ skipped: ["secret"], skipped_kinds: [] }), "o/r").kind, "ready");
 });
 
-test("the post names the blockers, says only what's known, and stays under 280 characters with its link", () => {
-  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&lock=uv.lock&py=3.14,3.15&t=linux-x86_64";
+test("the post names the blockers and says only what's known", () => {
   const rows = [
     ["bbb", "3.0", on(THREE, "source")],
     ["numpy", "2.0", on(["linux-x86_64", "win-amd64"], "source")],
@@ -1537,38 +1536,80 @@ test("the post names the blockers, says only what's known, and stays under 280 c
   const none = (rs) => Object.fromEntries(rs.map(([n, v]) => [`${n}==${v}`, { found: {}, loses: [] }]));
   const card = pythonCard(cardResult({ rows }), "o/r");
   // Before the fixes are in (or where a package wasn't looked up), "no 3.15 wheel" isn't known: "in the way".
-  assert.equal(postText(card, url), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): bbb, numpy, aaa and 1 more are in the way. Check yours:");
+  assert.equal(postText(card, 280), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): bbb, numpy, aaa and 1 more are in the way. Check yours:");
   // Blocked on only some targets: it has a 3.15 wheel elsewhere, so still "in the way".
   assert.equal(pythonCard(cardResult({ rows }), "o/r", none(rows)).noWheel, false);
   const all = rows.map(([n, v]) => [n, v, on(THREE, "source")]);
   const known = pythonCard(cardResult({ rows: all }), "o/r", none(all));
   assert.equal(known.noWheel, true);
-  assert.equal(postText(known, url), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): aaa, bbb, numpy and 1 more have no 3.15 wheel. Check yours:");
+  assert.equal(postText(known, 280), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): aaa, bbb, numpy and 1 more have no 3.15 wheel. Check yours:");
   const single = pythonCard(cardResult({ rows: [all[0]] }), "o/r", none(all));
-  assert.equal(postText(single, url), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): bbb has no 3.15 wheel. Check yours:");
+  assert.equal(postText(single, 280), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): bbb has no 3.15 wheel. Check yours:");
   const newer = { ...none(all), "bbb==3.0": { found: { "3.15 win-amd64": "3.1" }, loses: [] } };
-  assert.equal(postText(pythonCard(cardResult({ rows: [all[0]] }), "o/r", newer), url), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): bbb is in the way. Check yours:");
-  // Long names: fewer of them, then only how many, until the post and its link fit.
-  const longRows = ["a", "b", "c", "d"].map((c) => [c.repeat(50), "1", on(THREE, "source")]);
-  const long = pythonCard(cardResult({ rows: longRows }), "o/r");
-  const text = postText(long, url);
-  assert.ok(`${text} ${url}`.length <= 280, text);
-  assert.match(text, /^o\/r can't install from wheels on Python 3\.15 yet \(checked on Linux, macOS and Windows\): a{50} and 3 more are in the way\. Check yours:$/);
-  const huge = pythonCard(cardResult({ rows: longRows.map(([n, ...r]) => [n.repeat(2), ...r]) }), "o/r");
-  assert.equal(postText(huge, url), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): 4 dependencies are in the way. Check yours:");
-  const lone = pythonCard(cardResult({ rows: [["z".repeat(300), "1", on(THREE, "source")]] }), "o/r");
-  assert.equal(postText(lone, url), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): 1 dependency is in the way. Check yours:");
+  assert.equal(postText(pythonCard(cardResult({ rows: [all[0]] }), "o/r", newer), 280), "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): bbb is in the way. Check yours:");
+});
+
+test("X and Bluesky posts each keep as many names as their own limit allows: 3, then 2, then 1, then a count", () => {
+  const lead = "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): ";
+  const rows = (len, count = 4) => ["a", "b", "c", "d"].slice(0, count).map((c) => [c.repeat(len), "1", on(THREE, "source")]);
+  const names = (text) => text.slice(lead.length).replace(/ (is|are) in the way\. Check yours:$/, "");
+  const fitsX = (text) => xLength(text) <= 280 - 1 - 23;
+  const fitsBluesky = (text, url) => [...`${text} ${url}`].length <= 300;
+  // A long link (as a real result's is): X counts it as 23, so it keeps more names than Bluesky, which counts it all.
+  const longUrl = `https://wheelgap.github.io/tracker/check/?repo=o/r&lock=uv.lock&py=3.13,3.14,3.15&t=${"linux-x86_64,".repeat(3)}win-amd64`;
+  assert.equal(longUrl.length, 132);
+  const card = pythonCard(cardResult({ rows: rows(50) }), "o/r");
+  const long = postTexts(card, longUrl);
+  assert.equal(names(long.x), `${"a".repeat(50)}, ${"b".repeat(50)} and 2 more`);
+  assert.equal(names(long.bluesky), "4 dependencies");
+  assert.ok(fitsX(long.x) && fitsBluesky(long.bluesky, longUrl));
+  // Each is the most names that fit: one more wouldn't.
+  assert.ok(!fitsX(postText(card, 1000))); // all three names: too long for X
+  assert.ok(!fitsBluesky(`${lead}${"a".repeat(50)} and 3 more are in the way. Check yours:`, longUrl));
+  // A short link: Bluesky has 300 - 1 - 40 = 259 for the text, X 256, so both keep two of these names.
+  const shortUrl = "https://wheelgap.github.io/tracker/check/";
+  const short = postTexts(card, shortUrl.padEnd(40, "x"));
+  assert.equal(names(short.x), names(short.bluesky));
+  // Short names: all three, on both.
+  const small = postTexts(pythonCard(cardResult({ rows: rows(10) }), "o/r"), longUrl);
+  assert.equal(names(small.x), `${"a".repeat(10)}, ${"b".repeat(10)}, ${"c".repeat(10)} and 1 more`);
+  assert.equal(small.x, small.bluesky);
+  // One name, then only the count.
+  const mid = postTexts(pythonCard(cardResult({ rows: rows(120) }), "o/r"), longUrl);
+  assert.equal(names(mid.x), `${"a".repeat(120)} and 3 more`);
+  assert.equal(names(mid.bluesky), "4 dependencies");
+  const lone = postTexts(pythonCard(cardResult({ rows: [["z".repeat(300), "1", on(THREE, "source")]] }), "o/r"), longUrl);
+  assert.deepEqual([names(lone.x), names(lone.bluesky)], ["1 dependency", "1 dependency"]);
+});
+
+test("Bluesky counts code points, and X weighs characters outside its Latin ranges as 2", () => {
+  assert.equal(xLength("abc"), 3);
+  assert.equal(xLength("é—’"), 3); // U+00E9, U+2014, U+2019: weight 1
+  assert.equal(xLength("…"), 2); // U+2026 is outside X's light ranges
+  assert.equal(xLength("中😀"), 4);
+  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r";
+  // Names of 38 astral code points: 76 UTF-16 units each, 38 code points, 76 by X's weighting.
+  const astral = ["𝔞", "𝔟", "𝔠", "𝔡"].map((c) => [c.repeat(38), "1", on(THREE, "source")]);
+  const texts = postTexts(pythonCard(cardResult({ rows: astral }), "o/r"), url);
+  assert.ok([...`${texts.bluesky} ${url}`].length <= 300);
+  assert.ok(`${texts.bluesky} ${url}`.length > 300, "counted in UTF-16 units it would be over, so code points it is");
+  assert.match(texts.bluesky, /𝔠+ and 1 more/u); // three names
+  assert.ok(xLength(texts.x) <= 256);
+  assert.match(texts.x, /: 𝔞+ and 3 more/u); // one name: X weighs each as 2
 });
 
 test("a ready post names only the OS families checked", () => {
   const url = "https://wheelgap.github.io/tracker/check/?repo=o/r";
-  const post = (platforms) => postText(pythonCard(cardResult({ platforms }), "o/r"), url);
+  const post = (platforms) => postTexts(pythonCard(cardResult({ platforms }), "o/r"), url).x;
   assert.equal(post(THREE), "o/r installs from wheels on Python 3.15 on Linux, macOS and Windows. Check yours:");
   assert.equal(post(["musl-aarch64", "linux-aarch64"]), "o/r installs from wheels on Python 3.15 on Linux. Check yours:");
   assert.equal(post(["macos-x86_64", "win-arm64"]), "o/r installs from wheels on Python 3.15 on macOS and Windows. Check yours:");
   // A blocked post says where it was checked the same way (the card leaves the platforms out).
   const blocked = pythonCard(cardResult({ platforms: ["win-amd64"], rows: [["torch", "2.9", on(["win-amd64"], "source")]] }), "o/r");
-  assert.equal(postText(blocked, url), "o/r can't install from wheels on Python 3.15 yet (checked on Windows): torch is in the way. Check yours:");
+  assert.deepEqual(postTexts(blocked, url), {
+    x: "o/r can't install from wheels on Python 3.15 yet (checked on Windows): torch is in the way. Check yours:",
+    bluesky: "o/r can't install from wheels on Python 3.15 yet (checked on Windows): torch is in the way. Check yours:",
+  });
 });
 
 test("the shared link runs the same check again: repo, ref, file, Pythons and platforms", () => {
@@ -1584,14 +1625,15 @@ test("the shared link runs the same check again: repo, ref, file, Pythons and pl
 test("the post links carry the text and the link, encoded", () => {
   const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&py=3.15";
   const text = "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): a&b is in the way. Check yours:";
-  const links = postLinks(text, url);
+  const other = "o/r can't install from wheels on Python 3.15 yet (checked on Linux, macOS and Windows): 2 dependencies are in the way. Check yours:";
+  const links = postLinks({ x: text, bluesky: other }, url);
   const x = new URL(links.x);
   assert.equal(x.origin + x.pathname, "https://x.com/intent/post");
   assert.equal(x.searchParams.get("text"), text);
   assert.equal(x.searchParams.get("url"), url);
   const bsky = new URL(links.bluesky);
   assert.equal(bsky.origin + bsky.pathname, "https://bsky.app/intent/compose");
-  assert.equal(bsky.searchParams.get("text"), `${text} ${url}`);
+  assert.equal(bsky.searchParams.get("text"), `${other} ${url}`);
   assert.deepEqual([...bsky.searchParams.keys()], ["text"]);
   assert.doesNotMatch(links.x + links.bluesky, /[ +]/); // spaces as %20, never a "+" an intent might keep
   assert.equal(cardFilename({ owner: "My-Org", name: "my.repo" }, "3.15"), "wheelgap-My-Org-my.repo-python-3.15.png");

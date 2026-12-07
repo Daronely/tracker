@@ -2229,12 +2229,12 @@ function shareCardPage({ result, fixes = null, clipboard = true, canShare = null
   const URL = { createObjectURL: () => "blob:card", revokeObjectURL: () => {} };
   const page = new Function(
     "$", "state", "drawCard", "navigator", "ClipboardItem", "URL", "status", "runCheck", "sortPythons", "NEWEST_PYTHON",
-    "pythonCard", "cardAlt", "cardFilename", "postText", "postLinks", "shareUrl", "setTimeout", "cardMeasure",
+    "pythonCard", "cardAlt", "cardFilename", "postTexts", "postLinks", "shareUrl", "setTimeout", "cardMeasure",
     `let shareCard = null; let cardDownloadUrl = null;\n${canCopy}\n${render}\n${handlers.join("\n")}\nreturn renderShareCard;`,
   )(
     $, state, drawCard, navigator, ClipboardItem, URL, (text, error) => calls.push(["status", text, error]),
     () => calls.push(["runCheck", [...state.pythons]]), checkLogic.sortPythons, checkLogic.NEWEST_PYTHON, checkLogic.pythonCard,
-    checkLogic.cardAlt, checkLogic.cardFilename, checkLogic.postText, checkLogic.postLinks, checkLogic.shareUrl, () => {},
+    checkLogic.cardAlt, checkLogic.cardFilename, checkLogic.postTexts, checkLogic.postLinks, checkLogic.shareUrl, () => {},
     (text) => text.length * 18, // the canvas's measureText, stood in
   );
   return { renderShareCard: page, $, state, calls, drawn };

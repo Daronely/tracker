@@ -7,7 +7,7 @@ import {
   fixFor, rowsFor, headline, cliCommand, packageCliCommand, fixPrompt, verdictText, armVerdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, privatePyprojectReason, tileText, missedText, privateText, badgeMarkdown, fixLinks,
   notCheckedTail, targetOutsideLock, environmentsText, nextSection, workflowYaml, NESTED_DEPTH,
-  NEWEST_PYTHON, CARD, NAVY, AMBER, pythonCard, cardAlt, cardLayout, cardFilename, postText, postLinks, shareUrl,
+  NEWEST_PYTHON, CARD, NAVY, AMBER, pythonCard, cardAlt, cardLayout, cardFilename, postTexts, postLinks, shareUrl,
 } from "./check-logic.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -803,8 +803,8 @@ function renderShareCard() {
     : drawn ? `${card.checked ? `${card.checked}. ` : ""}Share it: each post links to this check, run again on the same Pythons and platforms.` : card.note;
   if (!drawn) return;
   const url = shareUrl(state.repo, r);
-  const text = postText(card, url);
-  const links = postLinks(text, url);
+  const texts = postTexts(card, url);
+  const links = postLinks(texts, url);
   $("card-x").href = links.x;
   $("card-bluesky").href = links.bluesky;
   $("card-copy").hidden = !canCopyImage();
@@ -829,7 +829,7 @@ function renderShareCard() {
     // Phones: the system share sheet, with the image itself. Only where it can take a file.
     const files = [new File([png], name, { type: "image/png" })];
     if (typeof navigator.canShare === "function" && navigator.canShare({ files })) {
-      const withText = { files, text: `${text} ${url}` };
+      const withText = { files, text: `${texts.bluesky} ${url}` }; // the link in the text, as on Bluesky
       shareCard.share = navigator.canShare(withText) ? withText : { files };
       $("card-share").hidden = false;
     }
