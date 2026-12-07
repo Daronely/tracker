@@ -7,7 +7,7 @@ import {
   fixFor, rowsFor, headline, cliCommand, packageCliCommand, fixPrompt, verdictText, armVerdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, privatePyprojectReason, tileText, missedText, privateText, badgeMarkdown, fixLinks,
   notCheckedTail, targetOutsideLock, environmentsText, nextSection, workflowYaml, NESTED_DEPTH,
-  NEWEST_PYTHON, CARD, NAVY, AMBER, pythonCard, cardAlt, cardLayout, cardFilename, postTexts, postLinks, shareUrl,
+  NEWEST_PYTHON, CARD, NAVY, AMBER, pythonCard, cardAlt, cardLayout, cardFilename, postTexts, postLinks, shareUrls, directOnly,
 } from "./check-logic.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -508,8 +508,7 @@ function renderVerdict() {
   if (skipped.length) {
     alerts.push(el("p", { class: "alert", text: `Not checked, since they aren't from PyPI (the project itself, or path, Git and workspace packages): ${some(skipped)}.` }));
   }
-  const base = r.lockfile.split("/").pop();
-  if (!privateReason && r.looked_up && (base === "pyproject.toml" || base.startsWith("requirements"))) {
+  if (!privateReason && directOnly(r)) {
     alerts.push(el("p", { class: "alert", text: `${r.lockfile} is checked for its direct requirements, as uvx wheelgap ${r.lockfile} does; uvx wheelgap --deps ${r.lockfile} on the command line checks the whole dependency tree.` }));
   }
   $("alerts").replaceChildren(...alerts);
@@ -808,13 +807,14 @@ function renderShareCard() {
     ? `This check didn't include Python ${card.python}. Add it to see whether ${repoName} installs from wheels there, and get a card to share.`
     : drawn ? `${card.checked ? `${card.checked}. ` : ""}Share it: each post links to this check, run again on the same Pythons and platforms.` : card.note;
   if (!drawn) return;
-  const url = shareUrl(state.repo, r);
-  const texts = postTexts(card, url);
-  const links = postLinks(texts, url);
+  // As the badge's link: lock= only when the file isn't the one a visit with the repo alone would check.
+  const defaultLock = state.plan ? autoPick(state.plan.lockfiles.filter((l) => !l.added), null, state.pickContext ?? {}).lock?.path ?? null : null;
+  const posts = postTexts(card, shareUrls(state.repo, r, defaultLock));
+  const links = postLinks(posts);
   $("card-x").href = links.x;
   $("card-bluesky").href = links.bluesky;
   $("card-copy").hidden = !canCopyImage();
-  const key = JSON.stringify([card, url]);
+  const key = JSON.stringify([card, posts]);
   if (shareCard?.key === key) return;
   const canvas = drawCard(card);
   $("py-card-img").src = canvas.toDataURL("image/png"); // the page's CSP allows data: images, not blob: ones
@@ -835,7 +835,7 @@ function renderShareCard() {
     // Phones: the system share sheet, with the image itself. Only where it can take a file.
     const files = [new File([png], name, { type: "image/png" })];
     if (typeof navigator.canShare === "function" && navigator.canShare({ files })) {
-      const withText = { files, text: `${texts.bluesky} ${url}` }; // the link in the text, as on Bluesky
+      const withText = { files, text: `${posts.bluesky.text} ${posts.bluesky.url}` }; // the link in the text, as on Bluesky
       shareCard.share = navigator.canShare(withText) ? withText : { files };
       $("card-share").hidden = false;
     }
@@ -851,6 +851,7 @@ $("card-copy").onclick = async (e) => {
     const old = button.textContent;
     button.textContent = "Image copied";
     button.classList.add("done");
+    status("Card image copied."); // said in the live status too: a screen reader doesn't read the button's new text
     setTimeout(() => { button.textContent = old; button.classList.remove("done"); }, 1800);
   } catch {
     status("Couldn't copy the image: your browser blocked the clipboard. Download it instead.", true);

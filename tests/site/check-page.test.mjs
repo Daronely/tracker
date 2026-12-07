@@ -926,14 +926,14 @@ test("a clean verdict offers the README badge in the verdict card and hides it f
     };
     const fns = new Function(
       "$", "state", "el", "headline", "verdictText", "nextSection", "nextSteps", "sortPythons", "missedText", "cliCommand", "badgeMarkdown",
-      "pickLockfile", "autoPick", "privatePyprojectReason", "privateText", "shareText", "copy", "location", "targetOutsideLock", "environmentsText", "workflowYaml", "wheelgapVersion",
+      "pickLockfile", "autoPick", "privatePyprojectReason", "privateText", "shareText", "copy", "location", "targetOutsideLock", "environmentsText", "workflowYaml", "wheelgapVersion", "directOnly",
       `${nc[0]}\n${rv[0]}\n${rn[0]}\n${countedSrc[0]}\n${shareSrc[0]}\nreturn { renderVerdict, renderNext };`,
     )(
       element, state, () => ({}), checkLogic.headline, checkLogic.verdictText, checkLogic.nextSection, checkLogic.nextSteps, checkLogic.sortPythons,
       checkLogic.missedText, checkLogic.cliCommand, checkLogic.badgeMarkdown, checkLogic.pickLockfile, checkLogic.autoPick,
       checkLogic.privatePyprojectReason, checkLogic.privateText, checkLogic.shareText,
       (button, text) => { button.copiedText = text; }, { href: "https://wheelgap.github.io/tracker/check/?repo=o/r" },
-      checkLogic.targetOutsideLock, checkLogic.environmentsText, checkLogic.workflowYaml, "9.8.7",
+      checkLogic.targetOutsideLock, checkLogic.environmentsText, checkLogic.workflowYaml, "9.8.7", checkLogic.directOnly,
     );
     fns.renderVerdict();
     fns.renderNext();
@@ -1334,11 +1334,11 @@ test("a platform page's preset adds its targets to the repo's own, and a result 
     },
   };
   new Function(
-    "$", "state", "el", "headline", "verdictText", "armVerdictText", "environmentsText", "nextSteps", "sortPythons", "missedText", "privatePyprojectReason", "privateText", "cliCommand",
+    "$", "state", "el", "headline", "verdictText", "armVerdictText", "environmentsText", "nextSteps", "sortPythons", "missedText", "privatePyprojectReason", "privateText", "cliCommand", "directOnly",
     `${ncMatch[0]}\n${rvMatch[0]}\nrenderVerdict();`,
   )(
     elStub, armState, () => ({}), checkLogic.headline, checkLogic.verdictText, checkLogic.armVerdictText, checkLogic.environmentsText, checkLogic.nextSteps,
-    checkLogic.sortPythons, checkLogic.missedText, checkLogic.privatePyprojectReason, checkLogic.privateText, checkLogic.cliCommand,
+    checkLogic.sortPythons, checkLogic.missedText, checkLogic.privatePyprojectReason, checkLogic.privateText, checkLogic.cliCommand, checkLogic.directOnly,
   );
   assert.equal(elStub("verdict").textContent, "4 of 6 packages install on ARM as-is; these 2 would build from source or fail");
 });
@@ -1926,11 +1926,11 @@ test("renderVerdict alerts on public extra indexes and avoids --index-url advice
     };
     const renderVerdict = new Function(
       "$", "state", "el", "headline", "verdictText", "nextSteps", "sortPythons", "missedText", "privatePyprojectReason",
-      "privateText", "cliCommand", "runCheck", "environmentsText", `${nc[0]}\n${rv[0]}; return renderVerdict;`,
+      "privateText", "cliCommand", "runCheck", "environmentsText", "directOnly", `${nc[0]}\n${rv[0]}; return renderVerdict;`,
     )(
       element, state, el, checkLogic.headline, checkLogic.verdictText, checkLogic.nextSteps,
       checkLogic.sortPythons, checkLogic.missedText, checkLogic.privatePyprojectReason, checkLogic.privateText,
-      checkLogic.cliCommand, () => {}, checkLogic.environmentsText,
+      checkLogic.cliCommand, () => {}, checkLogic.environmentsText, checkLogic.directOnly,
     );
     renderVerdict();
     return element("alerts").children.map((c) => c.attrs.text);
@@ -2214,13 +2214,16 @@ test("the share card's section sits right under the verdict, with named buttons 
   assert.ok(out.indexOf('id="py-card"') < out.indexOf('aria-labelledby="setup-title"'), "before the targets");
   assert.match(section[1], /<h2 id="py-card-title">[^<]+<\/h2>/);
   assert.match(section[1], /<img class="py-card-img" id="py-card-img" alt="" width="1280" height="640">/);
-  const names = Object.fromEntries([...section[1].matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"[^>]*>([^<]+)<\/(?:button|a)>/g)].map((m) => [m[1], m[2]]));
+  // Each control's accessible name: its text, with any visually hidden part.
+  const names = Object.fromEntries([...section[1].matchAll(/<(button|a)\b[^>]*\bid="([^"]+)"[^>]*>(.*?)<\/\1>/g)].map((m) => [m[2], m[3].replace(/<[^>]+>/g, "")]));
   assert.deepEqual(Object.keys(names).sort(), ["card-bluesky", "card-check", "card-copy", "card-download", "card-share", "card-x"]);
   assert.equal(names["card-copy"], "Copy image");
   assert.equal(names["card-download"], "Download image");
   assert.equal(names["card-share"], "Share…");
-  assert.equal(names["card-x"], "Post on X");
-  assert.equal(names["card-bluesky"], "Post on Bluesky");
+  // The two links open in a new tab, and say so to a screen reader.
+  assert.equal(names["card-x"], "Post on X (opens in a new tab)");
+  assert.equal(names["card-bluesky"], "Post on Bluesky (opens in a new tab)");
+  assert.match(section[1], /Post on X<span class="visually-hidden"> \(opens in a new tab\)<\/span><\/a>/);
   for (const m of section[1].matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) assert.match(m[0], /rel="noopener"/);
   // Still only the one module script: no inline script, no external one.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), ['<script type="module" src="check.mjs">']);
@@ -2228,7 +2231,7 @@ test("the share card's section sits right under the verdict, with named buttons 
   assert.match(html, /img-src 'self' data:;/);
 });
 
-function shareCardPage({ result, fixes = null, clipboard = true, canShare = null, pythons = ["3.14", "3.15"] } = {}) {
+function shareCardPage({ result, fixes = null, clipboard = true, canShare = null, pythons = ["3.14", "3.15"], lockfiles = [{ path: "uv.lock" }] } = {}) {
   const source = read("check.mjs");
   const render = source.match(/^function renderShareCard\(\) \{.*?^}$/ms)[0];
   const canCopy = source.match(/^const canCopyImage = [\s\S]*?\);$/m)[0];
@@ -2244,7 +2247,7 @@ function shareCardPage({ result, fixes = null, clipboard = true, canShare = null
     return made.get(id);
   };
   const calls = [];
-  const state = { repo: { owner: "o", name: "r", ref: null }, result, fixes, pythons, platforms: ["linux-x86_64"] };
+  const state = { repo: { owner: "o", name: "r", ref: null }, result, fixes, pythons, platforms: ["linux-x86_64"], plan: { lockfiles }, pickContext: {} };
   const drawn = [];
   const drawCard = (card) => {
     drawn.push(card);
@@ -2258,13 +2261,14 @@ function shareCardPage({ result, fixes = null, clipboard = true, canShare = null
   const URL = { createObjectURL: () => "blob:card", revokeObjectURL: () => {} };
   const page = new Function(
     "$", "state", "drawCard", "navigator", "ClipboardItem", "URL", "status", "runCheck", "sortPythons", "NEWEST_PYTHON",
-    "pythonCard", "cardAlt", "cardFilename", "postTexts", "postLinks", "shareUrl", "setTimeout", "cardMeasure",
+    "pythonCard", "cardAlt", "cardFilename", "postTexts", "postLinks", "shareUrls", "setTimeout", "cardMeasure", "autoPick",
     `let shareCard = null; let cardDownloadUrl = null;\n${canCopy}\n${render}\n${handlers.join("\n")}\nreturn renderShareCard;`,
   )(
     $, state, drawCard, navigator, ClipboardItem, URL, (text, error) => calls.push(["status", text, error]),
     () => calls.push(["runCheck", [...state.pythons]]), checkLogic.sortPythons, checkLogic.NEWEST_PYTHON, checkLogic.pythonCard,
-    checkLogic.cardAlt, checkLogic.cardFilename, checkLogic.postTexts, checkLogic.postLinks, checkLogic.shareUrl, () => {},
+    checkLogic.cardAlt, checkLogic.cardFilename, checkLogic.postTexts, checkLogic.postLinks, checkLogic.shareUrls, () => {},
     (text) => text.length * 18, // the canvas's measureText, stood in
+    checkLogic.autoPick,
   );
   return { renderShareCard: page, $, state, calls, drawn };
 }
@@ -2289,12 +2293,14 @@ test("a blocked result draws its card, says it in the alt text, and fills the po
   assert.equal(drawn[0].kind, "blocked");
   assert.equal($("py-card-img").src, "data:image/png;base64,AAAA");
   assert.equal($("py-card-img").alt, checkLogic.cardAlt(drawn[0]));
-  assert.equal($("py-card-img").alt, "Python 3.15. o/r can't install from wheels on Python 3.15. Blocked by numpy. wheelgap.github.io/tracker/check.");
-  // The platforms are on the page, beside the card, and in the post.
+  // It installs from wheels on Linux: the headline says where it can't.
+  assert.equal($("py-card-img").alt, "Python 3.15. o/r can't install from wheels on Python 3.15 on Windows x64. Blocked by numpy. wheelgap.github.io/tracker/check.");
+  // The platforms checked are on the page, beside the card.
   assert.match($("py-card-note").textContent, /^Checked on Linux x86_64 and Windows x64\. Share it: /);
-  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&lock=uv.lock&py=3.14,3.15&t=linux-x86_64,win-amd64";
+  // uv.lock is the file a visit with the repo alone checks, so the link leaves lock= out, as the badge's does.
+  const url = "https://wheelgap.github.io/tracker/check/?repo=o/r&py=3.14,3.15&t=linux-x86_64,win-amd64";
   assert.equal(new URL($("card-x").href).searchParams.get("url"), url);
-  const post = "o/r can't install from wheels on Python 3.15 yet (checked on Linux and Windows): numpy is in the way. Check yours:";
+  const post = "o/r can't install from wheels on Python 3.15 on Windows x64 yet: blocked by numpy. Check yours:";
   assert.equal(new URL($("card-x").href).searchParams.get("text"), post);
   assert.equal(new URL($("card-bluesky").href).searchParams.get("text"), `${post} ${url}`);
   assert.equal($("card-download").href, "blob:card");
@@ -2310,10 +2316,20 @@ test("a blocked result draws its card, says it in the alt text, and fills the po
   assert.equal(calls[0][0], "clipboard");
   assert.ok(calls[0][1][0].items["image/png"] instanceof Promise);
   assert.equal($("card-copy").textContent, "Image copied");
+  assert.deepEqual(calls[1], ["status", "Card image copied.", undefined]); // the live status says it too
   await $("card-share").onclick();
-  assert.equal(calls[1][0], "share");
-  assert.equal(calls[1][1].files[0].name, "wheelgap-o-r-python-3.15.png");
-  assert.equal(calls[1][1].files[0].type, "image/png");
+  assert.equal(calls[2][0], "share");
+  assert.equal(calls[2][1].files[0].name, "wheelgap-o-r-python-3.15.png");
+  assert.equal(calls[2][1].files[0].type, "image/png");
+  assert.equal(calls[2][1].text, `${post} ${url}`);
+});
+
+test("the shared link keeps lock= when the file isn't the one the page picks by itself", () => {
+  const result = { ...cardBase(["3.15"]), lockfile: "backend/uv.lock" };
+  const page = shareCardPage({ result, lockfiles: [{ path: "uv.lock" }, { path: "backend/uv.lock" }] });
+  page.renderShareCard();
+  assert.equal(new URL(page.$("card-x").href).searchParams.get("url"),
+    "https://wheelgap.github.io/tracker/check/?repo=o/r&lock=backend/uv.lock&py=3.15&t=linux-x86_64,win-amd64");
 });
 
 test("the share card names the blockers the tracker ranks first", () => {
@@ -2325,7 +2341,7 @@ test("the share card names the blockers the tracker ranks first", () => {
   page.state.lab = { torch: { ok: true, builds: [], rank: 30 }, alpha: { ok: false, builds: [], rank: null } };
   page.renderShareCard();
   assert.match(page.$("py-card-img").alt, /Blocked by Torch and alpha\./);
-  assert.match(new URL(page.$("card-x").href).searchParams.get("text"), /: Torch and alpha are in the way\./);
+  assert.match(new URL(page.$("card-x").href).searchParams.get("text"), /: blocked by Torch and alpha\./);
   assert.equal(page.drawn.length, 2);
 });
 
@@ -2380,4 +2396,30 @@ test("the card is drawn with the verdict and again when the fixes come in, and h
   // The card's first line is fitted with the fonts it's drawn in.
   assert.match(card, /pythonCard\(r, repoName, state\.fixes, cardMeasure, ranks\)/);
   assert.match(card, /cardLayout\(card, cardMeasure\)/);
+});
+
+test("the verdict says a file was checked for its direct requirements whatever its requirements-file name", () => {
+  const source = read("check.mjs");
+  const fns = ["notCheckedCount", "renderVerdict"].map((name) => source.match(new RegExp(`^function ${name}\\(.*?^}$`, "ms"))[0]).join("\n");
+  const notes = (lockfile, looked_up = true) => {
+    const made = new Map();
+    const $ = (id) => {
+      if (!made.has(id)) made.set(id, { hidden: false, textContent: "", children: [], classList: { toggle() {} }, closest() { return this; }, replaceChildren(...kids) { this.children = kids; } });
+      return made.get(id);
+    };
+    const el = (tag, attrs = {}, ...kids) => ({ text: [attrs.text ?? "", ...kids.flat().map((k) => (typeof k === "string" ? k : k.text ?? ""))].join("") });
+    const state = {
+      repo: { owner: "o", name: "r" }, pythons: ["3.15"], platforms: ["linux-x86_64"], armPreset: false,
+      result: { lockfile, looked_up, packages: 2, listed: 2, targets: [{ label: "3.15 linux-x86_64", python: "3.15", platform: "linux-x86_64" }],
+        outside_lock: [], rows: [], skipped: [], private: [], extra_indexes: [] },
+    };
+    const env = { ...checkLogic, $, state, el, runCheck() {} };
+    new Function(...Object.keys(env), `${fns}; renderVerdict();`)(...Object.values(env));
+    return $("alerts").children.map((c) => c.text).filter((t) => t.includes("direct requirements"));
+  };
+  for (const file of ["requirements.txt", "requirements/prod.txt", "dev-requirements.txt", "constraints.txt", "deps.in", "pyproject.toml"]) {
+    assert.equal(notes(file).length, 1, file);
+  }
+  assert.deepEqual(notes("Pipfile.lock"), []); // looked up, but it locks the whole tree
+  assert.deepEqual(notes("uv.lock", false), []);
 });

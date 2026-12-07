@@ -992,31 +992,61 @@ export const CARD_ADDRESS = "wheelgap.github.io/tracker/check";
 const CARD_NAMES = 3; // the most blockers a card or a post names, before "and N more"
 export const CARD_SUB_SIZE = 32; // share_cards.py's sub-lines: regular, 32 units
 const BLOCKS = new Set(["source", "missing"]);
-// Package.skip values that are the project's own code (the project itself, workspace members), not a dependency
-// installed from Git, a URL or a path.
-const OWN_CODE = new Set(["editable", "virtual", "workspace"]);
 
 const andList = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const someNames = (names, most) => (names.length <= most ? andList(names) : andList([...names.slice(0, most), `${names.length - most} more`]));
 const fixKey = (row) => `${row.name}==${row.version}`;
+
+// Whether a file was checked for its direct requirements only (as `uvx wheelgap FILE` does): a requirements file (any
+// name fileKind() reads as one: requirements/prod.txt, constraints.txt, dev.in) or a pyproject.toml looked up on PyPI.
+// What they pull in isn't known, so the verdict says so and the share card is never "ready".
+export function directOnly(result) {
+  return Boolean(result.looked_up) && ["requirements", "pyproject"].includes(fileKind(result.lockfile));
+}
+
+// Package.skip values that are the project's own code, not a dependency installed from Git, a URL or a path: the
+// project itself and workspace members. An editable counts only in a lockfile read offline (uv.lock, pylock.toml,
+// pdm.lock, poetry.lock), where it's a local folder: a requirements file's `-e git+https://...` is an editable too.
+function ownCode(kind, result) {
+  return kind === "virtual" || kind === "workspace" || (kind === "editable" && !result.looked_up);
+}
+
+// The page's own families of platforms: one named as a whole when every platform the page knows of it is in the list.
+const FAMILIES = [
+  ["Linux", ["linux-x86_64", "linux-aarch64"]],
+  ["Alpine Linux", ["musl-x86_64", "musl-aarch64"]],
+  ["macOS", ["macos-arm64", "macos-x86_64"]],
+  ["Windows", ["win-amd64", "win-arm64"]],
+];
+// Platforms in the page's words, in its order: by their labels ("Linux x86_64 and Windows on ARM"), or with `whole`,
+// a family the list has every platform of by its name ("Linux and Windows on ARM"), which is just as true and shorter.
+function platformsText(platforms, whole = false) {
+  const names = Object.fromEntries(PLATFORMS);
+  const parts = [];
+  for (const [family, members] of FAMILIES) {
+    const here = members.filter((p) => platforms.includes(p));
+    if (whole && here.length === members.length) parts.push(family);
+    else parts.push(...PLATFORMS.map(([p]) => p).filter((p) => here.includes(p)).map((p) => names[p]));
+  }
+  return andList(parts);
+}
 
 // The card for the result's NEWEST_PYTHON targets, or why there's none. One of:
 // - {kind: "unchecked", python}: the check didn't include that Python, so the page offers to add it.
 // - {kind: "none", python, note}: nothing that can be said for sure (unknowns only, a lock whose requires-python leaves
 //   it out, packages that weren't checked): `note` says why.
 // - {kind: "blocked" | "ready", python, repo, eyebrow, colour, headline, emphasis, lines, address, blockers, platforms,
-//   noWheel}: the card. "blocked" when a package has no wheel (`source` or `missing`) on a counted target of that
-//   Python; `blockers` names only those: first the ones `ranks` ranks (canonical name -> PyPI download rank, from the
-//   tracker's package files), most downloaded first, so the names people know lead; then the rest, most targets
-//   blocked first, then by name. `checked` says on which platforms (for the
-//   page: the card itself doesn't list them). "ready" only when that Python's view is clean as
-//   renderVerdict()'s isClean is, and stricter: every target counted, no unknown cell, no package left unchecked
-//   (a private index's, another index's, one from Git, a URL or a path), and a file that gives the whole dependency
-//   tree, not only its direct requirements. `noWheel` says every blocker is known to have no wheel for that Python
-//   on any target checked, in its pinned release or a newer one (from `fixes`, once they're in), so a post may say
-//   "has no 3.15 wheel"; otherwise it says "is in the way".
-// `measure` (text, kind, size), as cardLayout() takes it, decides how many blockers the card's first line names: as
-// many as fit on one line (3 at most). Without it, 3 are named.
+//   failing, checked}: the card, worded as the Python 3.15 page's project cards (build_python315_page.py). "blocked"
+//   when a package has no wheel (`source` or `missing`) on a counted target of that Python. Where the project still
+//   installs from wheels on some of them, its headline says where it can't (`failing`). `blockers` names only those
+//   packages: first the ones `ranks` ranks (canonical name -> PyPI download rank, from the tracker's package files),
+//   most downloaded first, so the names people know lead; then the rest, most targets blocked first, then by name.
+//   `checked` says on which platforms (for the page: the card itself doesn't list them). "ready" only when that
+//   Python's view is clean as renderVerdict()'s isClean is, and stricter: every target counted, no unknown cell, no
+//   package left unchecked (a private index's, another index's, one from Git, a URL or a path), and a file that gives
+//   the whole dependency tree, not only its direct requirements (directOnly()).
+// `measure` (text, kind, size), as cardLayout() takes it, decides what fits on one line of the card: how many blockers
+// the first line names (3 at most), and whether a second line naming platforms fits. Without it, everything fits.
 export function pythonCard(result, repoName, fixes = null, measure = null, ranks = {}) {
   const python = NEWEST_PYTHON;
   const targets = result.targets.filter((t) => t.python === python);
@@ -1029,11 +1059,11 @@ export function pythonCard(result, repoName, fixes = null, measure = null, ranks
   }
   const counted = targets.filter((t) => !targetOutsideLock(result, t) && !result.unknown_environments?.[t.label]);
   const platforms = PLATFORMS.map(([p]) => p).filter((p) => counted.some((t) => t.platform === p));
-  const names = Object.fromEntries(PLATFORMS);
-  const where = andList(platforms.map((p) => names[p]));
+  const platformOf = Object.fromEntries(counted.map((t) => [t.label, t.platform]));
+  const fits = (text) => !measure || measure(text, "regular", CARD_SUB_SIZE) <= CARD.width - 2 * CARD.margin;
   const card = (kind, colour, headline, lines, extra) => ({
     kind, python, repo: repoName, eyebrow: `Python ${python}`, colour, headline, emphasis: repoName, lines,
-    address: CARD_ADDRESS, platforms, ...extra,
+    address: CARD_ADDRESS, platforms, checked: `Checked on ${platformsText(platforms)}`, ...extra,
   });
 
   const byName = new Map();
@@ -1050,33 +1080,40 @@ export function pythonCard(result, repoName, fixes = null, measure = null, ranks
     const rank = (b) => (Number.isInteger(ranks?.[canonicalName(b.name)]) ? ranks[canonicalName(b.name)] : Infinity);
     const blockers = [...byName.values()].sort((a, b) => (rank(a) - rank(b) || 0)
       || b.labels.size - a.labels.size || a.name.localeCompare(b.name));
-    const has = (fix, l) => Object.hasOwn(fix.found || {}, l) || (fix.loses || []).includes(l);
-    // A newer release has a wheel for one of the targets it blocks (`loses`: one that drops a wheel elsewhere).
-    const newer = blockers.filter((b) => b.rows.some(({ row, labels }) => {
-      const fix = fixes?.[fixKey(row)];
-      return fix && labels.some((l) => has(fix, l));
-    })).length;
-    // No wheel on any counted target (one release of it for them all), and its lookup found none in a newer release.
-    const noWheel = blockers.every((b) => b.rows.length === 1 && counted.every((t) => b.rows[0].labels.includes(t.label))
-      && fixes?.[fixKey(b.rows[0].row)] && !b.rows[0].labels.some((l) => has(fixes[fixKey(b.rows[0].row)], l)));
-    // The first line never wraps: as many names as fit on it, else only how many there are.
     const n = blockers.length;
-    const fits = (text) => !measure || measure(text, "regular", CARD_SUB_SIZE) <= CARD.width - 2 * CARD.margin;
+    const failing = platforms.filter((p) => blockers.some((b) => [...b.labels].some((l) => platformOf[l] === p)));
+    // Where it installs from wheels on some of the platforms, where it can't; on every one, no qualifier.
+    const where = failing.length < platforms.length ? ` on ${platformsText(failing, true)}` : "";
+    // A blocker counts as fixed only when a newer release has a wheel for every target it blocks, without dropping
+    // one it has elsewhere (`found`; a `loses` target isn't a fix).
+    const fixed = blockers.filter((b) => b.rows.every(({ row, labels }) => {
+      const fix = fixes?.[fixKey(row)];
+      return fix && labels.every((l) => Object.hasOwn(fix.found || {}, l));
+    })).length;
+    // The first line never wraps: as many names as fit on it, else only how many there are.
     let first = null;
     for (let most = Math.min(CARD_NAMES, n); most > 0 && !first; most--) {
       const text = `Blocked by ${someNames(blockers.map((b) => b.name), most)}`;
       if (fits(text)) first = text;
     }
     const lines = [first ?? `Blocked by ${n} ${n === 1 ? "package" : "packages"}`];
-    if (newer) {
-      lines.push(n === 1
-        ? `It has a Python ${python} wheel in a newer release`
-        : `${newer} of them ${newer === 1 ? "has" : "have"} a Python ${python} wheel in a newer release`);
-    } else if (n === 1 && noWheel) {
-      lines.push(`It has no Python ${python} wheel yet`);
+    if (fixed) {
+      const who = n === 1 ? "It has" : fixed === n ? (n === 2 ? "Both have" : `All ${n} have`) : `${fixed} of them ${fixed === 1 ? "has" : "have"}`;
+      lines.push(`${who} a Python ${python} wheel in a newer release`);
+    } else if (n === 1) {
+      // No wheel where it blocks, and its lookup found none in a newer release: said for those platforms, or plainly
+      // when they're every platform the page knows.
+      const [b] = blockers;
+      const fix = b.rows.length === 1 ? fixes?.[fixKey(b.rows[0].row)] : null;
+      const none315 = fix && b.rows[0].labels.every((l) => !Object.hasOwn(fix.found || {}, l) && !(fix.loses || []).includes(l));
+      const its = platforms.filter((p) => [...b.labels].some((l) => platformOf[l] === p));
+      const text = its.length === PLATFORMS.length
+        ? `It has no Python ${python} wheel yet`
+        : `It has no Python ${python} wheel for ${platformsText(its, true)} yet`;
+      if (none315 && fits(text)) lines.push(text);
     }
-    return card("blocked", CARD_COLOURS.freethreaded, `${repoName} can't install from wheels on Python ${python}`, lines,
-      { blockers: blockers.map((b) => b.name), noWheel, checked: `Checked on ${where}` });
+    return card("blocked", CARD_COLOURS.freethreaded, `${repoName} can't install from wheels on Python ${python}${where}`, lines,
+      { blockers: blockers.map((b) => b.name), failing });
   }
 
   if (targets.some((t) => targetOutsideLock(result, t))) return none(`${result.lockfile} isn't locked for every Python ${python} target picked`);
@@ -1091,15 +1128,13 @@ export function pythonCard(result, repoName, fixes = null, measure = null, ranks
     return none(`${notChecked} ${notChecked === 1 ? "package wasn't" : "packages weren't"} checked (${notChecked === 1 ? "its" : "their"} index isn't known to be PyPI)`);
   }
   if ((result.extra_indexes || []).length) return none(`${result.lockfile} also installs from ${andList(result.extra_indexes)}, which this page doesn't read`);
-  const skipped = (result.skipped || []).filter((name) => !(result.private || []).includes(name));
-  if (skipped.length && !(Array.isArray(result.skipped_kinds) && result.skipped_kinds.every((k) => OWN_CODE.has(k)))) {
-    return none("some dependencies come from Git, a URL or a path, not an index, and may be built when they're installed");
-  }
-  // renderVerdict()'s note: a requirements file or pyproject.toml looked up on PyPI is checked for its direct
-  // requirements only, so what they pull in isn't known.
-  const base = result.lockfile.split("/").pop();
-  if (result.looked_up && (base === "pyproject.toml" || base.startsWith("requirements"))) {
+  // renderVerdict()'s note: what a requirements file or pyproject.toml pulls in isn't known.
+  if (directOnly(result)) {
     return none(`only the direct requirements in ${result.lockfile} were checked, not the whole dependency tree (a lockfile such as uv.lock gives that)`);
+  }
+  const skipped = (result.skipped || []).filter((name) => !(result.private || []).includes(name));
+  if (skipped.length && !(Array.isArray(result.skipped_kinds) && result.skipped_kinds.every((k) => ownCode(k, result)))) {
+    return none("some dependencies come from Git, a URL or a path, not an index, and may be built when they're installed");
   }
   const clean = labels.every((l) => {
     const c = result.per_target?.[l];
@@ -1107,7 +1142,7 @@ export function pythonCard(result, repoName, fixes = null, measure = null, ranks
   });
   if (!clean) return none(`not every Python ${python} target has a package with a wheel to count`);
   return card("ready", CARD_COLOURS.linux_aarch64, `${repoName} installs from wheels on Python ${python}`,
-    [`Every dependency has a wheel on ${where}`], { blockers: [], noWheel: false });
+    [`Every dependency has a wheel on ${platformsText(platforms)}`], { blockers: [], failing: [] });
 }
 
 // The card's text, for its <img>'s alt: the same words, in the same order.
@@ -1115,34 +1150,26 @@ export function cardAlt(card) {
   return `${[card.eyebrow, card.headline, ...card.lines, card.address].join(". ")}.`;
 }
 
-// Linux (glibc or musl), macOS and Windows, for the platforms a card names.
-function osFamilies(platforms) {
-  const families = [["Linux", /^(linux|musl)-/], ["macOS", /^macos-/], ["Windows", /^win-/]];
-  return families.filter(([, re]) => platforms.some((p) => re.test(p))).map(([name]) => name);
-}
-
-// The post for a card, ending " Check yours:" (the link follows it). It names the OS families checked, which the
-// blocked card leaves to the page and the post. At most `room` long, as `length` counts (code points by default): the
-// blockers named are cut first (3, then 2, then 1, then only how many there are).
+// The post for a card, before its link: the Python 3.15 page's post_text() shape, ending " Check yours:". The first
+// that is at most `room` long, as `length` counts (code points by default), of: the blockers named 3, 2 or 1 at a
+// time, then how many there are, then the headline alone; for a ready card, its platforms by label, by family, then
+// how many. Then a question that claims nothing. null when not even that fits.
 const codePoints = (text) => [...text].length;
 export function postText(card, room, length = codePoints) {
   const tail = " Check yours:";
+  const say = [];
   if (card.kind === "ready") {
-    return `${card.repo} installs from wheels on Python ${card.python} on ${andList(osFamilies(card.platforms))}.${tail}`;
+    const lead = `${card.repo} installs from wheels on Python ${card.python} on`;
+    say.push(`${lead} ${platformsText(card.platforms)}.`, `${lead} ${platformsText(card.platforms, true)}.`);
+    if (card.platforms.length > 1) say.push(`${lead} ${card.platforms.length} platforms.`);
+  } else {
+    const n = card.blockers.length;
+    const lead = `${card.headline} yet`;
+    for (let most = Math.min(CARD_NAMES, n); most > 0; most--) say.push(`${lead}: blocked by ${someNames(card.blockers, most)}.`);
+    say.push(`${lead}: blocked by ${n} ${n === 1 ? "package" : "packages"}.`, `${lead}.`);
   }
-  const n = card.blockers.length;
-  const verb = card.noWheel
-    ? `${n === 1 ? "has" : "have"} no ${card.python} wheel`
-    : `${n === 1 ? "is" : "are"} in the way`;
-  const say = (most) => {
-    const who = most ? someNames(card.blockers, most) : `${n} ${n === 1 ? "dependency" : "dependencies"}`;
-    return `${card.repo} can't install from wheels on Python ${card.python} yet (checked on ${andList(osFamilies(card.platforms))}): ${who} ${verb}.${tail}`;
-  };
-  for (let most = CARD_NAMES; most > 0; most--) {
-    const text = say(most);
-    if (length(text) <= room) return text;
-  }
-  return say(0);
+  say.push(`Can it install from wheels on Python ${card.python}?`);
+  return say.map((text) => `${text}${tail}`).find((text) => length(text) <= room) ?? null;
 }
 
 // X's and Bluesky's limits. X counts any link as 23 characters and takes it in its own `url` parameter (it adds a space
@@ -1156,27 +1183,40 @@ export function xLength(text) {
   return [...text].reduce((n, c) => n + (X_LIGHT.some(([lo, hi]) => c.codePointAt(0) >= lo && c.codePointAt(0) <= hi) ? 1 : 2), 0);
 }
 
-// Each site's post text, naming as many blockers as its own limit leaves room for beside the link.
-export function postTexts(card, url) {
-  return {
-    x: postText(card, X_LIMIT - 1 - X_LINK, xLength),
-    bluesky: postText(card, BLUESKY_LIMIT - 1 - codePoints(url)),
-  };
+// Each site's post, {text, url}, naming as many blockers as its own limit leaves room for beside the link. `urls` are
+// shareUrls(), the one that runs the same check first: X counts any of them as 23, so it takes that one; Bluesky takes
+// the first that leaves room for a text, the last (the page's own address) always does.
+export function postTexts(card, urls) {
+  const x = { text: postText(card, X_LIMIT - 1 - X_LINK, xLength), url: urls[0] };
+  for (const url of urls) {
+    const text = postText(card, BLUESKY_LIMIT - 1 - codePoints(url));
+    if (text) return { x, bluesky: { text, url } };
+  }
+  return { x, bluesky: { text: postText(card, BLUESKY_LIMIT - 1 - codePoints(CHECK_URL)), url: CHECK_URL } };
 }
 
-// The link a post carries: this result's check, run again on the same file, Pythons and platforms.
-export function shareUrl(repo, result) {
+// The links a post can carry, the one that runs this result's check again first: the repo, ref, file, Pythons and
+// platforms, with lock= only when the file isn't the one the page picks by itself (`defaultLock`, as badgeMarkdown()
+// leaves it out). Then, for a site that counts the whole link, shorter ones: without the file, the repo on the newest
+// Python alone, and the page's own address.
+export function shareUrls(repo, result, defaultLock = null) {
   const pythons = sortPythons(result.targets.map((t) => t.python));
   const platforms = PLATFORMS.map(([p]) => p).filter((p) => result.targets.some((t) => t.platform === p));
-  return `${CHECK_URL}?${toQuery({ repo, lockfile: result.lockfile, pythons, platforms })}`;
+  const lockfile = result.lockfile === defaultLock ? null : result.lockfile;
+  return [...new Set([
+    `${CHECK_URL}?${toQuery({ repo, lockfile, pythons, platforms })}`,
+    `${CHECK_URL}?${toQuery({ repo, pythons, platforms })}`,
+    `${CHECK_URL}?${toQuery({ repo: { owner: repo.owner, name: repo.name }, pythons: [NEWEST_PYTHON] })}`,
+    CHECK_URL,
+  ])];
 }
 
 // "Post on X" and "Post on Bluesky", from postTexts(): X takes the link on its own, Bluesky after the text.
-export function postLinks(texts, url) {
+export function postLinks(posts) {
   const enc = encodeURIComponent;
   return {
-    x: `https://x.com/intent/post?text=${enc(texts.x)}&url=${enc(url)}`,
-    bluesky: `https://bsky.app/intent/compose?text=${enc(`${texts.bluesky} ${url}`)}`,
+    x: `https://x.com/intent/post?text=${enc(posts.x.text)}&url=${enc(posts.x.url)}`,
+    bluesky: `https://bsky.app/intent/compose?text=${enc(`${posts.bluesky.text} ${posts.bluesky.url}`)}`,
   };
 }
 
